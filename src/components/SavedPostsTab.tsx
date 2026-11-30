@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useBookmarks, SavedItemData } from '../contexts/BookmarkContext';
-import { useAuth, User } from '../contexts/AuthContext';
+import { useAuth, User, deduplicateUsers } from '../contexts/AuthContext';
 import {
   subscribeToPosts,
   subscribeToAds,
@@ -78,6 +78,11 @@ const DUMMY_AUTHOR_PLACEHOLDERS = new Set([
   'mestna knjižnica kranj',
   'marko k.',
   'gregor h.',
+  'luka novak',
+  'luka n.',
+  'maja z.',
+  'janez h.',
+  'tomaž b.',
   'organizator',
   'avtor',
   'uporabnik',
@@ -86,9 +91,22 @@ const DUMMY_AUTHOR_PLACEHOLDERS = new Set([
   'neznan avtor',
 ]);
 
+const DUMMY_AUTHOR_IDS = new Set(['u2', 'u3', 'u4']);
+
 function isDummyPlaceholderAuthor(name?: string): boolean {
   if (!name) return false;
   return DUMMY_AUTHOR_PLACEHOLDERS.has(name.trim().toLowerCase());
+}
+
+function isDummyAuthorId(id?: string): boolean {
+  if (!id) return false;
+  const clean = id.trim().toLowerCase();
+  return (
+    DUMMY_AUTHOR_IDS.has(clean) ||
+    clean.startsWith('organizer-mestna_knji') ||
+    clean.startsWith('author-marko_') ||
+    clean.startsWith('partner-gregor_')
+  );
 }
 
 interface SavedPostsTabProps {
@@ -141,38 +159,13 @@ export function SavedPostsTab({
   }, []);
 
   const mergedUsers = useMemo(() => {
-    const map = new Map<string, User>();
-    const addUser = (u?: User | null) => {
-      if (!u || !u.id) return;
-      const existing = map.get(u.id);
-      if (existing) {
-        const mergedAltIds = Array.from(
-          new Set([
-            ...(existing.alternateIds || []),
-            ...(u.alternateIds || []),
-            existing.id,
-            existing.googleId,
-            u.id,
-            u.googleId,
-          ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0))
-        );
-        map.set(u.id, {
-          ...existing,
-          ...u,
-          name: u.name || existing.name,
-          avatar: (u.avatar && !isDummyAvatar(u.avatar)) ? u.avatar : existing.avatar,
-          alternateIds: mergedAltIds,
-        });
-      } else {
-        map.set(u.id, u);
-      }
-    };
-    authUsers.forEach(addUser);
-    providedUsers?.forEach(addUser);
-    if (providedAuthorsById) Object.values(providedAuthorsById).forEach(addUser);
-    Object.values(extraAuthorsById).forEach(addUser);
-    addUser(currentUser);
-    return Array.from(map.values());
+    return deduplicateUsers([
+      ...(providedUsers || []),
+      ...(providedAuthorsById ? Object.values(providedAuthorsById) : []),
+      ...Object.values(extraAuthorsById),
+      ...authUsers,
+      currentUser,
+    ]);
   }, [authUsers, providedUsers, providedAuthorsById, extraAuthorsById, currentUser]);
 
   const usersByIdMap = useMemo(() => {
@@ -186,16 +179,8 @@ export function SavedPostsTab({
         });
       }
     });
-    if (providedAuthorsById) {
-      Object.entries(providedAuthorsById).forEach(([k, u]) => {
-        if (u) map.set(k, u);
-      });
-    }
-    Object.entries(extraAuthorsById).forEach(([k, u]) => {
-      if (u) map.set(k, u);
-    });
     return map;
-  }, [mergedUsers, providedAuthorsById, extraAuthorsById]);
+  }, [mergedUsers]);
 
   const allEvents = useMemo(() => {
     const byId = new Map<string, FirestoreEvent>();
@@ -533,7 +518,8 @@ export function SavedPostsTab({
         (isDummyPlaceholderAuthor(hydrated.authorName) ||
           isDummyPlaceholderAuthor(hydrated.author) ||
           isDummyPlaceholderAuthor(hydrated.organizer) ||
-          isDummyPlaceholderAuthor(hydrated.partner));
+          isDummyPlaceholderAuthor(hydrated.partner) ||
+          isDummyAuthorId(hydrated.authorId));
       const sanitizeAuthorString = (val?: string) =>
         !DEMO_ITEM_IDS.has(id) && isDummyPlaceholderAuthor(val) ? undefined : val;
 
@@ -541,6 +527,9 @@ export function SavedPostsTab({
       hydrated.author = sanitizeAuthorString(hydrated.author);
       hydrated.organizer = sanitizeAuthorString(hydrated.organizer);
       hydrated.partner = sanitizeAuthorString(hydrated.partner);
+      if (!DEMO_ITEM_IDS.has(id) && isDummyAuthorId(hydrated.authorId)) {
+        delete hydrated.authorId;
+      }
       if (!DEMO_ITEM_IDS.has(id) && (hasDummyAuthorName || isDummyAvatar(hydrated.authorAvatar))) {
         delete hydrated.authorAvatar;
       }

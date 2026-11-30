@@ -1710,22 +1710,22 @@ export function PostDetailPage({
 
     sameCategoryCandidates.sort((a, b) => b.score - a.score);
 
-    if (sameCategoryCandidates.length >= 4) {
-      return sameCategoryCandidates.slice(0, 4);
+    if (sameCategoryCandidates.length >= 3) {
+      return sameCategoryCandidates.slice(0, 3);
     }
 
-    // If fewer than 4 exact matches, take all of them and backfill with top scored remaining candidates
+    // If fewer than 3 exact matches, take all of them and backfill with top scored remaining candidates
     const selected = [...sameCategoryCandidates];
     const remaining = candidates
       .filter(c => !selected.some(s => s.id === c.id))
       .sort((a, b) => b.score - a.score);
 
     for (const item of remaining) {
-      if (selected.length >= 4) break;
+      if (selected.length >= 3) break;
       selected.push(item);
     }
 
-    return selected.slice(0, 4);
+    return selected.slice(0, 3);
   }, [target.type, target.id, itemData, firestorePosts]);
 
   // Related 3-4 ads from same category
@@ -1739,7 +1739,7 @@ export function PostDetailPage({
         seenIds.add(a.id);
         allAds.push({
           id: a.id,
-          title: a.title,
+          title: getPlainTextSnippet(a.title) || a.title,
           price: a.price,
           location: a.location,
           image: filterRealStoredImages([a.imageUrl, ...((a as any).images || []), ...(a.imageUrls || [])], getActiveFallbackImage(true, 'ad'))[0] || getActiveFallbackImage(true, 'ad') || '',
@@ -1771,9 +1771,9 @@ export function PostDetailPage({
              (currentCat && (aCat === currentCat || aCat.includes(currentCat)));
     });
 
-    if (sameCat.length >= 4) return sameCat.slice(0, 4);
+    if (sameCat.length >= 3) return sameCat.slice(0, 3);
     const others = filtered.filter(a => !sameCat.some(s => s.id === a.id));
-    return [...sameCat, ...others].slice(0, 4);
+    return [...sameCat, ...others].slice(0, 3);
   }, [target.type, itemData, firestoreAds]);
 
   // Related 3-4 events from same category
@@ -1788,7 +1788,7 @@ export function PostDetailPage({
         const resolvedDate = resolveEventDisplayDate(e);
         allEvents.push({
           id: e.id,
-          title: e.title,
+          title: getPlainTextSnippet(e.title) || e.title,
           location: resolvedDate.location || e.location || 'Slovenija',
           city: resolvedDate.location || e.location || 'Slovenija',
           month: resolvedDate.dateInfo.month,
@@ -1821,9 +1821,9 @@ export function PostDetailPage({
              (currentCat && (eCat === currentCat || eCat.includes(currentCat)));
     });
 
-    if (sameCat.length >= 4) return sameCat.slice(0, 4);
+    if (sameCat.length >= 3) return sameCat.slice(0, 3);
     const others = filtered.filter(a => !sameCat.some(s => s.id === a.id));
-    return [...sameCat, ...others].slice(0, 4);
+    return [...sameCat, ...others].slice(0, 3);
   }, [target.type, itemData, firestoreEvents]);
 
   // Related 3-4 deals from same category
@@ -1839,7 +1839,7 @@ export function PostDetailPage({
           seenIds.add(p.id);
           allDeals.push({
             id: p.id,
-            title: p.title,
+            title: getPlainTextSnippet(p.title) || p.title,
             partner: p.authorName || 'Portalko partner',
             discount: p.price || '-20%',
             image: filterRealStoredImages([p.imageUrl, ...(p.images || []), ...(p.imageUrls || [])], getActiveFallbackImage(true, 'deal'))[0] || getActiveFallbackImage(true, 'deal') || '',
@@ -1848,7 +1848,7 @@ export function PostDetailPage({
             sourceName: p.sourceName,
             category: p.category || 'ugodnosti',
             categoryName: p.categoryName || p.subcategoryName || 'Ugodnosti',
-            description: p.content
+            description: getPlainTextSnippet(p.content)
           });
         }
       });
@@ -1872,9 +1872,9 @@ export function PostDetailPage({
              (currentCat && (dCat === currentCat || dCat.includes(currentCat)));
     });
 
-    if (sameCat.length >= 4) return sameCat.slice(0, 4);
+    if (sameCat.length >= 3) return sameCat.slice(0, 3);
     const others = filtered.filter(d => !sameCat.some(s => s.id === d.id));
-    return [...sameCat, ...others].slice(0, 4);
+    return [...sameCat, ...others].slice(0, 3);
   }, [target.type, itemData, firestorePosts]);
 
   // Determine 3-4 other posts from the same author across all categories
@@ -1936,8 +1936,8 @@ export function PostDetailPage({
           results.push({
             id: p.id,
             type: 'deal',
-            title: p.title,
-            description: p.content,
+            title: getPlainTextSnippet(p.title) || p.title,
+            description: getPlainTextSnippet(p.content),
             author: p.authorName || itemData.author || 'Avtor',
             authorAvatar: p.authorAvatar || itemData.authorAvatar,
             authorRole: p.authorRole || 'Ugodnost',
@@ -1954,8 +1954,8 @@ export function PostDetailPage({
           results.push({
             id: p.id,
             type: 'blog',
-            title: p.title,
-            description: p.content,
+            title: getPlainTextSnippet(p.title) || p.title,
+            description: getPlainTextSnippet(p.content),
             author: p.authorName || itemData.author || 'Avtor',
             authorAvatar: p.authorAvatar || itemData.authorAvatar,
             authorRole: p.authorRole || 'Avtor',
@@ -1980,8 +1980,8 @@ export function PostDetailPage({
         results.push({
           id: a.id,
           type: 'ad',
-          title: a.title,
-          description: a.description,
+          title: getPlainTextSnippet(a.title) || a.title,
+          description: getPlainTextSnippet(a.description),
           author: a.authorName || itemData.author || 'Avtor',
           authorAvatar: a.authorAvatar || itemData.authorAvatar,
           authorRole: a.authorRole || 'Prodajalec',
@@ -2006,8 +2006,8 @@ export function PostDetailPage({
         results.push({
           id: e.id,
           type: 'event',
-          title: e.title,
-          description: e.description,
+          title: getPlainTextSnippet(e.title) || e.title,
+          description: getPlainTextSnippet(e.description),
           author: e.authorName || itemData.author || 'Organizator',
           authorAvatar: e.authorAvatar || itemData.authorAvatar,
           authorRole: e.authorRole || 'Organizator',
@@ -2112,7 +2112,7 @@ export function PostDetailPage({
       }
     });
 
-    return results.slice(0, 4);
+    return results.slice(0, 3);
   }, [itemData, target.id, firestorePosts, firestoreAds, firestoreEvents]);
 
   const isTargetCollectionLoaded =
@@ -3429,7 +3429,7 @@ export function PostDetailPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {relatedArticles.map((article, idx) => {
               const postUrl = buildPostUrl({
                 type: 'blog',
@@ -3576,12 +3576,13 @@ export function PostDetailPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {target.type === 'deal' && relatedDeals.map((deal, idx) => {
+              const plainTitle = getPlainTextSnippet(deal.title);
               const dealUrl = buildPostUrl({
                 type: 'deal',
                 id: deal.id,
-                title: deal.title,
+                title: plainTitle,
                 categoryName: deal.categoryName,
                 category: deal.category
               });
@@ -3596,13 +3597,13 @@ export function PostDetailPage({
                     onNavigatePost({ type: 'deal', id: deal.id });
                   }}
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-amber-500/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={deal.title}
+                  title={plainTitle}
                 >
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
                       image={deal.image}
                       externalUrl={(deal as any).externalUrl}
-                      title={deal.title}
+                      title={plainTitle}
                       postType="deal"
                       sourceDomain={(deal as any).sourceDomain}
                       sourceName={(deal as any).sourceName}
@@ -3620,7 +3621,7 @@ export function PostDetailPage({
                   </div>
                   <div className="p-3.5 flex-1 flex flex-col gap-1.5">
                     <h4 className="font-bold text-xs sm:text-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors leading-snug">
-                      {deal.title}
+                      {plainTitle}
                     </h4>
                     <div className="mt-auto pt-2 border-t border-surface-container/50 flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1 text-[11px] text-outline min-w-0 flex-1 overflow-hidden">
@@ -3638,10 +3639,11 @@ export function PostDetailPage({
             })}
 
             {target.type === 'event' && relatedEvents.map((evt, idx) => {
+              const plainTitle = getPlainTextSnippet(evt.title);
               const eventUrl = buildPostUrl({
                 type: 'event',
                 id: evt.id,
-                title: evt.title,
+                title: plainTitle,
                 categoryName: evt.categoryName,
                 category: evt.category
               });
@@ -3656,19 +3658,19 @@ export function PostDetailPage({
                     onNavigatePost({ type: 'event', id: evt.id });
                   }}
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-secondary/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={evt.title}
+                  title={plainTitle}
                 >
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
                       image={evt.image}
                       externalUrl={(evt as any).externalUrl}
-                      title={evt.title}
+                      title={plainTitle}
                       postType="event"
                     />
                   </div>
                   <div className="p-3.5 flex-1 flex flex-col gap-1.5">
                     <h4 className="font-bold text-xs sm:text-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors leading-snug">
-                      {evt.title}
+                      {plainTitle}
                     </h4>
                     <div className="mt-auto pt-2 border-t border-surface-container/50 flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1 text-[11px] text-outline min-w-0 flex-1 overflow-hidden">
@@ -3686,10 +3688,11 @@ export function PostDetailPage({
             })}
 
             {target.type === 'ad' && relatedAds.map((ad, idx) => {
+              const plainTitle = getPlainTextSnippet(ad.title);
               const adUrl = buildPostUrl({
                 type: 'ad',
                 id: ad.id,
-                title: ad.title,
+                title: plainTitle,
                 categoryName: ad.categoryName,
                 category: ad.category
               });
@@ -3704,13 +3707,13 @@ export function PostDetailPage({
                     onNavigatePost({ type: 'ad', id: ad.id });
                   }}
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-primary/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={ad.title}
+                  title={plainTitle}
                 >
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
                       image={ad.image}
                       externalUrl={(ad as any).externalUrl}
-                      title={ad.title}
+                      title={plainTitle}
                       postType="ad"
                       sourceDomain={(ad as any).sourceDomain}
                       sourceName={(ad as any).sourceName}
@@ -3728,7 +3731,7 @@ export function PostDetailPage({
                   </div>
                   <div className="p-3.5 flex-1 flex flex-col gap-1.5">
                     <h4 className="font-bold text-xs sm:text-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors leading-snug">
-                      {ad.title}
+                      {plainTitle}
                     </h4>
                     <div className="mt-auto pt-2 border-t border-surface-container/50 flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1 text-[11px] text-outline min-w-0 flex-1 overflow-hidden">
@@ -3807,12 +3810,14 @@ export function PostDetailPage({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {authorPosts.map((post, idx) => {
+              const plainPostTitle = getPlainTextSnippet(post.title);
+              const plainPostDescription = getPlainTextSnippet(post.description);
               const postUrl = buildPostUrl({
                 type: post.type,
                 id: post.id,
-                title: post.title,
+                title: plainPostTitle,
                 categoryName: post.categoryName,
                 category: post.categoryId || post.categoryName
               });
@@ -3828,14 +3833,14 @@ export function PostDetailPage({
                     onNavigatePost({ type: post.type, id: post.id });
                   }}
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-primary/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={post.title}
+                  title={plainPostTitle}
                 >
                   {/* Thumbnail container */}
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
                       image={post.image}
                       externalUrl={post.externalUrl}
-                      title={post.title}
+                      title={plainPostTitle}
                       postType={post.type}
                       sourceDomain={post.sourceDomain}
                       sourceName={post.sourceName}
@@ -3875,11 +3880,11 @@ export function PostDetailPage({
                   {/* Content */}
                   <div className="p-3.5 flex-1 flex flex-col gap-1.5">
                     <h4 className="font-bold text-xs sm:text-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors leading-snug">
-                      {getPlainTextSnippet(post.title)}
+                      {plainPostTitle}
                     </h4>
-                    {post.description && (
+                    {plainPostDescription && (
                       <p className="text-[11px] text-on-surface-variant line-clamp-2 leading-relaxed">
-                        {getPlainTextSnippet(post.description)}
+                        {plainPostDescription}
                       </p>
                     )}
 

@@ -11,6 +11,11 @@ export const DUMMY_BOOKMARK_AUTHOR_PLACEHOLDERS = new Set([
   'mestna knjižnica kranj',
   'marko k.',
   'gregor h.',
+  'luka novak',
+  'luka n.',
+  'maja z.',
+  'janez h.',
+  'tomaž b.',
   'organizator',
   'avtor',
   'uporabnik',
@@ -24,6 +29,19 @@ export function isDummyBookmarkAuthor(name?: string | null): boolean {
   return DUMMY_BOOKMARK_AUTHOR_PLACEHOLDERS.has(name.trim().toLowerCase());
 }
 
+function isDummyBookmarkAuthorId(id?: string | null): boolean {
+  if (!id || typeof id !== 'string') return false;
+  const clean = id.trim().toLowerCase();
+  return (
+    clean === 'u2' ||
+    clean === 'u3' ||
+    clean === 'u4' ||
+    clean.startsWith('organizer-mestna_knji') ||
+    clean.startsWith('author-marko_') ||
+    clean.startsWith('partner-gregor_')
+  );
+}
+
 function sanitizeSavedItemAuthorFields(id: string, item: SavedItemData): SavedItemData {
   if (!item || DEFAULT_KNOWN_ITEMS[id]) return item;
   const copy: SavedItemData = { ...item };
@@ -31,12 +49,14 @@ function sanitizeSavedItemAuthorFields(id: string, item: SavedItemData): SavedIt
     isDummyBookmarkAuthor(copy.author) ||
     isDummyBookmarkAuthor(copy.authorName) ||
     isDummyBookmarkAuthor(copy.organizer) ||
-    isDummyBookmarkAuthor(copy.partner);
+    isDummyBookmarkAuthor(copy.partner) ||
+    isDummyBookmarkAuthorId(copy.authorId);
 
   if (isDummyBookmarkAuthor(copy.author)) delete copy.author;
   if (isDummyBookmarkAuthor(copy.authorName)) delete copy.authorName;
   if (isDummyBookmarkAuthor(copy.organizer)) delete copy.organizer;
   if (isDummyBookmarkAuthor(copy.partner)) delete copy.partner;
+  if (isDummyBookmarkAuthorId(copy.authorId)) delete copy.authorId;
   if (hadDummyAuthorName || (copy.authorAvatar && isDummyAvatar(copy.authorAvatar))) {
     delete copy.authorAvatar;
   }

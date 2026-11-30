@@ -134,6 +134,11 @@ export const EventPost: React.FC<EventPostProps> = ({
   const rawAuthorCandidateRaw = authorName?.trim() || organizer?.trim() || author?.trim() || '';
   const dummyEventAuthorNames = new Set([
     'mestna knjižnica kranj',
+    'luka novak',
+    'luka n.',
+    'maja z.',
+    'janez h.',
+    'tomaž b.',
     'organizator',
     'avtor',
     'uporabnik',
@@ -141,6 +146,13 @@ export const EventPost: React.FC<EventPostProps> = ({
     'portalko partner',
     'neznan avtor',
   ]);
+  const cleanEventAuthorId =
+    !isDemoEvent &&
+    authorId &&
+    (['u2', 'u3', 'u4'].includes(authorId.trim().toLowerCase()) ||
+      authorId.trim().toLowerCase().startsWith('organizer-mestna_knji'))
+      ? undefined
+      : authorId;
   const rawAuthorCandidate =
     !isDemoEvent && dummyEventAuthorNames.has(rawAuthorCandidateRaw.toLowerCase())
       ? ''
@@ -148,12 +160,12 @@ export const EventPost: React.FC<EventPostProps> = ({
 
   const matchedAuthorUser = useMemo(() => {
     if (!users || users.length === 0) return undefined;
-    if (authorId) {
+    if (cleanEventAuthorId) {
       const byId = users.find(
         (u) =>
-          u.id === authorId ||
-          u.googleId === authorId ||
-          (u.alternateIds && u.alternateIds.includes(authorId))
+          u.id === cleanEventAuthorId ||
+          u.googleId === cleanEventAuthorId ||
+          (u.alternateIds && u.alternateIds.includes(cleanEventAuthorId))
       );
       if (byId) return byId;
     }
@@ -164,12 +176,12 @@ export const EventPost: React.FC<EventPostProps> = ({
         (u.name.trim().toLowerCase() === rawAuthorCandidate.toLowerCase() ||
           slugify(u.name) === slugify(rawAuthorCandidate))
     );
-  }, [users, authorId, rawAuthorCandidate]);
+  }, [users, cleanEventAuthorId, rawAuthorCandidate]);
 
-  const effectiveAuthorId = matchedAuthorUser?.id || authorId;
+  const effectiveAuthorId = matchedAuthorUser?.id || cleanEventAuthorId;
   const effectiveAuthorRole = matchedAuthorUser?.role || rawAuthorRole || 'Organizator';
   const effectiveAuthorDisplayName =
-    (authorId && matchedAuthorUser?.name?.trim()) ||
+    (cleanEventAuthorId && matchedAuthorUser?.name?.trim()) ||
     matchedAuthorUser?.name?.trim() ||
     rawAuthorCandidate ||
     (isDemoEvent ? 'Mestna knjižnica Kranj' : 'Organizator');

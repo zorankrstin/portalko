@@ -7,26 +7,63 @@ import DOMPurify from 'dompurify';
  */
 export function getPlainTextSnippet(htmlOrText?: string): string {
   if (!htmlOrText || typeof htmlOrText !== 'string') return '';
-  try {
-    const addBlockSpacing = (input: string) =>
-      input
-        .replace(/<br\s*\/?>/gi, ' ')
-        .replace(/<\/(p|div|h[1-6]|li|tr|td|th|blockquote|section|article)>/gi, ' </$1>');
+  const addBlockSpacing = (input: string) =>
+    input
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<\/(p|div|h[1-6]|li|tr|td|th|blockquote|section|article)>/gi, ' </$1>');
 
-    const parser = new DOMParser();
-    // First pass
-    const doc1 = parser.parseFromString(addBlockSpacing(htmlOrText), 'text/html');
-    let text = doc1.body.textContent || '';
-    
-    // If it was double-encoded or contains residual tags like &lt;p&gt;
-    if (text.includes('<') && text.includes('>')) {
-      const doc2 = parser.parseFromString(addBlockSpacing(text), 'text/html');
-      text = doc2.body.textContent || text;
+  const decodeEntitiesFallback = (input: string) =>
+    input
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&#x([0-9a-f]+);/gi, (m, hex) => {
+        const cp = parseInt(hex, 16);
+        return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      })
+      .replace(/&#(\d+);/g, (m, dec) => {
+        const cp = parseInt(dec, 10);
+        return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      });
+
+  try {
+    let text = htmlOrText;
+    if (typeof DOMParser !== 'undefined') {
+      const parser = new DOMParser();
+      for (let pass = 0; pass < 3; pass++) {
+        const doc = parser.parseFromString(addBlockSpacing(text), 'text/html');
+        doc.querySelectorAll('script, style').forEach((el) => el.remove());
+        text = doc.body?.textContent || '';
+        if (!/<\/?[a-z][^>]*>/i.test(text) && !/&lt;\/?[a-z]/i.test(text)) {
+          break;
+        }
+      }
+    } else {
+      for (let pass = 0; pass < 3; pass++) {
+        text = decodeEntitiesFallback(addBlockSpacing(text).replace(/<[^>]+>/g, ' '));
+        if (!/<\/?[a-z][^>]*>/i.test(text) && !/&lt;\/?[a-z]/i.test(text)) {
+          break;
+        }
+      }
     }
-    // Clean up excessive whitespace and non-breaking spaces
-    return text.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    return text
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/<\/?[a-z][^>]*$/i, ' ')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   } catch {
-    return htmlOrText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return decodeEntitiesFallback(addBlockSpacing(htmlOrText))
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/<\/?[a-z][^>]*$/i, ' ')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 }
 

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SavedPostsTab } from './SavedPostsTab';
-import { useAuth, User } from '../contexts/AuthContext';
+import { useAuth, User, deduplicateUsers } from '../contexts/AuthContext';
 import { useBookmarks } from '../contexts/BookmarkContext';
 import { fetchUserProfile, fetchUsersList } from '../services/firestoreService';
-import { isDummyAvatar } from '../utils/avatarUtils';
 import type { PostDetailTarget } from '../types';
 
 export function SavedView({
@@ -40,42 +39,15 @@ export function SavedView({
       .catch(() => {});
   }, []);
 
-  // Merge live AuthContext users, fetched Firestore users, currentUser, and any on-demand profiles
+  // Merge one-time fetched users first, then live AuthContext users and currentUser so newest profiles always win
   const globalUsers = useMemo(() => {
-    const map = new Map<string, User>();
-    const addUser = (u?: User | null) => {
-      if (!u || !u.id) return;
-      const existing = map.get(u.id);
-      if (existing) {
-        const mergedAltIds = Array.from(
-          new Set([
-            ...(existing.alternateIds || []),
-            ...(u.alternateIds || []),
-            existing.id,
-            existing.googleId,
-            u.id,
-            u.googleId,
-          ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0))
-        );
-        map.set(u.id, {
-          ...existing,
-          ...u,
-          name: u.name || existing.name,
-          avatar: (u.avatar && !isDummyAvatar(u.avatar)) ? u.avatar : existing.avatar,
-          alternateIds: mergedAltIds,
-        });
-      } else {
-        map.set(u.id, u);
-      }
-    };
-
-    authUsers.forEach(addUser);
-    fetchedGlobalUsers.forEach(addUser);
-    Object.values(resolvedAuthorsById).forEach(addUser);
-    addUser(currentUser);
-
-    return Array.from(map.values());
-  }, [authUsers, fetchedGlobalUsers, resolvedAuthorsById, currentUser]);
+    return deduplicateUsers([
+      ...fetchedGlobalUsers,
+      ...Object.values(resolvedAuthorsById),
+      ...authUsers,
+      currentUser,
+    ]);
+  }, [fetchedGlobalUsers, resolvedAuthorsById, authUsers, currentUser]);
 
   // Build lookup index by canonical user.id, googleId / Firebase UID, and any alternateIds
   const usersById = useMemo(() => {
