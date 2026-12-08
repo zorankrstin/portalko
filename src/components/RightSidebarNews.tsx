@@ -25,7 +25,7 @@ export function RightSidebarNews({ onNavigatePost }: RightSidebarNewsProps = {})
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
     >
       {/* Promocijska pasica */}
-      <PromotionBannerZone position="right_sidebar" />
+      <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
 
       {/* VREME WIDGET - Top prominent utility */}
       <WeatherWidget />

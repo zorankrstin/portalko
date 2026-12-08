@@ -63,7 +63,7 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
     >
       {/* Promocijska pasica */}
-      <PromotionBannerZone position="right_sidebar" />
+      <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
 
       {/* 0. VROČE UGODNOSTI */}
       <div className="p-4 sm:p-5 rounded-2xl bg-surface-container-lowest shadow-sm border border-surface-container/60 space-y-3">

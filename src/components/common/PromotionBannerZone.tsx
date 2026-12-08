@@ -13,6 +13,33 @@ interface PromotionBannerZoneProps {
   className?: string;
   limit?: number;
   showSponsoredLabel?: boolean;
+  viewportVisibility?: 'all' | 'mobile-only' | 'desktop-only';
+}
+
+function useIsDesktop(minWidthPx = 1024): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return true;
+    }
+    return window.matchMedia(`(min-width: ${minWidthPx}px)`).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mql = window.matchMedia(`(min-width: ${minWidthPx}px)`);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mql.matches);
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+      return () => mql.removeEventListener('change', onChange);
+    }
+    mql.addListener(onChange);
+    return () => mql.removeListener(onChange);
+  }, [minWidthPx]);
+
+  return isDesktop;
 }
 
 /**
@@ -46,12 +73,16 @@ function CodeBannerEmbed({ code, className = '' }: { code: string; className?: s
         oldScript.parentNode.replaceChild(newScript, oldScript);
       }
     });
+
+    return () => {
+      container.innerHTML = '';
+    };
   }, [code]);
 
   return (
     <div
       ref={containerRef}
-      className={`third-party-banner-container w-full min-w-0 flex justify-center items-center overflow-visible rounded-xl ${className}`}
+      className={`third-party-banner-container w-full max-w-full min-w-0 flex justify-center items-center overflow-visible rounded-xl [&_img]:max-w-full [&_iframe]:max-w-full ${className}`}
     />
   );
 }
@@ -60,31 +91,44 @@ export function PromotionBannerZone({
   position,
   className = '',
   limit,
-  showSponsoredLabel = true
+  showSponsoredLabel = true,
+  viewportVisibility = 'all'
 }: PromotionBannerZoneProps) {
+  const isDesktop = useIsDesktop(1024);
+  const shouldRenderForViewport =
+    viewportVisibility === 'all' ||
+    (viewportVisibility === 'desktop-only' && isDesktop) ||
+    (viewportVisibility === 'mobile-only' && !isDesktop);
+
   const [activeBanners, setActiveBanners] = useState<PromotionBanner[]>([]);
   const recordedImpressions = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    if (!shouldRenderForViewport) {
+      setActiveBanners([]);
+      return;
+    }
+
     const unsub = subscribeToBanners((allBanners) => {
       const filtered = filterActiveBannersForPosition(allBanners, position);
       setActiveBanners(limit ? filtered.slice(0, limit) : filtered);
     });
 
     return () => unsub();
-  }, [position, limit]);
+  }, [position, limit, shouldRenderForViewport]);
 
   // Record impressions once per session for active banners
   useEffect(() => {
+    if (!shouldRenderForViewport) return;
     activeBanners.forEach((b) => {
       if (!recordedImpressions.current.has(b.id)) {
         recordedImpressions.current.add(b.id);
         recordBannerImpression(b.id);
       }
     });
-  }, [activeBanners]);
+  }, [activeBanners, shouldRenderForViewport]);
 
-  if (activeBanners.length === 0) {
+  if (!shouldRenderForViewport || activeBanners.length === 0) {
     return null;
   }
 

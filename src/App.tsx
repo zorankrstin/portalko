@@ -826,6 +826,15 @@ export default function App() {
               <PromotionBannerZone position="main_container" />
             )}
 
+            {/* Zgornja pasica desne stranske vrstice (3rd party banner) nad feedi in objavami na mobilnih zaslonih */}
+            {currentView !== 'admin' && (
+              <PromotionBannerZone
+                position="right_sidebar"
+                viewportVisibility="mobile-only"
+                className="lg:hidden"
+              />
+            )}
+
             {currentView === 'post-detail' && selectedPostTarget && (
               <PostDetailPage 
                 key={`${selectedPostTarget.type}-${selectedPostTarget.id}`}
