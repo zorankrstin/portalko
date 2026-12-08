@@ -1,5 +1,7 @@
 import type { Handler, HandlerEvent } from "@netlify/functions";
 import { handler as sendEmailHandler } from "./send-verification-email";
+import { handler as fetchEmbedHandler } from "./fetch-embed";
+import { handler as embedImageProxyHandler } from "./embed-image-proxy";
 import { isMaliciousSecurityPath, verifyIncomingRequestSecurity } from "../../src/utils/securityGuard";
 
 interface ServerRssFeedConfig {
@@ -164,6 +166,16 @@ export const handler: Handler = async (event: HandlerEvent, context: any) => {
   if (path.includes("send-verification-email") || path.includes("send-password-reset-email")) {
     const res = await sendEmailHandler(event, context);
     return res || { statusCode: 200, body: "" };
+  }
+
+  // External URL metadata / embed fetcher & image proxy (fallback if routed through /api/*)
+  if (path.includes("embed/fetch-url")) {
+    const res = await fetchEmbedHandler(event, context);
+    return res || { statusCode: 500, body: JSON.stringify({ ok: false, error: "Embed handler error" }) };
+  }
+  if (path.includes("embed/image-proxy")) {
+    const res = await embedImageProxyHandler(event, context);
+    return res || { statusCode: 404, body: "" };
   }
 
   // Health endpoint
@@ -363,12 +375,24 @@ export const handler: Handler = async (event: HandlerEvent, context: any) => {
     }
   }
 
+  const normalizedSubpath = path.replace(/^\/+|\/+$/g, "");
+  if (!normalizedSubpath || normalizedSubpath === "api") {
+    return {
+      statusCode: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Access-Control-Allow-Origin": "*",
+      },
+      body: JSON.stringify({ status: "ok", message: "Portalko API endpoint" }),
+    };
+  }
+
   return {
-    statusCode: 200,
+    statusCode: 404,
     headers: {
       "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*"
+      "Access-Control-Allow-Origin": "*",
     },
-    body: JSON.stringify({ status: "ok", message: "Portalko API endpoint" }),
+    body: JSON.stringify({ ok: false, error: "API endpoint ni bil najden." }),
   };
 };

@@ -336,6 +336,134 @@ export function resolvePostExternalUrlCandidate(
   return undefined;
 }
 
+function isPrivateClientHostname(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  return (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "127.0.0.1" ||
+    host === "0.0.0.0" ||
+    host === "::1"
+  );
+}
+
+function cleanClientTitleSiteSuffix(rawTitle: string, siteName: string, domain: string): string {
+  const title = (rawTitle || "").trim();
+  if (!title) return "";
+  const escapedSite = siteName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedDomain = domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    `\\s*(?:::|[|\\-–—·•:])\\s*(?:www\\.)?(?:${escapedSite}|${escapedDomain})(?:\\s*::\\s*[^|]+)?$`,
+    "i"
+  );
+  const stripped = title.replace(pattern, "").trim();
+  return stripped.length >= 4 ? stripped : title;
+}
+
+function extractClientPriceFromText(text?: string): string | undefined {
+  if (!text) return undefined;
+  const afterMatch = text.match(/(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,(\d{1,2}))?\s*(€|EUR)\b/i);
+  if (afterMatch) {
+    const intRaw = afterMatch[1].replace(/[.\s]/g, "");
+    const decRaw = afterMatch[2] || "";
+    const num = Number(decRaw ? `${intRaw}.${decRaw}` : intRaw);
+    if (Number.isFinite(num) && num > 0 && num < 10_000_000) {
+      return `${num.toLocaleString("sl-SI", {
+        minimumFractionDigits: decRaw ? Math.min(2, decRaw.length) : 0,
+        maximumFractionDigits: 2,
+      })} €`;
+    }
+  }
+  const beforeMatch = text.match(/(?:€|EUR)\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,(\d{1,2}))?/i);
+  if (beforeMatch) {
+    const intRaw = beforeMatch[1].replace(/[.\s]/g, "");
+    const decRaw = beforeMatch[2] || "";
+    const num = Number(decRaw ? `${intRaw}.${decRaw}` : intRaw);
+    if (Number.isFinite(num) && num > 0 && num < 10_000_000) {
+      return `${num.toLocaleString("sl-SI", {
+        minimumFractionDigits: decRaw ? Math.min(2, decRaw.length) : 0,
+        maximumFractionDigits: 2,
+      })} €`;
+    }
+  }
+  return undefined;
+}
+
+async function fetchViaClientMicrolinkFallback(parsed: URL): Promise<ExternalEmbedMetadata | null> {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 9000) : null;
+  try {
+    const endpoint = `https://api.microlink.io/?url=${encodeURIComponent(parsed.toString())}&palette=false&audio=false&video=false&iframe=false`;
+    const res = await fetch(endpoint, {
+      method: "GET",
+      signal: controller?.signal,
+      headers: { Accept: "application/json" },
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || payload?.status !== "success" || !payload?.data) {
+      return null;
+    }
+    const d = payload.data;
+    const rawTitle = String(d.title || "").trim();
+    const rawDesc = String(d.description || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1200);
+    const challengeCheck = `${rawTitle} ${rawDesc}`;
+    if (
+      /just a moment\.\.\./i.test(challengeCheck) ||
+      /attention required!\s*\|\s*cloudflare/i.test(challengeCheck) ||
+      /sorry,\s*you have been blocked/i.test(challengeCheck) ||
+      /checking your browser before accessing/i.test(challengeCheck)
+    ) {
+      return null;
+    }
+
+    const resolvedUrl = (() => {
+      try {
+        return d.url ? new URL(String(d.url), parsed.toString()).toString() : parsed.toString();
+      } catch {
+        return parsed.toString();
+      }
+    })();
+
+    const canonicalDomain = extractDomainFromUrl(resolvedUrl) || extractDomainFromUrl(parsed.toString());
+    const siteName = (String(d.publisher || "").trim() || canonicalDomain).trim();
+    let title = cleanClientTitleSiteSuffix(rawTitle, siteName, canonicalDomain);
+    title = title.replace(/\s*::\s*Avtonet\s*::\s*www\.Avto\.net$/i, "").trim() || title || canonicalDomain;
+
+    const images: string[] = [];
+    if (typeof d.image?.url === "string" && /^https?:\/\//i.test(d.image.url)) {
+      images.push(d.image.url);
+    }
+
+    const faviconUrl =
+      typeof d.logo?.url === "string" && /^https?:\/\//i.test(d.logo.url)
+        ? d.logo.url
+        : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(canonicalDomain)}&sz=64`;
+
+    return {
+      url: resolvedUrl,
+      originalUrl: parsed.toString(),
+      domain: canonicalDomain,
+      siteName,
+      faviconUrl,
+      title,
+      description: rawDesc,
+      imageUrl: images[0],
+      images,
+      price: extractClientPriceFromText(`${rawTitle} ${rawDesc}`),
+      author: typeof d.author === "string" && d.author.trim() ? d.author.trim() : undefined,
+      publishedTime: typeof d.date === "string" && d.date.trim() ? d.date : undefined,
+      fetchedAt: new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function fetchExternalEmbedUrl(rawUrl: string): Promise<ExternalEmbedMetadata> {
   const normalized = normalizeExternalUrl(rawUrl);
   if (!normalized) {
@@ -353,22 +481,55 @@ export async function fetchExternalEmbedUrl(rawUrl: string): Promise<ExternalEmb
     throw new Error("Podprti sta samo povezavi http:// in https://.");
   }
 
-  const response = await fetch("/api/embed/fetch-url", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ url: parsed.toString() }),
-  });
-
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload?.ok || !payload?.meta) {
-    throw new Error(
-      payload?.error || "Vsebine s te spletne strani žal ni bilo mogoče samodejno prebrati."
-    );
+  if (isPrivateClientHostname(parsed.hostname)) {
+    throw new Error("Notranji ali lokalni naslovi niso dovoljeni.");
   }
 
-  return payload.meta as ExternalEmbedMetadata;
+  let backendError: string | null = null;
+
+  try {
+    const response = await fetch("/api/embed/fetch-url", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ url: parsed.toString() }),
+    });
+
+    const payload = await response.json().catch(() => null);
+    if (response.ok && payload?.ok && payload?.meta) {
+      return payload.meta as ExternalEmbedMetadata;
+    }
+
+    backendError = typeof payload?.error === "string" && payload.error.trim() ? payload.error.trim() : null;
+
+    if (
+      backendError &&
+      /notranji|zasebni|veljaven|podprti sta samo|manjka parameter|vnesite spletni naslov|ne kaže na spletno stran/i.test(
+        backendError
+      )
+    ) {
+      throw new Error(backendError);
+    }
+  } catch (err: any) {
+    if (
+      err?.message &&
+      /notranji|zasebni|veljaven|podprti sta samo|manjka parameter|vnesite spletni naslov|ne kaže na spletno stran/i.test(
+        err.message
+      )
+    ) {
+      throw err;
+    }
+  }
+
+  const fallbackMeta = await fetchViaClientMicrolinkFallback(parsed);
+  if (fallbackMeta) {
+    return fallbackMeta;
+  }
+
+  throw new Error(
+    backendError || "Vsebine s te spletne strani žal ni bilo mogoče samodejno prebrati."
+  );
 }
 
 const CLIENT_EMBED_CACHE = new Map<string, ExternalEmbedMetadata>();

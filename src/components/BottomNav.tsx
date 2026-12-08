@@ -1,4 +1,4 @@
-import { Home, ShoppingBag, CalendarDays, User, Bookmark, Percent } from 'lucide-react';
+import { Home, ShoppingBag, CalendarDays, User, Bookmark, Percent, FileText } from 'lucide-react';
 import type { ViewMode } from '../types';
 
 interface BottomNavProps {
@@ -12,7 +12,7 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
       aria-label="Mobilna navigacija"
       className="lg:hidden fixed bottom-0 left-0 right-0 w-full max-w-full bg-white/95 backdrop-blur-md border-t border-surface-container/60 shadow-lg z-50 overflow-x-hidden touch-manipulation"
     >
-      <div className="w-full max-w-lg mx-auto flex items-center justify-between px-0.5 sm:px-2 pt-1 pb-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div className="w-full max-w-2xl mx-auto flex items-center justify-between px-0.5 sm:px-2 pt-1 pb-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
         <a 
           href="#domov"
           onClick={(e) => { e.preventDefault(); onViewChange('main'); }}
@@ -63,6 +63,19 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           <CalendarDays className={`w-5 h-5 shrink-0 ${currentView === 'events' ? 'fill-tertiary-container/20 stroke-[2.2]' : ''}`} />
           <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Dogodki
+          </span>
+        </a>
+        <a 
+          href="#blog"
+          onClick={(e) => { e.preventDefault(); onViewChange('blog'); }}
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all ${
+            currentView === 'blog' ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+          }`}
+          title="Blog"
+        >
+          <FileText className={`w-5 h-5 shrink-0 ${currentView === 'blog' ? 'fill-primary/20 stroke-[2.2]' : ''}`} />
+          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+            Blog
           </span>
         </a>
         <a 

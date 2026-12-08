@@ -22,7 +22,8 @@ export interface ExternalEmbedMetadata {
 }
 
 const MAX_HTML_BYTES = 1_500_000;
-const FETCH_TIMEOUT_MS = 9_000;
+const FETCH_TIMEOUT_MS = 4_500;
+const MICROLINK_TIMEOUT_MS = 6_500;
 const EMBED_CACHE_TTL_MS = 15 * 60 * 1000;
 const embedServerCache = new Map<string, { meta: ExternalEmbedMetadata; expiresAt: number }>();
 
@@ -467,7 +468,7 @@ function isChallengeTitleOrText(title?: string, desc?: string): boolean {
 
 async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedMetadata> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS + 1500);
+  const timeout = setTimeout(() => controller.abort(), MICROLINK_TIMEOUT_MS);
 
   try {
     const endpoint = `https://api.microlink.io/?url=${encodeURIComponent(targetUrl.toString())}&palette=false&audio=false&video=false&iframe=false`;
@@ -582,7 +583,14 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
     }
 
     const cfMitigated = (response.headers.get("cf-mitigated") || "").toLowerCase();
-    if (response.status === 403 || response.status === 429 || response.status === 503 || cfMitigated === "challenge") {
+    if (
+      response.status === 401 ||
+      response.status === 403 ||
+      response.status === 406 ||
+      response.status === 429 ||
+      response.status >= 500 ||
+      cfMitigated === "challenge"
+    ) {
       shouldFallbackToMicrolink = true;
       directFailureStatus = response.status;
     } else if (!response.ok) {
@@ -620,12 +628,20 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
       }
     }
   } catch (err: any) {
-    if (err?.name === "AbortError") {
-      throw new Error("Časovna omejitev pri pridobivanju spletne strani je potekla.");
-    }
-    if (!shouldFallbackToMicrolink) {
+    const msg = String(err?.message || "");
+    const isValidationError =
+      msg.includes("Notranji ali lokalni") ||
+      msg.includes("Zasebni ali lokalni") ||
+      msg.includes("zasebno omrežje") ||
+      msg.includes("Podprti sta samo") ||
+      msg.includes("Spletni naslov (URL) ni veljaven") ||
+      msg.includes("Domene ni bilo") ||
+      msg.includes("Domene spletne strani") ||
+      msg.includes("Povezava ne kaže na spletno stran");
+    if (isValidationError) {
       throw err;
     }
+    shouldFallbackToMicrolink = true;
   } finally {
     clearTimeout(timeout);
   }

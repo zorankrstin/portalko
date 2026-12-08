@@ -18,7 +18,10 @@ export const handler: Handler = async (event) => {
     let targetUrl = event.queryStringParameters?.url || "";
     if (!targetUrl && event.body) {
       try {
-        const parsedBody = JSON.parse(event.body);
+        const rawBody = event.isBase64Encoded
+          ? Buffer.from(event.body, "base64").toString("utf8")
+          : event.body;
+        const parsedBody = JSON.parse(rawBody);
         targetUrl = typeof parsedBody?.url === "string" ? parsedBody.url : "";
       } catch {
         // ignore invalid body
@@ -28,7 +31,10 @@ export const handler: Handler = async (event) => {
     if (!targetUrl.trim()) {
       return {
         statusCode: 400,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+        },
         body: JSON.stringify({ ok: false, error: "Manjka parameter url." }),
       };
     }

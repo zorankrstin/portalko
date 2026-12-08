@@ -8,6 +8,12 @@
 /api/send-verification-email        /.netlify/functions/send-verification-email 200!
 /api/auth/send-password-reset-email /.netlify/functions/send-verification-email 200!
 /api/send-password-reset-email      /.netlify/functions/send-verification-email 200!
+/api/embed/fetch-url                /.netlify/functions/fetch-embed           200!
+/api/embed/image-proxy              /.netlify/functions/embed-image-proxy     200!
+/api/meta/*                         /.netlify/functions/og-prerender          200!
+/api/og-image/*                     /.netlify/functions/og-prerender          200!
+/sitemap.xml                        /.netlify/functions/sitemap               200!
+/api/sitemap/*                      /.netlify/functions/sitemap               200!
 /api/*                              /.netlify/functions/api                   200!
 
 # ==============================================================================

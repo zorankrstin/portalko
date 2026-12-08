@@ -31,7 +31,7 @@ import {
   buildPreRenderedCrawlerHtml,
 } from "./src/services/ogMetaGeneratorService";
 import { isMaliciousSecurityPath, verifyIncomingRequestSecurity } from "./src/utils/securityGuard";
-import { fetchExternalEmbedMetadata } from "./src/services/externalEmbedFetcher";
+import { assertSafePublicUrl, fetchExternalEmbedMetadata } from "./src/services/externalEmbedFetcher";
 
 dotenv.config();
 
@@ -584,7 +584,6 @@ async function startServer() {
       if (!rawImgUrl) {
         return res.status(400).end();
       }
-      const { assertSafePublicUrl } = await import("./src/services/externalEmbedFetcher");
       const safeUrl = await assertSafePublicUrl(rawImgUrl);
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
