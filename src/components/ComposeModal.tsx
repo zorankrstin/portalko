@@ -404,7 +404,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
     setSourceFavicon(meta.faviconUrl);
     setFetchedAt(meta.fetchedAt);
 
-    if (meta.title) {
+    if (meta.title && (!meta.partial || !title.trim())) {
       setTitle(meta.title);
     }
 
@@ -477,6 +477,9 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
     try {
       const meta = await fetchExternalEmbedUrl(raw);
       handleExternalEmbedFetched(meta);
+      if (meta.partial && meta.warning) {
+        setQuickFetchEmbedError(meta.warning);
+      }
     } catch (err: any) {
       setQuickFetchEmbedError(err?.message || 'Podatkov in fotografij s povezave ni bilo mogoče samodejno pridobiti.');
     } finally {

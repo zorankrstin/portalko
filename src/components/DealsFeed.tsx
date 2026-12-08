@@ -203,7 +203,7 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
         sourceFavicon: meta.faviconUrl,
         fetchedAt: meta.fetchedAt,
         store: prev.store.trim() || meta.siteName || meta.domain,
-        title: meta.title || prev.title,
+        title: meta.partial ? (prev.title.trim() ? prev.title : meta.title) : (meta.title || prev.title),
         description: htmlDesc || prev.description,
         newPrice: meta.price || prev.newPrice,
         oldPrice: meta.oldPrice || prev.oldPrice,
@@ -224,6 +224,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
     try {
       const meta = await fetchExternalEmbedUrl(raw);
       applyFetchedExternalDealMeta(meta);
+      if (meta.partial && meta.warning) {
+        setQuickFetchEmbedError(meta.warning);
+      }
     } catch (err: any) {
       setQuickFetchEmbedError(err?.message || 'Podatkov in fotografij s povezave ni bilo mogoče samodejno pridobiti.');
     } finally {

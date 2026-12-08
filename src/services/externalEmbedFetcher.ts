@@ -19,6 +19,8 @@ export interface ExternalEmbedMetadata {
   publishedTime?: string;
   author?: string;
   fetchedAt: string;
+  partial?: boolean;
+  warning?: string;
 }
 
 const MAX_HTML_BYTES = 1_500_000;
@@ -547,6 +549,341 @@ async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedM
   }
 }
 
+const KNOWN_PORTAL_BRANDS: Record<string, string> = {
+  "nepremicnine.net": "Nepremičnine.net",
+  "bolha.com": "Bolha.com",
+  "avto.net": "Avto.net",
+  "mojedelo.com": "MojeDelo.com",
+  "salomon.si": "Salomon.si",
+  "mimovrste.com": "Mimovrste.com",
+  "bigbang.si": "Big Bang",
+  "ekosklad.si": "Eko sklad",
+  "njuskalo.hr": "Njuškalo.hr",
+  "willhaben.at": "Willhaben.at",
+};
+
+const SLOVENIAN_SLUG_TOWNS: Array<[RegExp, string]> = [
+  [/\bljubljana\b/i, "Ljubljana"],
+  [/\bmaribor\b/i, "Maribor"],
+  [/\bcelje\b/i, "Celje"],
+  [/\bkranj\b/i, "Kranj"],
+  [/\bkoper\b/i, "Koper"],
+  [/\bnovo[- ]mesto\b/i, "Novo mesto"],
+  [/\bvelenje\b/i, "Velenje"],
+  [/\bnova[- ]gorica\b/i, "Nova Gorica"],
+  [/\bptuj\b/i, "Ptuj"],
+  [/\bdomzale\b/i, "Domžale"],
+  [/\bkamnik\b/i, "Kamnik"],
+  [/\bizola\b/i, "Izola"],
+  [/\bpiran\b/i, "Piran"],
+  [/\bportoroz\b/i, "Portorož"],
+  [/\bbled\b/i, "Bled"],
+  [/\bskofja[- ]loka\b/i, "Škofja Loka"],
+  [/\btrbovlje\b/i, "Trbovlje"],
+  [/\bmurska[- ]sobota\b/i, "Murska Sobota"],
+  [/\bslovenj[- ]gradec\b/i, "Slovenj Gradec"],
+  [/\bjesenice\b/i, "Jesenice"],
+  [/\bpostojna\b/i, "Postojna"],
+  [/\bkrsko\b/i, "Krško"],
+  [/\bbrezice\b/i, "Brežice"],
+  [/\blogatec\b/i, "Logatec"],
+  [/\bvrhnika\b/i, "Vrhnika"],
+  [/\bgrosuplje\b/i, "Grosuplje"],
+  [/\bmenges\b/i, "Mengeš"],
+  [/\bradovljica\b/i, "Radovljica"],
+  [/\bajdovscina\b/i, "Ajdovščina"],
+  [/\bsezana\b/i, "Sežana"],
+  [/\blitija\b/i, "Litija"],
+  [/\bkocevje\b/i, "Kočevje"],
+  [/\bribnica\b/i, "Ribnica"],
+  [/\bzagorje\b/i, "Zagorje ob Savi"],
+  [/\blasko\b/i, "Laško"],
+  [/\bzalec\b/i, "Žalec"],
+  [/\btrzic\b/i, "Tržič"],
+  [/\bidrija\b/i, "Idrija"],
+  [/\btolmin\b/i, "Tolmin"],
+  [/\bcrnomelj\b/i, "Črnomelj"],
+  [/\btrebnje\b/i, "Trebnje"],
+];
+
+function capitalizeSegmentWords(rawSegment: string): string {
+  const cleaned = decodeURIComponent(rawSegment)
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/[_-]+\d{4,}$/, "")
+    .replace(/^oglasi[-_]/i, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || /^\d+$/.test(cleaned)) return "";
+  return cleaned
+    .split(" ")
+    .map((w) => (w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+function buildProtectedUrlFallbackMetadata(targetUrl: URL, warningReason?: string): ExternalEmbedMetadata {
+  const canonicalDomain = targetUrl.hostname.replace(/^www\./i, "").toLowerCase();
+  const siteName = KNOWN_PORTAL_BRANDS[canonicalDomain] || canonicalDomain;
+  const segments = targetUrl.pathname
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const readableParts = segments
+    .map((seg) => capitalizeSegmentWords(seg))
+    .filter((s) => s.length >= 2 && !/^(html|php|aspx|index)$/i.test(s));
+
+  const fullSlugText = segments.join(" ").replace(/[-_]+/g, " ");
+  let location: string | undefined;
+  for (const [pattern, townName] of SLOVENIAN_SLUG_TOWNS) {
+    if (pattern.test(fullSlugText)) {
+      location = townName;
+      break;
+    }
+  }
+
+  const title =
+    readableParts.length > 0
+      ? readableParts.join(" · ")
+      : `Oglas na ${siteName}`;
+
+  const tagSet = new Set<string>();
+  for (const part of readableParts) {
+    for (const token of part.split(/\s+/)) {
+      const cleanToken = token.toLowerCase().replace(/[^a-zčšž0-9]/gi, "");
+      if (cleanToken.length >= 3 && cleanToken.length <= 24 && !/^\d+$/.test(cleanToken) && tagSet.size < 5) {
+        tagSet.add(cleanToken);
+      }
+    }
+  }
+
+  return {
+    url: targetUrl.toString(),
+    originalUrl: targetUrl.toString(),
+    domain: canonicalDomain,
+    siteName,
+    faviconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(canonicalDomain)}&sz=64`,
+    title,
+    description: "",
+    images: [],
+    location,
+    tags: tagSet.size > 0 ? Array.from(tagSet) : undefined,
+    fetchedAt: new Date().toISOString(),
+    partial: true,
+    warning:
+      warningReason ||
+      `Stran ${canonicalDomain} uporablja zaščito Cloudflare, zato slik in celotnega opisa ni mogoče samodejno prebrati. Povezava in osnovni podatki so kljub temu priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`,
+  };
+}
+
+function unwrapWaybackUrl(maybeArchivedUrl: string): string {
+  const match = maybeArchivedUrl.match(/^https?:\/\/web\.archive\.org\/web\/\d+(?:[a-z_]+)?\/(https?:\/\/.+)$/i);
+  if (match?.[1]) return match[1];
+  const relMatch = maybeArchivedUrl.match(/^\/web\/\d+(?:[a-z_]+)?\/(https?:\/\/.+)$/i);
+  if (relMatch?.[1]) return relMatch[1];
+  return maybeArchivedUrl;
+}
+
+async function fetchViaWaybackFallback(targetUrl: URL): Promise<ExternalEmbedMetadata | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4_500);
+  try {
+    const availRes = await fetch(
+      `https://archive.org/wayback/available?url=${encodeURIComponent(targetUrl.toString())}`,
+      { signal: controller.signal }
+    );
+    if (!availRes.ok) return null;
+    const availJson: any = await availRes.json().catch(() => null);
+    const closestUrl = availJson?.archived_snapshots?.closest?.url;
+    if (!closestUrl || typeof closestUrl !== "string") return null;
+
+    // Request raw archived document (`id_` skips Archive.org wrapper UI)
+    const rawSnapUrl = closestUrl
+      .replace(/^http:\/\//i, "https://")
+      .replace(/\/web\/(\d+)\//, "/web/$1id_/");
+
+    const snapRes = await fetch(rawSnapUrl, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; PortalkoBot/1.0)",
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+      },
+    });
+    if (!snapRes.ok) return null;
+    const html = (await snapRes.text()).slice(0, MAX_HTML_BYTES);
+    if (!html || isCloudflareOrBotChallengeHtml(html)) return null;
+
+    const extracted = extractMetadataFromHtml(html, targetUrl.toString(), targetUrl.toString());
+    if (isChallengeTitleOrText(extracted.title, extracted.description)) return null;
+
+    // Ensure images/links don't remain wrapped in web.archive.org paths
+    extracted.url = unwrapWaybackUrl(extracted.url);
+    extracted.images = extracted.images.map(unwrapWaybackUrl);
+    extracted.imageUrl = extracted.images[0];
+    extracted.faviconUrl = unwrapWaybackUrl(extracted.faviconUrl);
+    return extracted;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function extractMetadataFromHtml(
+  html: string,
+  finalUrlStr: string,
+  originalUrlStr: string
+): ExternalEmbedMetadata {
+  const finalParsedUrl = new URL(finalUrlStr);
+  const domain = finalParsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
+
+  const meta = parseMetaTags(html);
+  const links = parseLinkTags(html);
+  const jsonLd = parseJsonLdNodes(html);
+
+  const canonicalRaw = meta["og:url"]?.[0] || links.find((l) => l.rel === "canonical")?.href;
+  const canonicalUrl = resolveAbsoluteUrl(canonicalRaw, finalUrlStr) || finalUrlStr;
+  const canonicalDomain = (() => {
+    try {
+      return new URL(canonicalUrl).hostname.replace(/^www\./i, "").toLowerCase();
+    } catch {
+      return domain;
+    }
+  })();
+
+  const rawSiteName =
+    meta["og:site_name"]?.[0] ||
+    meta["application-name"]?.[0] ||
+    jsonLd.seller ||
+    KNOWN_PORTAL_BRANDS[canonicalDomain] ||
+    canonicalDomain;
+  const siteName = rawSiteName.trim() || canonicalDomain;
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const rawTitle =
+    meta["og:title"]?.[0] ||
+    meta["twitter:title"]?.[0] ||
+    jsonLd.title ||
+    (titleMatch ? stripTags(titleMatch[1]) : "") ||
+    (h1Match ? stripTags(h1Match[1]) : "") ||
+    canonicalDomain;
+  const title = cleanTitleSiteSuffix(rawTitle, siteName, canonicalDomain);
+
+  const rawDesc =
+    meta["og:description"]?.[0] ||
+    meta["twitter:description"]?.[0] ||
+    meta["description"]?.[0] ||
+    jsonLd.description ||
+    "";
+  const description = stripTags(rawDesc).slice(0, 1200);
+
+  const rawImageCandidates = [
+    ...(meta["og:image:secure_url"] || []),
+    ...(meta["og:image"] || []),
+    ...(meta["og:image:url"] || []),
+    ...(meta["twitter:image"] || []),
+    ...(meta["twitter:image:src"] || []),
+    ...(meta["image"] || []),
+    ...(meta["thumbnail"] || []),
+    ...(jsonLd.images || []),
+    ...links.filter((l) => l.rel === "image_src").map((l) => l.href),
+  ];
+
+  const resolvedImages: string[] = [];
+  const seenImg = new Set<string>();
+  for (const candidate of rawImageCandidates) {
+    const abs = resolveAbsoluteUrl(candidate, finalUrlStr);
+    if (abs && !seenImg.has(abs)) {
+      seenImg.add(abs);
+      resolvedImages.push(abs);
+    }
+  }
+
+  const nonLogoResolved = resolvedImages.filter((u) => !isLikelyLogoOrIconUrl(u));
+  if (nonLogoResolved.length === 0) {
+    const htmlImages = extractContentImagesFromHtml(html, finalUrlStr);
+    for (const htmlImg of htmlImages) {
+      if (!seenImg.has(htmlImg)) {
+        seenImg.add(htmlImg);
+        resolvedImages.push(htmlImg);
+      }
+    }
+  }
+
+  resolvedImages.sort((a, b) => Number(isLikelyLogoOrIconUrl(a)) - Number(isLikelyLogoOrIconUrl(b)));
+
+  const iconCandidate =
+    links.find((l) => l.rel === "apple-touch-icon")?.href ||
+    links.find((l) => l.rel.includes("icon"))?.href;
+  const faviconUrl =
+    resolveAbsoluteUrl(iconCandidate, finalUrlStr) ||
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(canonicalDomain)}&sz=64`;
+
+  const metaCurrency =
+    meta["product:price:currency"]?.[0] ||
+    meta["og:price:currency"]?.[0] ||
+    jsonLd.currency ||
+    "EUR";
+  const metaPriceRaw =
+    meta["product:price:amount"]?.[0] ||
+    meta["og:price:amount"]?.[0] ||
+    meta["price"]?.[0];
+  const price =
+    formatPriceString(metaPriceRaw, metaCurrency) ||
+    jsonLd.price ||
+    extractPriceFromText(`${rawTitle} ${description}`);
+
+  const metaOldPriceRaw =
+    meta["product:original_price:amount"]?.[0] ||
+    meta["og:original_price:amount"]?.[0];
+  const oldPrice = formatPriceString(metaOldPriceRaw, metaCurrency) || jsonLd.oldPrice;
+  const discount = computeDiscountLabel(oldPrice, price);
+
+  const location =
+    meta["og:locality"]?.[0] ||
+    meta["product:location"]?.[0] ||
+    jsonLd.location ||
+    undefined;
+
+  const rawKeywordStrings = [
+    ...(meta["article:tag"] || []),
+    ...(meta["keywords"] || []),
+  ];
+  const tagSet = new Set<string>();
+  for (const kStr of rawKeywordStrings) {
+    for (const part of kStr.split(",")) {
+      const cleaned = part.replace(/^#/, "").trim();
+      if (cleaned.length >= 2 && cleaned.length <= 32 && tagSet.size < 6) {
+        tagSet.add(cleaned);
+      }
+    }
+  }
+  if (jsonLd.brand && tagSet.size < 6) {
+    tagSet.add(jsonLd.brand);
+  }
+
+  return {
+    url: canonicalUrl,
+    originalUrl: originalUrlStr,
+    domain: canonicalDomain,
+    siteName,
+    faviconUrl,
+    title: title || canonicalDomain,
+    description,
+    imageUrl: resolvedImages[0],
+    images: resolvedImages.slice(0, 6),
+    price,
+    oldPrice,
+    discount,
+    location,
+    tags: tagSet.size > 0 ? Array.from(tagSet) : undefined,
+    publishedTime: meta["article:published_time"]?.[0] || jsonLd.publishedTime,
+    author: meta["author"]?.[0] || jsonLd.author,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
 export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<ExternalEmbedMetadata> {
   const initialUrl = await assertSafePublicUrl(rawUrl);
   const cacheKey = initialUrl.toString();
@@ -649,181 +986,34 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
   let result: ExternalEmbedMetadata;
 
   if (shouldFallbackToMicrolink) {
-    try {
-      result = await fetchViaMicrolinkFallback(new URL(finalUrlStr));
-    } catch (fallbackErr: any) {
-      if (directFailureStatus) {
-        throw new Error(
-          fallbackErr?.message || `Ciljna spletna stran je vrnila napako (${directFailureStatus}).`
-        );
-      }
-      throw fallbackErr;
+    const parsedTarget = new URL(finalUrlStr);
+    const [microlinkOutcome, waybackOutcome] = await Promise.allSettled([
+      fetchViaMicrolinkFallback(parsedTarget),
+      fetchViaWaybackFallback(parsedTarget),
+    ]);
+
+    if (microlinkOutcome.status === "fulfilled" && microlinkOutcome.value) {
+      result = microlinkOutcome.value;
+    } else if (waybackOutcome.status === "fulfilled" && waybackOutcome.value) {
+      result = {
+        ...waybackOutcome.value,
+        partial: false,
+      };
+    } else {
+      result = buildProtectedUrlFallbackMetadata(parsedTarget);
     }
   } else {
-    const finalParsedUrl = new URL(finalUrlStr);
-    const domain = finalParsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
-
-    const meta = parseMetaTags(html);
-    const links = parseLinkTags(html);
-    const jsonLd = parseJsonLdNodes(html);
-
-    const canonicalRaw = meta["og:url"]?.[0] || links.find((l) => l.rel === "canonical")?.href;
-    const canonicalUrl = resolveAbsoluteUrl(canonicalRaw, finalUrlStr) || finalUrlStr;
-    const canonicalDomain = (() => {
-      try {
-        return new URL(canonicalUrl).hostname.replace(/^www\./i, "").toLowerCase();
-      } catch {
-        return domain;
-      }
-    })();
-
-    const rawSiteName =
-      meta["og:site_name"]?.[0] ||
-      meta["application-name"]?.[0] ||
-      jsonLd.seller ||
-      canonicalDomain;
-    const siteName = rawSiteName.trim() || canonicalDomain;
-
-    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-    const rawTitle =
-      meta["og:title"]?.[0] ||
-      meta["twitter:title"]?.[0] ||
-      jsonLd.title ||
-      (titleMatch ? stripTags(titleMatch[1]) : "") ||
-      (h1Match ? stripTags(h1Match[1]) : "") ||
-      canonicalDomain;
-    const title = cleanTitleSiteSuffix(rawTitle, siteName, canonicalDomain);
-
-    const rawDesc =
-      meta["og:description"]?.[0] ||
-      meta["twitter:description"]?.[0] ||
-      meta["description"]?.[0] ||
-      jsonLd.description ||
-      "";
-    const description = stripTags(rawDesc).slice(0, 1200);
-
-    // Collect images from OG, Twitter, itemprop=image, JSON-LD, link[rel=image_src], then HTML <img> fallback
-    const rawImageCandidates = [
-      ...(meta["og:image:secure_url"] || []),
-      ...(meta["og:image"] || []),
-      ...(meta["og:image:url"] || []),
-      ...(meta["twitter:image"] || []),
-      ...(meta["twitter:image:src"] || []),
-      ...(meta["image"] || []),
-      ...(meta["thumbnail"] || []),
-      ...(jsonLd.images || []),
-      ...links.filter((l) => l.rel === "image_src").map((l) => l.href),
-    ];
-
-    const resolvedImages: string[] = [];
-    const seenImg = new Set<string>();
-    for (const candidate of rawImageCandidates) {
-      const abs = resolveAbsoluteUrl(candidate, finalUrlStr);
-      if (abs && !seenImg.has(abs)) {
-        seenImg.add(abs);
-        resolvedImages.push(abs);
-      }
-    }
-
-    // If structured metadata had zero photos (or only logos), scan content <img> elements
-    const nonLogoResolved = resolvedImages.filter((u) => !isLikelyLogoOrIconUrl(u));
-    if (nonLogoResolved.length === 0) {
-      const htmlImages = extractContentImagesFromHtml(html, finalUrlStr);
-      for (const htmlImg of htmlImages) {
-        if (!seenImg.has(htmlImg)) {
-          seenImg.add(htmlImg);
-          resolvedImages.push(htmlImg);
-        }
-      }
-    }
-
-    // Prioritize real non-logo photos first
-    resolvedImages.sort((a, b) => Number(isLikelyLogoOrIconUrl(a)) - Number(isLikelyLogoOrIconUrl(b)));
-
-    // Favicon
-    const iconCandidate =
-      links.find((l) => l.rel === "apple-touch-icon")?.href ||
-      links.find((l) => l.rel.includes("icon"))?.href;
-    const faviconUrl =
-      resolveAbsoluteUrl(iconCandidate, finalUrlStr) ||
-      `https://www.google.com/s2/favicons?domain=${encodeURIComponent(canonicalDomain)}&sz=64`;
-
-    // Price & discount
-    const metaCurrency =
-      meta["product:price:currency"]?.[0] ||
-      meta["og:price:currency"]?.[0] ||
-      jsonLd.currency ||
-      "EUR";
-    const metaPriceRaw =
-      meta["product:price:amount"]?.[0] ||
-      meta["og:price:amount"]?.[0] ||
-      meta["price"]?.[0];
-    const price =
-      formatPriceString(metaPriceRaw, metaCurrency) ||
-      jsonLd.price ||
-      extractPriceFromText(`${rawTitle} ${description}`);
-
-    const metaOldPriceRaw =
-      meta["product:original_price:amount"]?.[0] ||
-      meta["og:original_price:amount"]?.[0];
-    const oldPrice = formatPriceString(metaOldPriceRaw, metaCurrency) || jsonLd.oldPrice;
-    const discount = computeDiscountLabel(oldPrice, price);
-
-    // Location
-    const location =
-      meta["og:locality"]?.[0] ||
-      meta["product:location"]?.[0] ||
-      jsonLd.location ||
-      undefined;
-
-    // Tags
-    const rawKeywordStrings = [
-      ...(meta["article:tag"] || []),
-      ...(meta["keywords"] || []),
-    ];
-    const tagSet = new Set<string>();
-    for (const kStr of rawKeywordStrings) {
-      for (const part of kStr.split(",")) {
-        const cleaned = part.replace(/^#/, "").trim();
-        if (cleaned.length >= 2 && cleaned.length <= 32 && tagSet.size < 6) {
-          tagSet.add(cleaned);
-        }
-      }
-    }
-    if (jsonLd.brand && tagSet.size < 6) {
-      tagSet.add(jsonLd.brand);
-    }
-
-    result = {
-      url: canonicalUrl,
-      originalUrl: initialUrl.toString(),
-      domain: canonicalDomain,
-      siteName,
-      faviconUrl,
-      title: title || canonicalDomain,
-      description,
-      imageUrl: resolvedImages[0],
-      images: resolvedImages.slice(0, 6),
-      price,
-      oldPrice,
-      discount,
-      location,
-      tags: tagSet.size > 0 ? Array.from(tagSet) : undefined,
-      publishedTime: meta["article:published_time"]?.[0] || jsonLd.publishedTime,
-      author: meta["author"]?.[0] || jsonLd.author,
-      fetchedAt: new Date().toISOString(),
-    };
+    result = extractMetadataFromHtml(html, finalUrlStr, initialUrl.toString());
   }
 
-  // Cache bounded entries
+  // Cache bounded entries (shorter TTL for partial Cloudflare fallbacks)
   if (embedServerCache.size > 200) {
     const firstKey = embedServerCache.keys().next().value;
     if (firstKey) embedServerCache.delete(firstKey);
   }
   embedServerCache.set(cacheKey, {
     meta: result,
-    expiresAt: Date.now() + EMBED_CACHE_TTL_MS,
+    expiresAt: Date.now() + (result.partial ? 2 * 60 * 1000 : EMBED_CACHE_TTL_MS),
   });
 
   return result;

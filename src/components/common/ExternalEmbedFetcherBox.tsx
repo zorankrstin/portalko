@@ -40,6 +40,7 @@ export const ExternalEmbedFetcherBox: React.FC<ExternalEmbedFetcherBoxProps> = (
   const [urlInput, setUrlInput] = useState(externalUrl);
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState('');
+  const [fetchNotice, setFetchNotice] = useState('');
   const [lastFetchedMeta, setLastFetchedMeta] = useState<ExternalEmbedMetadata | null>(null);
 
   React.useEffect(() => {
@@ -50,16 +51,21 @@ export const ExternalEmbedFetcherBox: React.FC<ExternalEmbedFetcherBoxProps> = (
 
   const handleFetch = async () => {
     if (!urlInput.trim()) {
-      setFetchError('Prilepite povezavo do spletne strani (npr. bolha.com, mimovrste.com...).');
+      setFetchError('Prilepite povezavo do spletne strani (npr. bolha.com, nepremicnine.net...).');
+      setFetchNotice('');
       return;
     }
 
     setIsLoading(true);
     setFetchError('');
+    setFetchNotice('');
     try {
       const meta = await fetchExternalEmbedUrl(urlInput);
       setLastFetchedMeta(meta);
       setUrlInput(meta.url);
+      if (meta.partial && meta.warning) {
+        setFetchNotice(meta.warning);
+      }
       onFetched(meta);
     } catch (err: any) {
       setFetchError(err?.message || 'Podatkov s te strani žal ni bilo mogoče pridobiti.');
@@ -104,6 +110,7 @@ export const ExternalEmbedFetcherBox: React.FC<ExternalEmbedFetcherBoxProps> = (
               setLastFetchedMeta(null);
               setUrlInput('');
               setFetchError('');
+              setFetchNotice('');
               onClearExternal();
             }}
             className="text-[11px] font-semibold text-outline hover:text-error flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-error/10 transition-colors cursor-pointer shrink-0"
@@ -130,7 +137,7 @@ export const ExternalEmbedFetcherBox: React.FC<ExternalEmbedFetcherBoxProps> = (
             }}
             placeholder={
               modeLabel === 'ad'
-                ? 'https://www.bolha.com/... ali https://www.avto.net/...'
+                ? 'https://www.bolha.com/... ali https://www.nepremicnine.net/...'
                 : 'https://www.mimovrste.com/... ali https://www.bigbang.si/...'
             }
             className="w-full bg-surface-container-lowest pl-8 pr-3 py-2 rounded-xl font-body-sm text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary border border-surface-container"
@@ -166,6 +173,13 @@ export const ExternalEmbedFetcherBox: React.FC<ExternalEmbedFetcherBoxProps> = (
         <div className="p-2.5 rounded-xl bg-error/10 border border-error/20 text-error text-[11px] flex items-start gap-2">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           <span>{fetchError}</span>
+        </div>
+      )}
+
+      {fetchNotice && !fetchError && (
+        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 text-[11px] flex items-start gap-2 leading-snug">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+          <span>{fetchNotice}</span>
         </div>
       )}
 

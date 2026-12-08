@@ -481,7 +481,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
     setSourceDomain(meta.domain);
     setSourceFavicon(meta.faviconUrl);
     setFetchedAt(meta.fetchedAt);
-    if (meta.title && (!title.trim() || title.trim() === item?.title)) setTitle(meta.title);
+    if (meta.title && (!meta.partial ? (!title.trim() || title.trim() === item?.title) : !title.trim())) {
+      setTitle(meta.title);
+    }
     if (meta.description && (!content.trim() || content.trim() === '<p></p>')) {
       const htmlDesc = `<p>${meta.description.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`;
       setContent(htmlDesc);
@@ -509,6 +511,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
     try {
       const meta = await fetchExternalEmbedUrl(raw);
       applyFetchedExternalMeta(meta);
+      if (meta.partial && meta.warning) {
+        setQuickFetchEmbedError(meta.warning);
+      }
     } catch (err: any) {
       setQuickFetchEmbedError(err?.message || 'Podatkov in fotografij s povezave ni bilo mogoče pridobiti.');
     } finally {

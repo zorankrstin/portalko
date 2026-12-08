@@ -18,6 +18,8 @@ export interface ExternalEmbedMetadata {
   publishedTime?: string;
   author?: string;
   fetchedAt: string;
+  partial?: boolean;
+  warning?: string;
 }
 
 export function normalizeExternalUrl(raw: string): string {
@@ -464,6 +466,78 @@ async function fetchViaClientMicrolinkFallback(parsed: URL): Promise<ExternalEmb
   }
 }
 
+const CLIENT_KNOWN_PORTAL_BRANDS: Record<string, string> = {
+  "nepremicnine.net": "Nepremičnine.net",
+  "bolha.com": "Bolha.com",
+  "avto.net": "Avto.net",
+  "mojedelo.com": "MojeDelo.com",
+  "salomon.si": "Salomon.si",
+  "mimovrste.com": "Mimovrste.com",
+  "bigbang.si": "Big Bang",
+  "ekosklad.si": "Eko sklad",
+  "njuskalo.hr": "Njuškalo.hr",
+  "willhaben.at": "Willhaben.at",
+};
+
+function buildClientProtectedUrlFallbackMetadata(parsed: URL, reason?: string): ExternalEmbedMetadata {
+  const canonicalDomain = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+  const siteName = CLIENT_KNOWN_PORTAL_BRANDS[canonicalDomain] || canonicalDomain;
+  const segments = parsed.pathname
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const readableParts = segments
+    .map((seg) => {
+      try {
+        const cleaned = decodeURIComponent(seg)
+          .replace(/\.[a-z0-9]{2,5}$/i, "")
+          .replace(/[_-]+\d{4,}$/, "")
+          .replace(/^oglasi[-_]/i, "")
+          .replace(/[-_]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!cleaned || /^\d+$/.test(cleaned)) return "";
+        return cleaned
+          .split(" ")
+          .map((w) => (w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+          .join(" ");
+      } catch {
+        return "";
+      }
+    })
+    .filter((s) => s.length >= 2 && !/^(html|php|aspx|index)$/i.test(s));
+
+  const title = readableParts.length > 0 ? readableParts.join(" · ") : `Oglas na ${siteName}`;
+
+  const tagSet = new Set<string>();
+  for (const part of readableParts) {
+    for (const token of part.split(/\s+/)) {
+      const cleanToken = token.toLowerCase().replace(/[^a-zčšž0-9]/gi, "");
+      if (cleanToken.length >= 3 && cleanToken.length <= 24 && !/^\d+$/.test(cleanToken) && tagSet.size < 5) {
+        tagSet.add(cleanToken);
+      }
+    }
+  }
+
+  return {
+    url: parsed.toString(),
+    originalUrl: parsed.toString(),
+    domain: canonicalDomain,
+    siteName,
+    faviconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(canonicalDomain)}&sz=64`,
+    title,
+    description: "",
+    images: [],
+    tags: tagSet.size > 0 ? Array.from(tagSet) : undefined,
+    fetchedAt: new Date().toISOString(),
+    partial: true,
+    warning:
+      reason ||
+      `Stran ${canonicalDomain} uporablja zaščito Cloudflare, zato slik in celotnega opisa ni mogoče samodejno prebrati. Povezava in osnovni podatki so kljub temu priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`,
+  };
+}
+
 export async function fetchExternalEmbedUrl(rawUrl: string): Promise<ExternalEmbedMetadata> {
   const normalized = normalizeExternalUrl(rawUrl);
   if (!normalized) {
@@ -505,7 +579,7 @@ export async function fetchExternalEmbedUrl(rawUrl: string): Promise<ExternalEmb
 
     if (
       backendError &&
-      /notranji|zasebni|veljaven|podprti sta samo|manjka parameter|vnesite spletni naslov|ne kaže na spletno stran/i.test(
+      /notranji|zasebni|veljaven|podprti sta samo|manjka parameter|vnesite spletni naslov|ne kaže na spletno stran|domene ni bilo|domene spletne strani/i.test(
         backendError
       )
     ) {
@@ -514,7 +588,7 @@ export async function fetchExternalEmbedUrl(rawUrl: string): Promise<ExternalEmb
   } catch (err: any) {
     if (
       err?.message &&
-      /notranji|zasebni|veljaven|podprti sta samo|manjka parameter|vnesite spletni naslov|ne kaže na spletno stran/i.test(
+      /notranji|zasebni|veljaven|podprti sta samo|manjka parameter|vnesite spletni naslov|ne kaže na spletno stran|domene ni bilo|domene spletne strani/i.test(
         err.message
       )
     ) {
@@ -525,6 +599,10 @@ export async function fetchExternalEmbedUrl(rawUrl: string): Promise<ExternalEmb
   const fallbackMeta = await fetchViaClientMicrolinkFallback(parsed);
   if (fallbackMeta) {
     return fallbackMeta;
+  }
+
+  if (!backendError || /cloudflare|blokira|zaščit|časovna omejitev/i.test(backendError)) {
+    return buildClientProtectedUrlFallbackMetadata(parsed, backendError || undefined);
   }
 
   throw new Error(
