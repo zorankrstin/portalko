@@ -1139,12 +1139,6 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                         <span className="opacity-75">({entry.ratingCount})</span>
                       </span>
                     ) : null}
-                    {entry.location && (
-                      <span className="text-[10px] text-outline inline-flex items-center gap-0.5">
-                        <MapPin className="w-3 h-3 shrink-0" />
-                        <span>{entry.location}</span>
-                      </span>
-                    )}
                   </div>
 
                   <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-1">
@@ -1353,12 +1347,6 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                       <span className="opacity-75">({entry.ratingCount})</span>
                     </span>
                   ) : null}
-                  {entry.location && (
-                    <span className="text-[10px] text-outline flex items-center gap-0.5 truncate">
-                      <MapPin className="w-3 h-3 shrink-0" />
-                      <span>{entry.location}</span>
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">

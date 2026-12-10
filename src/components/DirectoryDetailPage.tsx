@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Star,
   Tag,
-  Calendar,
   Phone,
   Mail,
   Clock,
@@ -368,18 +367,6 @@ export function DirectoryDetailPage({
     };
   }, [entry, canonicalUrl, seoTitle, seoDescription, seoKeywords, plainRichSummary, geoFaqs, averageRating, reviewCount]);
 
-  const formattedDate = useMemo(() => {
-    try {
-      return new Date(entry.createdAt).toLocaleDateString('sl-SI', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      });
-    } catch {
-      return '';
-    }
-  }, [entry.createdAt]);
-
   return (
     <article
       itemScope
@@ -483,15 +470,6 @@ export function DirectoryDetailPage({
                 <span>{entry.domain}</span>
                 <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
-              {entry.location && (
-                <>
-                  <span aria-hidden="true" className="text-outline-variant">·</span>
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-outline shrink-0" />
-                    <span itemProp="address">{entry.location}, Slovenija</span>
-                  </span>
-                </>
-              )}
               {reviewCount > 0 && (
                 <>
                   <span aria-hidden="true" className="text-outline-variant">·</span>
@@ -562,7 +540,7 @@ export function DirectoryDetailPage({
         </div>
 
         {/* Key Facts Grid (Hairline-separated, no nested box clutter) */}
-        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 pt-4 border-t border-surface-container-low">
+        <dl className="grid grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 pt-4 border-t border-surface-container-low">
           <div>
             <dt className="text-xs font-medium text-outline mb-1">Kategorija</dt>
             <dd className="text-xs font-bold text-on-surface">{entry.categoryName}</dd>
@@ -580,13 +558,6 @@ export function DirectoryDetailPage({
             <dd className="text-xs font-bold text-on-surface inline-flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{entry.isVerified ? 'Uradno preverjeno' : 'Objavljeno v imeniku'}</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-outline mb-1">Dodano v imenik</dt>
-            <dd className="text-xs font-bold text-on-surface inline-flex items-center gap-1 tabular-nums">
-              <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>{formattedDate || 'Aktivno'}</span>
             </dd>
           </div>
           {entry.priceRange?.trim() && (
