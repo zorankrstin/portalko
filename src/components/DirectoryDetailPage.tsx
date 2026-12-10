@@ -400,173 +400,202 @@ export function DirectoryDetailPage({
       </nav>
 
       {/* Main Hero & Editorial Summary */}
-      <header className="bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border border-surface-container/60 shadow-sm flex flex-col gap-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-surface-container-low border border-surface-container flex items-center justify-center shrink-0 overflow-hidden">
-              <img
-                src={
-                  entry.logoUrl ||
-                  `https://www.google.com/s2/favicons?domain=${encodeURIComponent(entry.domain)}&sz=128`
-                }
-                alt={`Logotip ${entry.name}`}
-                itemProp="image"
-                className="w-9 h-9 object-contain"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                }}
-              />
-            </div>
-
-            <div className="min-w-0 flex flex-col gap-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1
-                  itemProp="name"
-                  className="font-headline-md text-2xl font-black text-on-surface tracking-tight"
-                >
-                  {entry.name}
-                </h1>
-                {entry.isVerified && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-bold">
-                    <BadgeCheck className="w-3.5 h-3.5" />
-                    <span>Uradno preverjeno</span>
-                  </span>
-                )}
-                {entry.isFeatured && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[11px] font-bold">
-                    <Star className="w-3 h-3 fill-current" />
-                    <span>Izbor uredništva</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
-                <a
-                  href={entry.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  itemProp="url"
-                  className="font-bold text-primary hover:underline inline-flex items-center gap-1"
-                >
-                  <Globe className="w-3.5 h-3.5" />
-                  <span>{entry.domain}</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-                {entry.location && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-outline" />
-                    <span itemProp="address">{entry.location}, Slovenija</span>
-                  </span>
-                )}
-              </div>
-            </div>
+      <header className="bg-surface-container-lowest rounded-2xl p-5 sm:p-7 border border-surface-container/60 shadow-sm flex flex-col gap-5">
+        {/* Identity Row: Logo + Full-Width Single-Line Company Title & Unboxed Metadata */}
+        <div className="flex items-start gap-4 min-w-0">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-surface-container-low border border-outline-variant/40 flex items-center justify-center shrink-0 overflow-hidden">
+            <img
+              src={
+                entry.logoUrl ||
+                `https://www.google.com/s2/favicons?domain=${encodeURIComponent(entry.domain)}&sz=128`
+              }
+              alt={`Logotip ${entry.name}`}
+              referrerPolicy="no-referrer"
+              itemProp="image"
+              className="w-9 h-9 sm:w-10 sm:h-10 object-contain"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+            />
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            {canEdit && onEdit && (
-              <button
-                type="button"
-                onClick={() => onEdit(entry)}
-                className="px-3.5 py-2 rounded-xl bg-surface-container-low hover:bg-primary/10 text-on-surface hover:text-primary text-xs font-bold border border-surface-container inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Uredi vnos</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onOpenQr(entry)}
-              className="px-3.5 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-bold border border-surface-container inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+            {/* Clean Unboxed Metadata Eyebrow */}
+            <div className="flex items-center gap-2 flex-wrap text-xs text-on-surface-variant font-medium">
+              <span>{entry.categoryName}</span>
+              {entry.isVerified && (
+                <>
+                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Uradno preverjeno</span>
+                  </span>
+                </>
+              )}
+              {entry.isFeatured && (
+                <>
+                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
+                    <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+                    <span>Izbor uredništva</span>
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Single-Line Company Name */}
+            <h1
+              itemProp="name"
+              title={entry.name}
+              className="font-headline-md text-[clamp(1.05rem,1.9vw,1.325rem)] font-extrabold text-on-surface tracking-tight leading-tight sm:whitespace-nowrap sm:truncate"
             >
-              <QrCode className="w-4 h-4 text-primary" />
-              <span>QR vizitka</span>
-            </button>
+              {entry.name}
+            </h1>
+
+            {/* Domain, Location & Rating */}
+            <div className="flex items-center gap-2.5 flex-wrap text-xs text-on-surface-variant pt-0.5">
+              <a
+                href={entry.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                itemProp="url"
+                className="font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span>{entry.domain}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
+              {entry.location && (
+                <>
+                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-outline shrink-0" />
+                    <span itemProp="address">{entry.location}, Slovenija</span>
+                  </span>
+                </>
+              )}
+              {reviewCount > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold tabular-nums">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                    <span>{averageRating.toFixed(1)}</span>
+                    <span className="text-on-surface-variant font-normal">({reviewCount})</span>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Repositioned Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-4 border-t border-surface-container-low">
+          <div className="flex flex-wrap items-center gap-2.5">
             <a
               href={entry.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-xs inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-xs inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <span>Obišči uradno stran</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>
+            <button
+              type="button"
+              onClick={() => onOpenQr(entry)}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-bold border border-surface-container inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <QrCode className="w-4 h-4 text-primary shrink-0" />
+              <span>QR vizitka</span>
+            </button>
           </div>
+
+          {canEdit && onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(entry)}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-surface-container-low hover:bg-primary/10 text-on-surface hover:text-primary text-xs font-bold border border-surface-container inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <Pencil className="w-3.5 h-3.5 shrink-0" />
+              <span>Uredi vnos</span>
+            </button>
+          )}
         </div>
 
         {/* Structured Editorial Description (Rich HTML with H1/H2/H3 or clean summary) */}
-        <div className="flex flex-col gap-2 pt-4 border-t border-surface-container-low">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-outline">
-            Predstavitev podjetja / spletne strani
+        <div className="flex flex-col gap-2.5 pt-4 border-t border-surface-container-low">
+          <h2 className="text-xs font-bold tracking-wide text-outline">
+            Predstavitev podjetja in spletne strani
           </h2>
           {cleanRichHtml ? (
             <div
               itemProp="description"
-              className="tiptap text-sm text-on-surface leading-relaxed max-w-none"
+              className="tiptap text-[15px] text-on-surface leading-relaxed max-w-none"
               dangerouslySetInnerHTML={{ __html: cleanRichHtml }}
             />
           ) : (
             <p
               itemProp="description"
-              className="text-sm text-on-surface leading-relaxed"
+              className="text-[15px] text-on-surface leading-relaxed"
             >
               {entry.description}
             </p>
           )}
         </div>
 
-        {/* Key Facts Grid (Structured for users & AI/search engines) */}
-        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-          <div className="p-3 rounded-xl bg-surface-container-low/70 border border-surface-container/60">
-            <dt className="text-[11px] font-semibold text-outline mb-0.5">Kategorija</dt>
+        {/* Key Facts Grid (Hairline-separated, no nested box clutter) */}
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 pt-4 border-t border-surface-container-low">
+          <div>
+            <dt className="text-xs font-medium text-outline mb-1">Kategorija</dt>
             <dd className="text-xs font-bold text-on-surface">{entry.categoryName}</dd>
           </div>
-          <div className="p-3 rounded-xl bg-surface-container-low/70 border border-surface-container/60">
-            <dt className="text-[11px] font-semibold text-outline mb-0.5">
+          <div>
+            <dt className="text-xs font-medium text-outline mb-1">
               {entry.geoAreaServed?.trim() ? 'GEO območje pokritosti' : 'Lokacija / Območje'}
             </dt>
             <dd className="text-xs font-bold text-on-surface">
               {entry.geoAreaServed?.trim() || `${entry.location || 'Slovenija'}, Slovenija`}
             </dd>
           </div>
-          <div className="p-3 rounded-xl bg-surface-container-low/70 border border-surface-container/60">
-            <dt className="text-[11px] font-semibold text-outline mb-0.5">Status vnosa</dt>
+          <div>
+            <dt className="text-xs font-medium text-outline mb-1">Status vnosa</dt>
             <dd className="text-xs font-bold text-on-surface inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{entry.isVerified ? 'Uradno preverjeno' : 'Objavljeno v imeniku'}</span>
             </dd>
           </div>
-          <div className="p-3 rounded-xl bg-surface-container-low/70 border border-surface-container/60">
-            <dt className="text-[11px] font-semibold text-outline mb-0.5">Dodano v imenik</dt>
-            <dd className="text-xs font-bold text-on-surface inline-flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-primary" />
+          <div>
+            <dt className="text-xs font-medium text-outline mb-1">Dodano v imenik</dt>
+            <dd className="text-xs font-bold text-on-surface inline-flex items-center gap-1 tabular-nums">
+              <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
               <span>{formattedDate || 'Aktivno'}</span>
             </dd>
           </div>
           {entry.priceRange?.trim() && (
-            <div className="p-3 rounded-xl bg-surface-container-low/70 border border-surface-container/60">
-              <dt className="text-[11px] font-semibold text-outline mb-0.5">Cenovni razred</dt>
-              <dd className="text-xs font-bold text-on-surface">{entry.priceRange.trim()}</dd>
+            <div>
+              <dt className="text-xs font-medium text-outline mb-1">Cenovni razred</dt>
+              <dd className="text-xs font-bold text-on-surface tabular-nums">{entry.priceRange.trim()}</dd>
             </div>
           )}
           {entry.foundingYear?.trim() && (
-            <div className="p-3 rounded-xl bg-surface-container-low/70 border border-surface-container/60">
-              <dt className="text-[11px] font-semibold text-outline mb-0.5">Leto ustanovitve</dt>
-              <dd className="text-xs font-bold text-on-surface">{entry.foundingYear.trim()}</dd>
+            <div>
+              <dt className="text-xs font-medium text-outline mb-1">Leto ustanovitve</dt>
+              <dd className="text-xs font-bold text-on-surface tabular-nums">{entry.foundingYear.trim()}</dd>
             </div>
           )}
         </dl>
 
-        {/* Semantic Tags */}
+        {/* Semantic Tags (Clean Unboxed Metadata) */}
         {entry.tags && entry.tags.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap pt-1">
-            <Tag className="w-3.5 h-3.5 text-outline mr-0.5" />
-            {entry.tags.map((tag) => (
-              <span
-                key={tag}
-                className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-primary/8 text-primary border border-primary/15"
-              >
-                #{tag}
-              </span>
+          <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap pt-3 border-t border-surface-container-low text-xs text-on-surface-variant">
+            <Tag className="w-3.5 h-3.5 text-outline shrink-0" />
+            {entry.tags.map((tag, idx) => (
+              <React.Fragment key={tag}>
+                {idx > 0 && (
+                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                )}
+                <span className="font-medium text-primary">#{tag}</span>
+              </React.Fragment>
             ))}
           </div>
         )}
