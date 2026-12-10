@@ -63,6 +63,7 @@ export interface EditablePostItem {
   authorAvatar?: string;
   status: 'published' | 'osnutek' | 'active' | 'pending' | 'rejected' | 'archived';
   imageUrl?: string;
+  images?: string[];
   attachments?: PostAttachment[];
   price?: string;
   oldPrice?: string;
@@ -114,6 +115,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
   const [thirdLevelCategory, setThirdLevelCategory] = useState('');
   const [status, setStatus] = useState<'published' | 'osnutek' | 'active' | 'pending' | 'rejected'>('published');
   const [imageUrl, setImageUrl] = useState('');
+  const [hasRemovedCoverImage, setHasRemovedCoverImage] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const pendingBlobUrlRef = useRef<string | null>(null);
   const [existingAttachments, setExistingAttachments] = useState<PostAttachment[]>([]);
@@ -377,6 +379,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
       }
       setPendingImageFile(null);
       setImageUrl(item.imageUrl || '');
+      setHasRemovedCoverImage(false);
       setExistingAttachments(Array.isArray(item.attachments) ? item.attachments : []);
       setPendingAttachments([]);
       setUploadProgressMsg('');
@@ -491,6 +494,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
     if (meta.imageUrl) {
       setPendingImageFile(null);
       setImageUrl(meta.imageUrl);
+      setHasRemovedCoverImage(false);
     }
     if (item?.type === 'ad') {
       if (meta.price && (!price.trim() || price.trim().toLowerCase() === 'po dogovoru')) setPrice(meta.price);
@@ -767,6 +771,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
       }));
 
       const cleanedResolvedImageUrl = filterRealStoredImages([resolvedImageUrl])[0] || '';
+      const skipRichTextLinks = (item.type === 'post' && !isDeal) || item.type === 'event';
       const detectedExternalUrl = resolvePostExternalUrlCandidate(
         {
           externalUrl: externalUrl.trim() || undefined,
@@ -775,7 +780,10 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           embedCode: finalEmbedCode || undefined,
           description: cleanContent,
         },
-        { includeSocialEmbeds: item.type === 'post' || item.type === 'event' }
+        {
+          includeSocialEmbeds: item.type === 'post' || item.type === 'event',
+          skipRichTextLinks,
+        }
       );
 
       let finalIsExternalEmbed = Boolean(isExternalEmbed || detectedExternalUrl);
@@ -791,7 +799,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
       let finalFetchedAt = fetchedAt || undefined;
       let effectiveCoverImageUrl = cleanedResolvedImageUrl;
 
-      if (!effectiveCoverImageUrl && finalExternalUrl) {
+      if (!effectiveCoverImageUrl && finalExternalUrl && !hasRemovedCoverImage) {
         try {
           const autoMeta = await fetchExternalEmbedUrl(finalExternalUrl);
           const autoImages = filterRealStoredImages([autoMeta.imageUrl, ...(autoMeta.images || [])]);
@@ -824,6 +832,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           price: price.trim() || 'Po dogovoru',
           location: location.trim() || 'Slovenija',
           imageUrl: effectiveCoverImageUrl,
+          ...(hasRemovedCoverImage ? { images: [] } : {}),
           attachments: finalAttachments,
           embedCode: finalEmbedCode,
           embedOrientation: finalEmbedOrientation,
@@ -893,6 +902,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           eventSchedule: cleanSchedules.length > 0 ? cleanSchedules : undefined,
           ticketUrl: ticketUrl.trim() || '',
           imageUrl: effectiveCoverImageUrl,
+          ...(hasRemovedCoverImage ? { images: [] } : {}),
           attachments: finalAttachments,
           embedCode: finalEmbedCode,
           embedOrientation: finalEmbedOrientation,
@@ -949,7 +959,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           promoCode: isDealPost ? (promoCode.trim() || undefined) : undefined,
           dealLink: isDealPost ? (dealLink.trim() || (finalIsExternalEmbed ? finalExternalUrl : undefined)) : undefined,
           location: isDealPost ? location.trim() : (location.trim() || item.location || ''),
-          imageUrl: effectiveCoverImageUrl || filterRealStoredImages([item.imageUrl])[0] || '',
+          imageUrl: effectiveCoverImageUrl,
+          images: effectiveCoverImageUrl
+            ? (Array.isArray(item.images) && item.images.length > 1 && !hasRemovedCoverImage
+                ? [effectiveCoverImageUrl, ...item.images.slice(1).filter(img => img && img !== item.imageUrl)]
+                : [effectiveCoverImageUrl])
+            : [],
           attachments: finalAttachments,
           embedCode: finalEmbedCode,
           embedOrientation: finalEmbedOrientation,
@@ -1878,6 +1893,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                       pendingBlobUrlRef.current = previewUrl;
                       setPendingImageFile(file);
                       setImageUrl(previewUrl);
+                      setHasRemovedCoverImage(false);
                     }
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-xs text-on-surface outline-none focus:border-primary cursor-pointer"
@@ -1900,7 +1916,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                     pendingBlobUrlRef.current = null;
                   }
                   setPendingImageFile(null);
-                  setImageUrl(e.target.value);
+                  const nextVal = e.target.value;
+                  setImageUrl(nextVal);
+                  setHasRemovedCoverImage(!nextVal.trim());
                 }}
                 placeholder="https://images.unsplash.com/..."
                 className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-xs text-on-surface outline-none focus:border-primary"
@@ -1923,12 +1941,56 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                     }
                     setPendingImageFile(null);
                     setImageUrl('');
+                    setHasRemovedCoverImage(true);
+                    if ((item.type === 'post' && !isDeal) || item.type === 'event') {
+                      if (!embedCode.trim()) {
+                        setIsExternalEmbed(false);
+                        setExternalUrl('');
+                        setSourceName('');
+                        setSourceDomain('');
+                        setSourceFavicon('');
+                        setFetchedAt('');
+                      }
+                    }
                   }}
                   className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/70 hover:bg-black/90 text-white text-xs font-medium backdrop-blur-xs transition-colors cursor-pointer flex items-center gap-1 shadow-sm"
                   title="Odstrani sliko"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Odstrani sliko</span>
+                </button>
+              </div>
+            )}
+
+            {item.type !== 'ad' && !isDeal && (isExternalEmbed || externalUrl || sourceDomain || sourceFavicon) && (
+              <div className="mt-1 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  {sourceFavicon && (
+                    <img
+                      src={sourceFavicon}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-sm object-contain shrink-0"
+                    />
+                  )}
+                  <span className="text-on-surface-variant truncate">
+                    Povezan zunanji vir: <strong className="text-on-surface">{sourceName || sourceDomain || externalUrl}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsExternalEmbed(false);
+                    setExternalUrl('');
+                    setSourceName('');
+                    setSourceDomain('');
+                    setSourceFavicon('');
+                    setFetchedAt('');
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-error/10 hover:bg-error/20 text-error font-semibold text-[11px] flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Odstrani zunanji vir</span>
                 </button>
               </div>
             )}

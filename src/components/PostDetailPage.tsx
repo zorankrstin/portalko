@@ -449,8 +449,8 @@ export function PostDetailPage({
         likesCount: fs.likesCount || 0,
         viewsCount: fs.viewsCount ?? 0,
         sharesCount: fs.sharesCount ?? 0,
-        isExternalEmbed: Boolean(fs.isExternalEmbed || resolvePostExternalUrlCandidate(fs)),
-        externalUrl: fs.externalUrl || resolvePostExternalUrlCandidate(fs),
+        isExternalEmbed: Boolean(fs.isExternalEmbed || resolvePostExternalUrlCandidate(fs, { includeSocialEmbeds: true, skipRichTextLinks: true })),
+        externalUrl: fs.externalUrl || resolvePostExternalUrlCandidate(fs, { includeSocialEmbeds: true, skipRichTextLinks: true }),
         sourceName: fs.sourceName,
         sourceDomain: fs.sourceDomain,
         sourceFavicon: fs.sourceFavicon,
@@ -632,8 +632,8 @@ export function PostDetailPage({
         viewsCount: fs.viewsCount ?? 0,
         sharesCount: fs.sharesCount ?? 0,
         tags: (fs.tags && fs.tags.length > 0) ? fs.tags : undefined,
-        isExternalEmbed: Boolean(fs.isExternalEmbed || resolvePostExternalUrlCandidate(fs)),
-        externalUrl: fs.externalUrl || resolvePostExternalUrlCandidate(fs),
+        isExternalEmbed: Boolean(fs.isExternalEmbed || resolvePostExternalUrlCandidate(fs, { includeSocialEmbeds: true, skipRichTextLinks: true })),
+        externalUrl: fs.externalUrl || resolvePostExternalUrlCandidate(fs, { includeSocialEmbeds: true, skipRichTextLinks: true }),
         sourceName: fs.sourceName,
         sourceDomain: fs.sourceDomain,
         sourceFavicon: fs.sourceFavicon,
@@ -851,8 +851,10 @@ export function PostDetailPage({
 
   const candidateExternalUrl = useMemo(() => {
     if (!rawItemData) return undefined;
-    return resolvePostExternalUrlCandidate(rawItemData, { includeSocialEmbeds: true });
-  }, [rawItemData]);
+    const rawType = (rawItemData as any).type || target.type;
+    const skipRichTextLinks = rawType === 'blog' || rawType === 'post' || rawType === 'event';
+    return resolvePostExternalUrlCandidate(rawItemData, { includeSocialEmbeds: true, skipRichTextLinks });
+  }, [rawItemData, target.type]);
 
   const hasStoredRealImage = useMemo(() => {
     if (!rawItemData) return false;
@@ -1662,7 +1664,7 @@ export function PostDetailPage({
           author: p.authorName,
           authorAvatar: p.authorAvatar,
           image: filterRealStoredImages([p.imageUrl, ...(p.images || [])], getActiveFallbackImage(true, 'blog'))[0] || getActiveFallbackImage(true, 'blog') || '',
-          externalUrl: resolvePostExternalUrlCandidate(p, { includeSocialEmbeds: true }),
+          externalUrl: resolvePostExternalUrlCandidate(p, { includeSocialEmbeds: true, skipRichTextLinks: true }),
           sourceDomain: (p as any).sourceDomain,
           sourceName: (p as any).sourceName,
           readTime: '4 min branja',
@@ -1795,7 +1797,7 @@ export function PostDetailPage({
           day: resolvedDate.dateInfo.day,
           time: resolvedDate.eventTime || e.eventTime || '19:00',
           image: filterRealStoredImages([e.imageUrl, ...((e as any).images || []), ...(e.imageUrls || [])], getActiveFallbackImage(true, 'event'))[0] || getActiveFallbackImage(true, 'event') || '',
-          externalUrl: resolvePostExternalUrlCandidate(e, { includeSocialEmbeds: true }),
+          externalUrl: resolvePostExternalUrlCandidate(e, { includeSocialEmbeds: true, skipRichTextLinks: true }),
           category: e.category || 'dogodki',
           categoryName: e.categoryName || e.category || 'Dogodek'
         });
@@ -1960,7 +1962,7 @@ export function PostDetailPage({
             authorAvatar: p.authorAvatar || itemData.authorAvatar,
             authorRole: p.authorRole || 'Avtor',
             image: filterRealStoredImages([p.imageUrl, ...(p.images || [])], getActiveFallbackImage(true, 'blog'))[0] || getActiveFallbackImage(true, 'blog') || '',
-            externalUrl: resolvePostExternalUrlCandidate(p, { includeSocialEmbeds: true }),
+            externalUrl: resolvePostExternalUrlCandidate(p, { includeSocialEmbeds: true, skipRichTextLinks: true }),
             sourceDomain: p.sourceDomain,
             sourceName: p.sourceName,
             categoryName: cat.name,
@@ -2012,7 +2014,7 @@ export function PostDetailPage({
           authorAvatar: e.authorAvatar || itemData.authorAvatar,
           authorRole: e.authorRole || 'Organizator',
           image: filterRealStoredImages([e.imageUrl, ...((e as any).images || []), ...(e.imageUrls || [])], getActiveFallbackImage(true, 'event'))[0] || getActiveFallbackImage(true, 'event') || '',
-          externalUrl: resolvePostExternalUrlCandidate(e, { includeSocialEmbeds: true }),
+          externalUrl: resolvePostExternalUrlCandidate(e, { includeSocialEmbeds: true, skipRichTextLinks: true }),
           categoryName: e.categoryName || e.category || 'Dogodek',
           location: resolvedDate.location || e.location || 'Slovenija',
           price: e.price || 'Vstop prost',
@@ -2229,6 +2231,7 @@ export function PostDetailPage({
     type: resolvedType,
     status: (itemData.status || 'published') as any,
     imageUrl: itemData.image,
+    images: itemData.images,
     attachments: itemData.attachments,
     price: itemData.price || itemData.discount,
     oldPrice: itemData.oldPrice,

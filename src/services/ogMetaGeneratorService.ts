@@ -348,18 +348,32 @@ export function extractExternalUrlCandidateFromDoc(
     }
   }
 
+  const isDealPost =
+    colName === 'posts' &&
+    (data.category === 'deal' ||
+      data.category === 'ugodnosti' ||
+      String(data.category || '').startsWith('deal') ||
+      data.categoryName === 'Ugodnosti' ||
+      data.categoryName === 'Ugodnost' ||
+      Boolean(data.dealLink || data.discount || data.promoCode || data.price));
+
+  const allowRichTextScan =
+    colName === 'ads' || isDealPost || Boolean(data.isExternalEmbed);
+
   // Fallback: extract external URL from rich-text/HTML description, content, or richContent
-  const textSources = [data.description, data.content, data.richContent];
-  for (const src of textSources) {
-    if (typeof src !== 'string' || !src.trim()) continue;
-    for (const match of src.matchAll(/<a\b[^>]+href=["']([^"']+)["']/gi)) {
-      const valid = isPublicNonPortalUrl(match[1]);
-      if (valid) return valid;
-    }
-    const stripped = src.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ');
-    for (const match of stripped.matchAll(/\bhttps?:\/\/[^\s<>"')]+/gi)) {
-      const valid = isPublicNonPortalUrl(match[0]);
-      if (valid) return valid;
+  if (allowRichTextScan) {
+    const textSources = [data.description, data.content, data.richContent];
+    for (const src of textSources) {
+      if (typeof src !== 'string' || !src.trim()) continue;
+      for (const match of src.matchAll(/<a\b[^>]+href=["']([^"']+)["']/gi)) {
+        const valid = isPublicNonPortalUrl(match[1]);
+        if (valid) return valid;
+      }
+      const stripped = src.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ');
+      for (const match of stripped.matchAll(/\bhttps?:\/\/[^\s<>"')]+/gi)) {
+        const valid = isPublicNonPortalUrl(match[0]);
+        if (valid) return valid;
+      }
     }
   }
 

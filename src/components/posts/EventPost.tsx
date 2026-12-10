@@ -307,7 +307,7 @@ export const EventPost: React.FC<EventPostProps> = ({
   const sourceEmbedUrl = useMemo(
     () => resolvePostExternalUrlCandidate(
       { externalUrl, link: ticketUrl, embedCode, description },
-      { includeSocialEmbeds: true }
+      { includeSocialEmbeds: true, skipRichTextLinks: true }
     ),
     [externalUrl, ticketUrl, embedCode, description]
   );

@@ -301,7 +301,7 @@ export function extractFirstExternalUrlFromRichText(
 
 export function resolvePostExternalUrlCandidate(
   data?: Record<string, any> | null,
-  options?: { includeSocialEmbeds?: boolean }
+  options?: { includeSocialEmbeds?: boolean; skipRichTextLinks?: boolean }
 ): string | undefined {
   if (!data) return undefined;
   const directCandidates = [data.externalUrl, data.dealLink, data.link, data.ticketUrl];
@@ -328,11 +328,13 @@ export function resolvePostExternalUrlCandidate(
       if (fromEmbed) return fromEmbed;
     }
   }
-  const textFields = [data.description, data.content, data.richContent];
-  for (const field of textFields) {
-    if (typeof field === "string" && field.trim()) {
-      const found = extractFirstExternalUrlFromRichText(field, options);
-      if (found) return found;
+  if (!options?.skipRichTextLinks) {
+    const textFields = [data.description, data.content, data.richContent];
+    for (const field of textFields) {
+      if (typeof field === "string" && field.trim()) {
+        const found = extractFirstExternalUrlFromRichText(field, options);
+        if (found) return found;
+      }
     }
   }
   return undefined;

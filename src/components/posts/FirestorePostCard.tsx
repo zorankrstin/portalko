@@ -63,7 +63,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
   );
   const hasDbImage = realStoredImages.length > 0;
   const sourceEmbedUrl = !isDelegatedCardType
-    ? resolvePostExternalUrlCandidate(post, { includeSocialEmbeds: true })
+    ? resolvePostExternalUrlCandidate(post, { includeSocialEmbeds: true, skipRichTextLinks: true })
     : undefined;
   const candidateExternalUrl = !hasDbImage ? sourceEmbedUrl : undefined;
   const { data: resolvedEmbedMeta, isLoading: isExternalMetaLoading } = useResolvedExternalEmbedState(
@@ -145,6 +145,8 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
     authorAvatar: post.authorAvatar,
     status: post.status || 'published',
     imageUrl: post.imageUrl,
+    images: post.images,
+    attachments: post.attachments,
     price: post.price,
     oldPrice: post.oldPrice,
     newPrice: post.newPrice,

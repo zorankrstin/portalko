@@ -83,9 +83,12 @@ function AuthorItemThumbnail({ item }: { item: AuthorItemCardData }) {
           embedCode: item.embedCode,
           description: item.description,
         },
-        { includeSocialEmbeds: true }
+        {
+          includeSocialEmbeds: true,
+          skipRichTextLinks: item.type === 'post' || item.type === 'event',
+        }
       ),
-    [item.externalUrl, item.embedCode, item.description]
+    [item.externalUrl, item.embedCode, item.description, item.type]
   );
   const { data: extMeta, isLoading } = useResolvedExternalEmbedState(
     candidateUrl,
@@ -390,7 +393,10 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
           description: p.content,
           category: p.categoryName || p.category,
           imageUrl: filterRealStoredImages([p.imageUrl, ...(p.images || []), ...(p.imageUrls || [])])[0],
-          externalUrl: resolvePostExternalUrlCandidate(p, { includeSocialEmbeds: true }),
+          externalUrl: resolvePostExternalUrlCandidate(p, {
+            includeSocialEmbeds: true,
+            skipRichTextLinks: itemType === 'post',
+          }),
           embedCode: p.embedCode,
           sourceName: p.sourceName,
           sourceDomain: p.sourceDomain,
@@ -457,7 +463,10 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
           description: e.description,
           category: e.categoryName || e.category,
           imageUrl: filterRealStoredImages([e.imageUrl, ...((e as any).images || [])])[0],
-          externalUrl: resolvePostExternalUrlCandidate(e, { includeSocialEmbeds: true }),
+          externalUrl: resolvePostExternalUrlCandidate(e, {
+            includeSocialEmbeds: true,
+            skipRichTextLinks: true,
+          }),
           embedCode: e.embedCode,
           sourceName: (e as any).sourceName,
           sourceDomain: (e as any).sourceDomain,

@@ -60,7 +60,13 @@ export function sanitizeUpdateData(data: Record<string, any>): Record<string, an
         key === 'promotedUntil' ||
         key === 'promotionBadgeType' ||
         key === 'embedCode' ||
-        key === 'embedOrientation'
+        key === 'embedOrientation' ||
+        key === 'externalUrl' ||
+        key === 'sourceName' ||
+        key === 'sourceDomain' ||
+        key === 'sourceFavicon' ||
+        key === 'fetchedAt' ||
+        key === 'imageUrls'
       ) {
         result[key] = deleteField();
       }
@@ -1899,10 +1905,26 @@ export async function updatePostInFirestore(postId: string, data: Partial<Firest
           mergedDoc.images = existingImgs.slice(1).filter(Boolean);
         }
         delete mergedDoc.imageUrls;
+      } else if (Array.isArray(storageReadySafeData.images) && storageReadySafeData.images.length === 0) {
+        mergedDoc.images = [];
+        delete mergedDoc.imageUrls;
       }
 
-      // Respect explicit undefined/null removals (e.g., rejectionReason, embedCode)
-      const removableKeys = ['rejectionReason', 'promotion', 'promotedUntil', 'promotionBadgeType', 'embedCode', 'embedOrientation'];
+      // Respect explicit undefined/null removals (e.g., rejectionReason, embedCode, external embed metadata)
+      const removableKeys = [
+        'rejectionReason',
+        'promotion',
+        'promotedUntil',
+        'promotionBadgeType',
+        'embedCode',
+        'embedOrientation',
+        'externalUrl',
+        'sourceName',
+        'sourceDomain',
+        'sourceFavicon',
+        'fetchedAt',
+        'imageUrls',
+      ];
       for (const k of removableKeys) {
         if (k in storageReadySafeData && (storageReadySafeData[k] === undefined || storageReadySafeData[k] === null)) {
           delete mergedDoc[k];
@@ -1925,9 +1947,13 @@ export async function updatePostInFirestore(postId: string, data: Partial<Firest
         await writeChunksSubcollection('posts', postId, prepared.chunks, prevChunkCount);
         await setDoc(postRef, prepared.mainDoc);
       } else {
+        const clearingImages =
+          (Array.isArray(finalMergedDoc.images) && finalMergedDoc.images.length === 0) ||
+          storageReadySafeData.imageUrl === '';
         await updateDoc(postRef, sanitizeUpdateData({
           ...storageReadySafeData,
           ...(finalMergedDoc.images !== undefined ? { images: finalMergedDoc.images } : {}),
+          ...(clearingImages ? { imageUrls: undefined } : {}),
           updatedAt: now,
         }));
       }
@@ -2441,9 +2467,25 @@ export async function updateAdInFirestore(adId: string, data: Partial<FirestoreA
           mergedDoc.images = existingImgs.slice(1).filter(Boolean);
         }
         delete mergedDoc.imageUrls;
+      } else if (Array.isArray(storageReadySafeData.images) && storageReadySafeData.images.length === 0) {
+        mergedDoc.images = [];
+        delete mergedDoc.imageUrls;
       }
 
-      const removableKeys = ['rejectionReason', 'promotion', 'promotedUntil', 'promotionBadgeType', 'embedCode', 'embedOrientation'];
+      const removableKeys = [
+        'rejectionReason',
+        'promotion',
+        'promotedUntil',
+        'promotionBadgeType',
+        'embedCode',
+        'embedOrientation',
+        'externalUrl',
+        'sourceName',
+        'sourceDomain',
+        'sourceFavicon',
+        'fetchedAt',
+        'imageUrls',
+      ];
       for (const k of removableKeys) {
         if (k in storageReadySafeData && (storageReadySafeData[k] === undefined || storageReadySafeData[k] === null)) {
           delete mergedDoc[k];
@@ -2465,9 +2507,13 @@ export async function updateAdInFirestore(adId: string, data: Partial<FirestoreA
         await writeChunksSubcollection('ads', adId, prepared.chunks, prevChunkCount);
         await setDoc(adRef, prepared.mainDoc);
       } else {
+        const clearingImages =
+          (Array.isArray(finalMergedAd.images) && finalMergedAd.images.length === 0) ||
+          storageReadySafeData.imageUrl === '';
         await updateDoc(adRef, sanitizeUpdateData({
           ...storageReadySafeData,
           ...(finalMergedAd.images !== undefined ? { images: finalMergedAd.images } : {}),
+          ...(clearingImages ? { imageUrls: undefined } : {}),
           updatedAt: now,
         }));
       }
@@ -3028,9 +3074,25 @@ export async function updateEventInFirestore(eventId: string, data: Partial<Fire
           mergedDoc.images = existingImgs.slice(1).filter(Boolean);
         }
         delete mergedDoc.imageUrls;
+      } else if (Array.isArray(storageReadySafeData.images) && storageReadySafeData.images.length === 0) {
+        mergedDoc.images = [];
+        delete mergedDoc.imageUrls;
       }
 
-      const removableKeys = ['rejectionReason', 'promotion', 'promotedUntil', 'promotionBadgeType', 'embedCode', 'embedOrientation'];
+      const removableKeys = [
+        'rejectionReason',
+        'promotion',
+        'promotedUntil',
+        'promotionBadgeType',
+        'embedCode',
+        'embedOrientation',
+        'externalUrl',
+        'sourceName',
+        'sourceDomain',
+        'sourceFavicon',
+        'fetchedAt',
+        'imageUrls',
+      ];
       for (const k of removableKeys) {
         if (k in storageReadySafeData && (storageReadySafeData[k] === undefined || storageReadySafeData[k] === null)) {
           delete mergedDoc[k];
@@ -3052,9 +3114,13 @@ export async function updateEventInFirestore(eventId: string, data: Partial<Fire
         await writeChunksSubcollection('events', eventId, prepared.chunks, prevChunkCount);
         await setDoc(eventRef, prepared.mainDoc);
       } else {
+        const clearingImages =
+          (Array.isArray(finalMergedEvent.images) && finalMergedEvent.images.length === 0) ||
+          storageReadySafeData.imageUrl === '';
         await updateDoc(eventRef, sanitizeUpdateData({
           ...storageReadySafeData,
           ...(finalMergedEvent.images !== undefined ? { images: finalMergedEvent.images } : {}),
+          ...(clearingImages ? { imageUrls: undefined } : {}),
           updatedAt: now,
         }));
       }

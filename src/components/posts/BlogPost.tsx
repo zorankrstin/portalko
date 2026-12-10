@@ -178,7 +178,7 @@ export const BlogPost: React.FC<BlogPostProps> = ({
   const sourceEmbedUrl = React.useMemo(
     () => resolvePostExternalUrlCandidate(
       { embedCode, externalUrl, description: finalDesc },
-      { includeSocialEmbeds: true }
+      { includeSocialEmbeds: true, skipRichTextLinks: true }
     ),
     [embedCode, externalUrl, finalDesc]
   );

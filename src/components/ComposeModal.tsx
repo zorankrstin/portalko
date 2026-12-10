@@ -998,7 +998,10 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           embedCode: embedCode.trim() || undefined,
           description: cleanContent,
         },
-        { includeSocialEmbeds: postType === 'post' || postType === 'event' }
+        {
+          includeSocialEmbeds: postType === 'post' || postType === 'event',
+          skipRichTextLinks: postType === 'post' || postType === 'event',
+        }
       );
 
       let finalIsExternalEmbed = Boolean(isExternalEmbed || detectedExternalUrl);
@@ -1103,7 +1106,11 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
         let persistedId = savedDraftId;
         if (postType === 'post' && savedDraftId) {
-          await updatePostInFirestore(savedDraftId, postPayload);
+          await updatePostInFirestore(savedDraftId, {
+            ...postPayload,
+            imageUrl: primaryImg ?? '',
+            images: allImgs ?? [],
+          });
         } else {
           persistedId = await createPostInFirestore(postPayload);
         }
