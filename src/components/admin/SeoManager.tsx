@@ -21,7 +21,8 @@ import {
   Bookmark, 
   Info,
   ShieldCheck,
-  RotateCcw
+  RotateCcw,
+  Building2
 } from 'lucide-react';
 import { 
   usePageSeo, 
@@ -150,6 +151,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
       case 'events': return <Calendar className="w-4 h-4 text-tertiary-container" />;
       case 'deals': return <Percent className="w-4 h-4 text-secondary" />;
       case 'blog': return <BookOpen className="w-4 h-4 text-primary" />;
+      case 'directory': return <Building2 className="w-4 h-4 text-primary" />;
       case 'saved': return <Bookmark className="w-4 h-4 text-primary" />;
       default: return <Info className="w-4 h-4 text-outline" />;
     }

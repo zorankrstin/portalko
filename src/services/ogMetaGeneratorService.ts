@@ -10,6 +10,7 @@ export interface CachedOgDoc {
 export interface ResolvedOgMetadata {
   title: string;
   description: string;
+  keywords?: string;
   ogType: 'website' | 'article';
   canonicalUrl: string;
   image: string;
@@ -22,11 +23,21 @@ export interface ResolvedOgMetadata {
   modifiedTime?: string;
   section?: string;
   isFeaturedImage: boolean;
+  jsonLd?: Record<string, any>;
+}
+
+export interface ServerPageSeoEntry {
+  metaTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
 }
 
 export interface OgLookupDeps {
   siteUrl: string;
   portalFallbackImage?: string;
+  pageSeoMap?: Record<string, ServerPageSeoEntry>;
   getCollectionDocs: (colName: OgCollectionName) => Promise<CachedOgDoc[]>;
   rehydrateShardedDoc?: (
     colName: OgCollectionName,
@@ -503,13 +514,50 @@ export async function resolveOgMetadataFromLookup(
         ? cleanServerHtmlText(d.metaDescription, 180)
         : plainSummary || `Preverite podjetje ${d.name || ''} v slovenskem spletnem imeniku Portalko.`;
       const featuredImg = resolveBestOgImageUrl('directory', matched.id, d, origin);
-      const dirCanonical = imenikParam
-        ? `${origin}/?imenik=${encodeURIComponent(d.slug || matched.id)}`
-        : canonicalUrl;
+      const resolvedDirSlug = (d.slug && String(d.slug).trim()) || slugify(d.name) || matched.id;
+      const dirCanonical = `${origin}/imenik/${encodeURIComponent(resolvedDirSlug)}`;
+      const keywordsList = [
+        d.focusKeyword?.trim(),
+        d.name,
+        d.categoryName,
+        loc || 'Slovenija',
+        ...(Array.isArray(d.tags) ? d.tags : []),
+      ].filter(Boolean) as string[];
+      const dirKeywords = Array.from(new Set(keywordsList)).join(', ');
+
+      const dirJsonLd: Record<string, any> = {
+        '@context': 'https://schema.org',
+        '@type': 'LocalBusiness',
+        '@id': `${dirCanonical}#business`,
+        mainEntityOfPage: dirCanonical,
+        inLanguage: 'sl',
+        name: d.name || seoTitle,
+        url: d.url || dirCanonical,
+        description: seoDesc,
+        image: featuredImg || portalFallback,
+        ...(d.phone ? { telephone: String(d.phone).trim() } : {}),
+        ...(d.email ? { email: String(d.email).trim() } : {}),
+        ...(d.workingHours ? { openingHours: String(d.workingHours).trim() } : {}),
+        ...(d.priceRange ? { priceRange: String(d.priceRange).trim() } : {}),
+        ...(d.foundingYear ? { foundingDate: String(d.foundingYear).trim() } : {}),
+        ...(dirKeywords ? { keywords: dirKeywords } : {}),
+        address: {
+          '@type': 'PostalAddress',
+          ...(d.address ? { streetAddress: String(d.address).trim() } : {}),
+          addressLocality: loc || 'Slovenija',
+          addressCountry: 'SI',
+        },
+        areaServed: {
+          '@type': 'Place',
+          name: d.geoAreaServed?.trim() || loc || 'Slovenija',
+        },
+        ...(d.url ? { sameAs: [d.url] } : {}),
+      };
 
       return {
         title: seoTitle,
         description: seoDesc,
+        ...(dirKeywords ? { keywords: dirKeywords } : {}),
         ogType: 'article',
         canonicalUrl: dirCanonical,
         image: featuredImg || portalFallback,
@@ -519,6 +567,7 @@ export async function resolveOgMetadataFromLookup(
         imageType: featuredImg ? guessImageMimeTypeFromUrl(featuredImg) : 'image/png',
         section: d.categoryName || 'Imenik',
         isFeaturedImage: Boolean(featuredImg),
+        jsonLd: dirJsonLd,
       };
     }
   }
@@ -653,9 +702,29 @@ export async function resolveOgMetadataFromLookup(
     }
   }
 
-  // 3. Static section & category metadata fallback
+  // 3. Static section & category metadata fallback (synced with Admin SEO settings)
+  const PATH_TO_SEO_PAGE_ID: Record<string, string> = {
+    '/': 'main',
+    '/novice': 'news',
+    '/mali-oglasi': 'ads',
+    '/dogodki': 'events',
+    '/akcije': 'deals',
+    '/blog': 'blog',
+    '/imenik': 'directory',
+    '/shranjeno': 'saved',
+    '/o-nas': 'about',
+    '/pogoji-uporabe': 'terms',
+    '/zasebnost': 'privacy',
+    '/kontakt': 'contact',
+    '/pravila-objavljanja': 'rules',
+  };
+
   let title = defaultTitle;
   let description = defaultDesc;
+  let keywords: string | undefined;
+  let resolvedCanonical = canonicalUrl;
+  let resolvedImage = portalFallback;
+  let isFeaturedImage = false;
 
   if (pathname === '/novice') {
     title = 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko';
@@ -679,7 +748,10 @@ export async function resolveOgMetadataFromLookup(
       'Avtorske zgodbe, potopisi, lokalni vodiči in razmišljanja članov slovenske spletne skupnosti na uradnem blogu portala Portalko.';
   } else if (pathname === '/imenik') {
     title = 'Slovenski spletni imenik podjetij in znamk | Portalko';
-    description = 'Preverjen imenik slovenskih podjetij, trgovin, storitev in blagovnih znamk na portalu Portalko.';
+    description =
+      'Odkrijte preverjena slovenska podjetja, spletne trgovine, obrti, storitve in blagovne znamke v slovenskem spletnem imeniku Portalko.';
+    keywords =
+      'imenik, slovenski imenik, poslovni imenik, podjetja Slovenija, spletne trgovine, storitve, obrti, blagovne znamke, Portalko imenik';
   } else if (pathname === '/shranjeno') {
     title = 'Shranjene objave in zaznamki | Portalko';
     description =
@@ -724,6 +796,9 @@ export async function resolveOgMetadataFromLookup(
         description = `Oglejte si oglas ${humanTitle}, fotografije, ceno in kontakt prodajalca na malih oglasih Portalko.`;
       } else if (section === 'akcije') {
         description = `Preverite ugodnost, popust, ceno in promocijsko kodo za ${humanTitle} na portalu Portalko.`;
+      } else if (section === 'imenik' || section === 'directory') {
+        title = `${humanTitle} | Imenik Portalko`;
+        description = `Preverite predstavitev, kontaktne podatke, ocene in uradno spletno stran podjetja ${humanTitle} v slovenskem spletnem imeniku Portalko.`;
       } else {
         description = `Preberite podrobnosti objave ${humanTitle} na slovenskem portalu Portalko.`;
       }
@@ -743,15 +818,41 @@ export async function resolveOgMetadataFromLookup(
     }
   }
 
+  // Apply Admin Dashboard SEO overrides from settings/seo when configured
+  const seoPageId = PATH_TO_SEO_PAGE_ID[pathname];
+  const adminPageSeo = seoPageId ? deps.pageSeoMap?.[seoPageId] : undefined;
+  if (adminPageSeo) {
+    if (adminPageSeo.metaTitle?.trim()) {
+      title = cleanServerHtmlText(adminPageSeo.metaTitle, 140);
+    }
+    if (adminPageSeo.metaDescription?.trim()) {
+      description = cleanServerHtmlText(adminPageSeo.metaDescription, 220);
+    }
+    if (adminPageSeo.metaKeywords?.trim()) {
+      keywords = cleanServerHtmlText(adminPageSeo.metaKeywords, 260);
+    }
+    if (adminPageSeo.canonicalUrl?.trim()) {
+      resolvedCanonical = adminPageSeo.canonicalUrl.trim();
+    }
+    if (adminPageSeo.ogImage?.trim()) {
+      const normalizedAdminImg = normalizeHttpOrOriginImageUrl(adminPageSeo.ogImage, origin);
+      if (normalizedAdminImg) {
+        resolvedImage = normalizedAdminImg;
+        isFeaturedImage = !isDummyOrFallbackOgImage(normalizedAdminImg);
+      }
+    }
+  }
+
   return {
     title,
     description,
+    ...(keywords ? { keywords } : {}),
     ogType: 'website',
-    canonicalUrl,
-    image: portalFallback,
+    canonicalUrl: resolvedCanonical,
+    image: resolvedImage,
     imageAlt: title,
-    imageType: 'image/png',
-    isFeaturedImage: false,
+    imageType: guessImageMimeTypeFromUrl(resolvedImage) || 'image/png',
+    isFeaturedImage,
   };
 }
 
@@ -798,6 +899,9 @@ export function injectOgTagsIntoSpaHtml(rawHtml: string, meta: ResolvedOgMetadat
   }
 
   html = upsertHeadMetaTag(html, 'name', 'description', meta.description);
+  if (meta.keywords) {
+    html = upsertHeadMetaTag(html, 'name', 'keywords', meta.keywords);
+  }
   html = upsertHeadMetaTag(html, 'property', 'og:title', meta.title);
   html = upsertHeadMetaTag(html, 'property', 'og:description', meta.description);
   html = upsertHeadMetaTag(html, 'property', 'og:url', meta.canonicalUrl);
@@ -863,8 +967,9 @@ export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: st
   const safeImg = escapeHtmlAttr(meta.image);
   const safeImgAlt = escapeHtmlAttr(meta.imageAlt);
 
-  const schemaData: Record<string, any> =
-    meta.ogType === 'article'
+  const schemaData: Record<string, any> = meta.jsonLd
+    ? meta.jsonLd
+    : meta.ogType === 'article'
       ? {
           '@context': 'https://schema.org',
           '@type': 'NewsArticle',
@@ -897,6 +1002,7 @@ export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: st
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${safeTitle}</title>
     <meta name="description" content="${safeDesc}" />
+    ${meta.keywords ? `<meta name="keywords" content="${escapeHtmlAttr(meta.keywords)}" />` : ''}
     <link rel="canonical" href="${safeUrl}" />
     <meta property="og:site_name" content="Portalko" />
     <meta property="og:locale" content="sl_SI" />

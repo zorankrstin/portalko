@@ -109,6 +109,7 @@ export function extractSitemapImages(docData: any, title: string): SitemapImageE
     docData.photoUrl,
     docData.bannerUrl,
     docData.thumbnailUrl,
+    docData.logoUrl,
     docData.image,
   ];
   for (const c of primaryFields) {
@@ -376,6 +377,26 @@ export function formatDirectoryDocToSitemapEntry(
     changefreq: 'weekly',
     priority: 0.7,
     ...(images.length > 0 ? { images } : {}),
+  };
+}
+
+/**
+ * Builds a sitemap entry for an Imenik (directory) category page.
+ */
+export function formatDirectoryCategoryToSitemapEntry(
+  catData: any,
+  catId: string
+): SitemapEntry | null {
+  if (!catData || !catData.name) return null;
+  const idOrSlug = String(catId || catData.id || catData.slug || '').trim();
+  if (!idOrSlug) return null;
+  const lastmod = toSitemapDateString(catData.updatedAt || catData.createdAt);
+
+  return {
+    loc: `${SITE_URL}/imenik?kategorija=${encodeURIComponent(idOrSlug)}`,
+    lastmod,
+    changefreq: 'daily',
+    priority: 0.7,
   };
 }
 

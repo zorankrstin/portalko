@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import {
   SitemapEntry,
   formatCategoryDocToSitemapEntries,
+  formatDirectoryCategoryToSitemapEntry,
   formatDirectoryDocToSitemapEntry,
   formatFirestoreDocToSitemapEntry,
   formatTagToSitemapEntry,
@@ -16,6 +17,7 @@ export type SitemapCollectionName =
   | 'ads'
   | 'events'
   | 'categories'
+  | 'directory_categories'
   | 'directory_entries';
 
 export interface CrawledFirestoreDoc {
@@ -98,12 +100,13 @@ export async function buildDynamicSitemapFromFirestore(
     return true;
   };
 
-  const [postsResult, adsResult, eventsResult, categoriesResult, directoryResult] =
+  const [postsResult, adsResult, eventsResult, categoriesResult, directoryCatsResult, directoryResult] =
     await Promise.allSettled([
       deps.fetchCollectionDocs('posts'),
       deps.fetchCollectionDocs('ads'),
       deps.fetchCollectionDocs('events'),
       deps.fetchCollectionDocs('categories'),
+      deps.fetchCollectionDocs('directory_categories'),
       deps.fetchCollectionDocs('directory_entries'),
     ]);
 
@@ -111,6 +114,7 @@ export async function buildDynamicSitemapFromFirestore(
   const adsDocs = adsResult.status === 'fulfilled' ? adsResult.value : [];
   const eventsDocs = eventsResult.status === 'fulfilled' ? eventsResult.value : [];
   const categoryDocs = categoriesResult.status === 'fulfilled' ? categoriesResult.value : [];
+  const directoryCatDocs = directoryCatsResult.status === 'fulfilled' ? directoryCatsResult.value : [];
   const directoryDocs = directoryResult.status === 'fulfilled' ? directoryResult.value : [];
 
   let categoriesCount = 0;
@@ -120,6 +124,12 @@ export async function buildDynamicSitemapFromFirestore(
       if (addUniqueEntry(ce)) {
         categoriesCount++;
       }
+    }
+  }
+  for (const dirCatDoc of directoryCatDocs) {
+    const dirCatEntry = formatDirectoryCategoryToSitemapEntry(dirCatDoc.data, dirCatDoc.id);
+    if (addUniqueEntry(dirCatEntry)) {
+      categoriesCount++;
     }
   }
 

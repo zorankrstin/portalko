@@ -12,6 +12,7 @@ export { slugify, trackPageView, ensureGoogleAnalyticsTag };
 export interface SeoMetadataOptions {
   title?: string;
   description?: string;
+  keywords?: string;
   url?: string;
   canonicalUrl?: string;
   ampHtmlUrl?: string;
@@ -84,7 +85,12 @@ export function updatePageSeo(options: SeoMetadataOptions = {}) {
 
   // 2. Standard Meta Tags
   setMetaTag('name', 'description', description);
-  setMetaTag('name', 'keywords', 'Portalko, mali oglasi, novice Slovenija, dogodki Slovenija, kuponi, popusti, ugodnosti, Ljubljana, Maribor, Celje, Kranj, Koper, Novo mesto, slovenski portal');
+  setMetaTag(
+    'name',
+    'keywords',
+    options.keywords?.trim() ||
+      'Portalko, mali oglasi, novice Slovenija, dogodki Slovenija, kuponi, popusti, ugodnosti, Ljubljana, Maribor, Celje, Kranj, Koper, Novo mesto, slovenski portal'
+  );
   setMetaTag('name', 'author', options.author || 'Portalko Skupnost');
   setMetaTag('name', 'robots', 'index, follow');
 

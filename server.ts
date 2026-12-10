@@ -87,6 +87,8 @@ const collectionDocsCache: Record<Exclude<OgCollectionName, "posts">, {
 
 let realtimePortalFallbackImage = "";
 let isPortalSettingsListenerActive = false;
+let realtimePageSeoMap: Record<string, any> = {};
+let isSeoSettingsListenerActive = false;
 
 const cachedSiteRssXmlMap = new Map<string, { xml: string; etag: string; lastModified: string }>();
 
@@ -227,6 +229,24 @@ async function startSiteRssRealtimeSync(): Promise<void> {
         },
         () => {
           isPortalSettingsListenerActive = false;
+        }
+      );
+    }
+
+    if (!isSeoSettingsListenerActive) {
+      isSeoSettingsListenerActive = true;
+      onSnapshot(
+        fsDoc(db, "settings", "seo"),
+        (snap) => {
+          if (snap.exists()) {
+            const d = snap.data() as any;
+            if (d?.pages && typeof d.pages === "object") {
+              realtimePageSeoMap = d.pages;
+            }
+          }
+        },
+        () => {
+          isSeoSettingsListenerActive = false;
         }
       );
     }
@@ -373,13 +393,36 @@ function resolveRequestOrigin(req: express.Request): string {
   return `${proto}://${host}`;
 }
 
+async function getServerPageSeoMap(): Promise<Record<string, any>> {
+  if (Object.keys(realtimePageSeoMap).length > 0) {
+    return realtimePageSeoMap;
+  }
+  try {
+    const db = await getServerFirestoreDb();
+    if (!db) return realtimePageSeoMap;
+    const { doc: fsDoc, getDoc } = await import("firebase/firestore");
+    const snap = await withServerTimeout(getDoc(fsDoc(db, "settings", "seo")), 1800, null as any);
+    if (snap?.exists?.()) {
+      const data = snap.data() as any;
+      if (data?.pages && typeof data.pages === "object") {
+        realtimePageSeoMap = data.pages;
+      }
+    }
+  } catch {
+    // ignore fallback failure
+  }
+  return realtimePageSeoMap;
+}
+
 async function resolveOgMetadataForTargetUrl(
   rawUrl: string,
   origin: string
 ): Promise<ResolvedOgMetadata> {
+  const pageSeoMap = await getServerPageSeoMap();
   return resolveOgMetadataFromLookup(rawUrl, origin, {
     siteUrl: SITE_URL,
     portalFallbackImage: realtimePortalFallbackImage,
+    pageSeoMap,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>
       rehydrateServerDocIfSharded(colName as OgCollectionName, docId, data),

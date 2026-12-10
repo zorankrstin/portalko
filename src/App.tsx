@@ -323,6 +323,11 @@ export default function App() {
       return;
     }
 
+    if (currentView === 'directory') {
+      // DirectoryFeed & DirectoryDetailPage manage Imenik feed, filter, and entry SEO + JSON-LD
+      return;
+    }
+
     // Lookup dynamic admin configuration or fallback to defaults
     const pageConfig = seoMap[currentView] || DEFAULT_PAGE_SEO[currentView];
     if (pageConfig) {
@@ -330,6 +335,7 @@ export default function App() {
       updatePageSeo({
         title: pageConfig.metaTitle,
         description: pageConfig.metaDescription,
+        keywords: pageConfig.metaKeywords,
         url: pageUrl,
         canonicalUrl: pageConfig.canonicalUrl || pageUrl,
         image: pageConfig.ogImage || '/favicon.png',
@@ -641,8 +647,11 @@ export default function App() {
     } else if (view !== 'post-detail') {
       setSelectedPostTarget(null);
       const cleanUrl = view === 'main' ? '/' : `/${SECTION_TO_SLUG[view] || view}`;
-      if (window.location.pathname !== cleanUrl || window.location.hash) {
+      if (window.location.pathname !== cleanUrl || window.location.search || window.location.hash) {
         window.history.pushState(null, '', cleanUrl);
+        if (view === 'directory') {
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }
       }
     }
     if (currentView !== view && currentView !== 'post-detail') {

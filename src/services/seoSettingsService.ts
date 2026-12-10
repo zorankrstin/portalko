@@ -92,6 +92,17 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
     metaKeywords: 'blog, zgodbe, potopisi, vodniki, slovenska skupnost, mnenja, nasveti, Portalko blog',
     ogImage: '/favicon.png',
   },
+  directory: {
+    pageId: 'directory',
+    path: '/imenik',
+    pageName: 'Imenik',
+    h1: 'Slovenski spletni imenik podjetij in znamk',
+    h2: 'Preverjen izbor slovenskih podjetij, trgovin, storitev in blagovnih znamk po kategorijah in regijah',
+    metaTitle: 'Slovenski spletni imenik podjetij in znamk | Portalko',
+    metaDescription: 'Odkrijte preverjena slovenska podjetja, spletne trgovine, obrti, storitve in blagovne znamke v slovenskem spletnem imeniku Portalko.',
+    metaKeywords: 'imenik, slovenski imenik, poslovni imenik, podjetja Slovenija, spletne trgovine, storitve, obrti, blagovne znamke, Portalko imenik',
+    ogImage: '/favicon.png',
+  },
   saved: {
     pageId: 'saved',
     path: '/shranjeno',

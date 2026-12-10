@@ -137,10 +137,9 @@ export function DirectoryDetailPage({
   const slug = useMemo(() => getDirectoryEntrySlug(entry), [entry]);
 
   const canonicalUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    const url = new URL(window.location.href);
-    url.searchParams.set('imenik', slug);
-    return url.toString();
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net';
+    return `${origin}/imenik/${encodeURIComponent(slug)}`;
   }, [slug]);
 
   const seoTitle = useMemo(() => {
@@ -219,19 +218,36 @@ export function DirectoryDetailPage({
     const prevTitle = document.title;
     document.title = seoTitle;
 
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net';
+    const resolvedImage =
+      entry.logoUrl?.trim() || `${origin}/favicon.png`;
+    const placename = entry.location?.trim()
+      ? `${entry.location.trim()}, Slovenija`
+      : 'Slovenija';
+
     const cleanups: Array<() => void> = [
       upsertMetaTag('meta[name="description"]', 'name', 'description', seoDescription),
       ...(seoKeywords
         ? [upsertMetaTag('meta[name="keywords"]', 'name', 'keywords', seoKeywords)]
         : []),
+      upsertMetaTag('meta[name="robots"]', 'name', 'robots', 'index, follow'),
+      upsertMetaTag('meta[name="geo.region"]', 'name', 'geo.region', 'SI'),
+      upsertMetaTag('meta[name="geo.placename"]', 'name', 'geo.placename', placename),
+      upsertMetaTag('meta[property="og:site_name"]', 'property', 'og:site_name', 'Portalko'),
       upsertMetaTag('meta[property="og:type"]', 'property', 'og:type', 'article'),
       upsertMetaTag('meta[property="og:title"]', 'property', 'og:title', seoTitle),
       upsertMetaTag('meta[property="og:description"]', 'property', 'og:description', seoDescription),
       upsertMetaTag('meta[property="og:url"]', 'property', 'og:url', canonicalUrl),
       upsertMetaTag('meta[property="og:locale"]', 'property', 'og:locale', 'sl_SI'),
+      upsertMetaTag('meta[property="og:image"]', 'property', 'og:image', resolvedImage),
+      upsertMetaTag('meta[property="og:image:alt"]', 'property', 'og:image:alt', entry.name),
       upsertMetaTag('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image'),
+      upsertMetaTag('meta[name="twitter:url"]', 'name', 'twitter:url', canonicalUrl),
       upsertMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', seoTitle),
       upsertMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', seoDescription),
+      upsertMetaTag('meta[name="twitter:image"]', 'name', 'twitter:image', resolvedImage),
+      upsertMetaTag('meta[name="twitter:image:alt"]', 'name', 'twitter:image:alt', entry.name),
     ];
 
     // Canonical link
@@ -252,6 +268,8 @@ export function DirectoryDetailPage({
         {
           '@type': 'LocalBusiness',
           '@id': `${canonicalUrl}#business`,
+          mainEntityOfPage: canonicalUrl,
+          inLanguage: 'sl',
           name: entry.name,
           url: entry.url,
           description: entry.metaDescription?.trim() || plainRichSummary,
@@ -299,13 +317,13 @@ export function DirectoryDetailPage({
               '@type': 'ListItem',
               position: 1,
               name: 'Imenik',
-              item: `${window.location.origin}${window.location.pathname}`,
+              item: `${origin}/imenik`,
             },
             {
               '@type': 'ListItem',
               position: 2,
               name: entry.categoryName,
-              item: `${window.location.origin}${window.location.pathname}`,
+              item: `${origin}/imenik?kategorija=${encodeURIComponent(entry.categoryId)}`,
             },
             {
               '@type': 'ListItem',
@@ -833,33 +851,39 @@ export function DirectoryDetailPage({
             Podobna podjetja v kategoriji {entry.categoryName}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {relatedEntries.map((rel) => (
-              <button
-                key={rel.id}
-                type="button"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  scrollToPageTop();
-                  onSelectEntry(rel);
-                }}
-                className="text-left p-3 rounded-xl bg-surface-container-low/60 hover:bg-surface-container-low border border-surface-container/60 hover:border-primary/35 transition-all flex items-center justify-between gap-2 cursor-pointer group"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs font-bold text-on-surface group-hover:text-primary truncate">
-                      {rel.name}
+            {relatedEntries.map((rel) => {
+              const relSlug = getDirectoryEntrySlug(rel);
+              return (
+                <a
+                  key={rel.id}
+                  href={`/imenik/${encodeURIComponent(relSlug)}`}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                      scrollToPageTop();
+                      onSelectEntry(rel);
+                    }
+                  }}
+                  className="text-left p-3 rounded-xl bg-surface-container-low/60 hover:bg-surface-container-low border border-surface-container/60 hover:border-primary/35 transition-all flex items-center justify-between gap-2 cursor-pointer group"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs font-bold text-on-surface group-hover:text-primary truncate">
+                        {rel.name}
+                      </span>
+                      {rel.isVerified && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      )}
+                    </div>
+                    <span className="text-[11px] text-on-surface-variant truncate block">
+                      {rel.domain} • {rel.location || 'Slovenija'}
                     </span>
-                    {rel.isVerified && (
-                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    )}
                   </div>
-                  <span className="text-[11px] text-on-surface-variant truncate block">
-                    {rel.domain} • {rel.location || 'Slovenija'}
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-outline group-hover:text-primary shrink-0" />
-              </button>
-            ))}
+                  <ChevronRight className="w-4 h-4 text-outline group-hover:text-primary shrink-0" />
+                </a>
+              );
+            })}
           </div>
         </section>
       )}

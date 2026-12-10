@@ -40,6 +40,8 @@ import { scrollToPageTop } from '../utils/scrollUtils';
 import { parseSearchQuery } from '../utils/searchUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { getPlainTextSnippet } from '../utils/textUtils';
+import { usePageSeo } from '../services/seoSettingsService';
+import { updatePageSeo } from '../utils/seoUtils';
 import {
   DirectoryCategory,
   DirectoryEntry,
@@ -61,15 +63,36 @@ interface DirectoryFeedProps {
 
 type DirectorySortMode = 'az' | 'za' | 'newest';
 
+function getDirectorySlugFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  const searchSlug = new URLSearchParams(window.location.search).get('imenik')?.trim();
+  if (searchSlug) return searchSlug;
+  const pathMatch = window.location.pathname.match(/^\/(?:imenik|directory)\/([^/?#]+)/i);
+  if (pathMatch?.[1]) {
+    try {
+      return decodeURIComponent(pathMatch[1]).trim();
+    } catch {
+      return pathMatch[1].trim();
+    }
+  }
+  return null;
+}
+
+function getCategoryParamFromLocation(): string {
+  if (typeof window === 'undefined') return 'all';
+  return new URLSearchParams(window.location.search).get('kategorija')?.trim() || 'all';
+}
+
 export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearchQuery = '' }: DirectoryFeedProps) {
   const { currentUser } = useAuth();
+  const { currentSeo } = usePageSeo('directory');
   const role = currentUser?.role || 'guest';
   const canPublish = canPublishDirectoryEntry(role);
   const isAdminUser = canManageDirectory(role);
 
   const [categories, setCategories] = useState<DirectoryCategory[]>([]);
   const [entries, setEntries] = useState<DirectoryEntry[]>([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() => getCategoryParamFromLocation());
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sortMode, setSortMode] = useState<DirectorySortMode>('az');
@@ -93,10 +116,7 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [qrEntry, setQrEntry] = useState<DirectoryEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<DirectoryEntry | null>(null);
-  const [activeDetailSlug, setActiveDetailSlug] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    return new URLSearchParams(window.location.search).get('imenik');
-  });
+  const [activeDetailSlug, setActiveDetailSlug] = useState<string | null>(() => getDirectorySlugFromLocation());
   const [formName, setFormName] = useState('');
   const [formUrl, setFormUrl] = useState('');
   const [formCategoryId, setFormCategoryId] = useState('');
@@ -164,13 +184,29 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
-      const slug = new URLSearchParams(window.location.search).get('imenik');
-      setActiveDetailSlug(slug);
+      setActiveDetailSlug(getDirectorySlugFromLocation());
+      const catParam = getCategoryParamFromLocation();
+      if (catParam !== 'all') {
+        const matchedCat = categories.find((c) => c.id === catParam || c.slug === catParam);
+        setSelectedCategoryId(matchedCat ? matchedCat.id : catParam);
+      }
       scrollToPageTop();
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [categories]);
+
+  // Resolve ?kategorija=slug if URL used category slug instead of category ID
+  useEffect(() => {
+    if (selectedCategoryId === 'all' || categories.length === 0) return;
+    const byId = categories.find((c) => c.id === selectedCategoryId);
+    if (!byId) {
+      const bySlug = categories.find((c) => c.slug === selectedCategoryId);
+      if (bySlug) {
+        setSelectedCategoryId(bySlug.id);
+      }
+    }
+  }, [categories, selectedCategoryId]);
 
   useEffect(() => {
     if (activeDetailEntry?.id) {
@@ -182,10 +218,8 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
     const slug = getDirectoryEntrySlug(entry);
     setActiveDetailSlug(slug);
     if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.pathname = '/imenik';
-      url.searchParams.set('imenik', slug);
-      window.history.pushState({}, '', url.toString());
+      const cleanPath = `/imenik/${encodeURIComponent(slug)}`;
+      window.history.pushState({ imenikSlug: slug }, '', cleanPath);
     }
     scrollToPageTop();
   };
@@ -193,10 +227,7 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
   const handleCloseDetail = () => {
     setActiveDetailSlug(null);
     if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.pathname = '/imenik';
-      url.searchParams.delete('imenik');
-      window.history.pushState({}, '', url.toString());
+      window.history.pushState({}, '', '/imenik');
     }
     scrollToPageTop();
   };
@@ -440,6 +471,140 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
     }
   };
 
+  // Dynamic SEO, Meta Keywords, Canonical URL & Schema.org CollectionPage + ItemList JSON-LD for Imenik feed
+  useEffect(() => {
+    if (activeDetailEntry) {
+      document.getElementById('seo-dynamic-jsonld')?.remove();
+      return;
+    }
+
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net';
+    const activeCat =
+      selectedCategoryId !== 'all'
+        ? categories.find((c) => c.id === selectedCategoryId) || null
+        : null;
+    const activeLoc = selectedLocation !== 'all' ? selectedLocation : '';
+
+    const baseTitle =
+      currentSeo?.metaTitle || 'Slovenski spletni imenik podjetij in znamk | Portalko';
+    const baseDesc =
+      currentSeo?.metaDescription ||
+      'Odkrijte preverjena slovenska podjetja, spletne trgovine, obrti, storitve in blagovne znamke v slovenskem spletnem imeniku Portalko.';
+    const baseKeywords =
+      currentSeo?.metaKeywords ||
+      'imenik, slovenski imenik, poslovni imenik, podjetja Slovenija, spletne trgovine, storitve, blagovne znamke';
+
+    const pageTitle = activeCat
+      ? `${activeCat.name}${activeLoc ? ` (${activeLoc})` : ''} – Imenik | Portalko`
+      : activeLoc
+      ? `Slovenski spletni imenik – ${activeLoc} | Portalko`
+      : baseTitle;
+
+    const pageDescription = activeCat
+      ? `${activeCat.description ? `${activeCat.description}. ` : ''}Preverite ${filteredEntries.length} vnosov v kategoriji ${activeCat.name}${activeLoc ? ` na območju ${activeLoc}` : ''} v slovenskem imeniku Portalko.`
+      : activeLoc
+      ? `Preverjen izbor slovenskih podjetij, trgovin in storitev na območju ${activeLoc} (${filteredEntries.length} vnosov) na portalu Portalko.`
+      : baseDesc;
+
+    const pageKeywords = [
+      activeCat?.name,
+      activeLoc,
+      baseKeywords,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const canonicalBase = currentSeo?.canonicalUrl?.trim() || `${origin}/imenik`;
+    const canonicalUrl = activeCat
+      ? `${origin}/imenik?kategorija=${encodeURIComponent(activeCat.id)}`
+      : canonicalBase;
+
+    const topList = filteredEntries.slice(0, 20);
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          '@id': `${canonicalUrl}#collection`,
+          name: pageTitle,
+          description: pageDescription,
+          url: canonicalUrl,
+          inLanguage: 'sl',
+          isPartOf: {
+            '@type': 'WebSite',
+            name: 'Portalko',
+            url: origin,
+          },
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: filteredEntries.length,
+            itemListElement: topList.map((entry, idx) => {
+              const slug = getDirectoryEntrySlug(entry);
+              return {
+                '@type': 'ListItem',
+                position: idx + 1,
+                url: `${origin}/imenik/${encodeURIComponent(slug)}`,
+                item: {
+                  '@type': 'LocalBusiness',
+                  name: entry.name,
+                  url: `${origin}/imenik/${encodeURIComponent(slug)}`,
+                  sameAs: entry.url,
+                  description: entry.description,
+                  ...(entry.logoUrl ? { image: entry.logoUrl } : {}),
+                  address: {
+                    '@type': 'PostalAddress',
+                    addressLocality: entry.location || 'Slovenija',
+                    addressCountry: 'SI',
+                  },
+                },
+              };
+            }),
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Domov',
+              item: origin,
+            },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'Imenik',
+              item: `${origin}/imenik`,
+            },
+            ...(activeCat
+              ? [
+                  {
+                    '@type': 'ListItem',
+                    position: 3,
+                    name: activeCat.name,
+                    item: canonicalUrl,
+                  },
+                ]
+              : []),
+          ],
+        },
+      ],
+    };
+
+    updatePageSeo({
+      title: pageTitle,
+      description: pageDescription,
+      keywords: pageKeywords,
+      url: canonicalUrl,
+      canonicalUrl,
+      image: currentSeo?.ogImage || '/favicon.png',
+      type: 'website',
+      location: activeLoc || undefined,
+      jsonLd,
+    });
+  }, [activeDetailEntry, currentSeo, selectedCategoryId, selectedLocation, categories, filteredEntries]);
+
   if (activeDetailEntry) {
     return (
       <>
@@ -482,11 +647,11 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
               </div>
               <div>
                 <h1 className="font-headline-md text-xl font-black text-on-surface tracking-tight">
-                  Slovenski spletni imenik
+                  {currentSeo?.h1 || 'Slovenski spletni imenik podjetij in znamk'}
                 </h1>
-                <p className="text-xs text-on-surface-variant">
-                  Preverjen izbor priljubljenih slovenskih blagovnih znamk, podjetij in spletnih storitev
-                </p>
+                <h2 className="text-xs text-on-surface-variant font-normal">
+                  {currentSeo?.h2 || 'Preverjen izbor priljubljenih slovenskih blagovnih znamk, podjetij in spletnih storitev'}
+                </h2>
               </div>
             </div>
           </div>
@@ -821,13 +986,18 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetail(entry)}
+                          <a
+                            href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                            onClick={(e) => {
+                              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                e.preventDefault();
+                                handleOpenDetail(entry);
+                              }
+                            }}
                             className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate text-left cursor-pointer hover:underline"
                           >
                             {entry.name}
-                          </button>
+                          </a>
                           {entry.isVerified && (
                             <BadgeCheck
                               className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
@@ -938,13 +1108,18 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
 
                 <div className="min-w-0 flex-1 flex flex-col gap-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenDetail(entry)}
+                    <a
+                      href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                          e.preventDefault();
+                          handleOpenDetail(entry);
+                        }
+                      }}
                       className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors text-left cursor-pointer hover:underline truncate"
                     >
                       {entry.name}
-                    </button>
+                    </a>
                     {entry.isVerified && (
                       <span
                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold shrink-0"
@@ -1003,13 +1178,18 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => handleOpenDetail(entry)}
+                <a
+                  href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      handleOpenDetail(entry);
+                    }
+                  }}
                   className="px-2.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-primary/10 text-on-surface-variant hover:text-primary text-[11px] font-bold transition-colors cursor-pointer"
                 >
                   Podrobnosti
-                </button>
+                </a>
                 <button
                   type="button"
                   onClick={() => setQrEntry(entry)}
@@ -1082,13 +1262,18 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDetail(entry)}
+                        <a
+                          href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                          onClick={(e) => {
+                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                              e.preventDefault();
+                              handleOpenDetail(entry);
+                            }
+                          }}
                           className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors truncate text-left cursor-pointer hover:underline"
                         >
                           {entry.name}
-                        </button>
+                        </a>
                         {entry.isVerified && (
                           <span
                             className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold shrink-0"
@@ -1177,13 +1362,18 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDetail(entry)}
+                  <a
+                    href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        handleOpenDetail(entry);
+                      }
+                    }}
                     className="px-2 py-1 rounded-lg bg-surface-container-low hover:bg-primary/10 text-on-surface-variant hover:text-primary text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     Podrobnosti
-                  </button>
+                  </a>
                   <button
                     type="button"
                     onClick={() => setQrEntry(entry)}

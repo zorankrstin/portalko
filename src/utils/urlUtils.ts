@@ -256,6 +256,7 @@ export interface ParsedRouteResult {
   target?: PostDetailTarget;
   author?: AuthorProfileTarget;
   tag?: string;
+  directorySlug?: string;
   categorySlug?: string;
   subcategorySlug?: string;
   titleSlug?: string;
@@ -337,6 +338,25 @@ export function parseUrlPath(pathname: string, hash: string = '', search: string
     // Standard view hash
     if (SLUG_TO_VIEW[lowerHash]) {
       return { view: SLUG_TO_VIEW[lowerHash], isPostDetail: false, isAmp: isAmpRoute };
+    }
+  }
+
+  // 1b. Query param deep-link for Imenik directory entry (?imenik=slug)
+  const effectiveSearchStr = search || (typeof window !== 'undefined' ? window.location.search : '');
+  if (effectiveSearchStr) {
+    try {
+      const sp = new URLSearchParams(effectiveSearchStr);
+      const imenikSlug = sp.get('imenik')?.trim();
+      if (imenikSlug) {
+        return {
+          view: 'directory',
+          directorySlug: imenikSlug,
+          isPostDetail: false,
+          isAmp: isAmpRoute,
+        };
+      }
+    } catch {
+      // ignore invalid search string
     }
   }
 
@@ -431,6 +451,15 @@ export function parseUrlPath(pathname: string, hash: string = '', search: string
 
     if (['potrdi-racun', 'potrditev-racuna', 'verify-email', 'confirm-email'].includes(seg0)) {
       return { view: 'main', isPostDetail: false, isAmp: isAmpRoute };
+    }
+
+    if (seg0 === 'imenik' || seg0 === 'directory') {
+      return {
+        view: 'directory',
+        directorySlug: seg1,
+        isPostDetail: false,
+        isAmp: isAmpRoute,
+      };
     }
 
     if (SLUG_TO_VIEW[seg0]) {
