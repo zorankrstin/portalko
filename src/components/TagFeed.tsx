@@ -12,6 +12,9 @@ import {
   Sparkles,
   Loader2,
   Layers,
+  Globe,
+  BadgeCheck,
+  ExternalLink,
 } from 'lucide-react';
 import {
   subscribeToPosts,
@@ -21,6 +24,11 @@ import {
   FirestoreAd,
   FirestoreEvent,
 } from '../services/firestoreService';
+import {
+  subscribeToDirectoryEntries,
+  DirectoryEntry,
+  getDirectoryEntrySlug,
+} from '../services/directoryService';
 import { useAuth } from '../contexts/AuthContext';
 import { FirestorePostCard } from './posts/FirestorePostCard';
 import { AdPost } from './posts/AdPost';
@@ -30,19 +38,20 @@ import { isItemActivelyPromoted } from '../services/promotionService';
 import { resolveEventDisplayDate, resolveItemEntryTimestamp, formatSlovenianDate } from '../utils/dateUtils';
 import { resolveUserUploadedAvatar } from '../utils/avatarUtils';
 import { getPlainTextSnippet } from '../utils/textUtils';
-import { buildTagUrl, slugify } from '../utils/urlUtils';
+import { buildTagUrl, navigateApp, slugify } from '../utils/urlUtils';
 import { doesPostMatchTag, parseTags, resolveTagDisplayName } from '../utils/tagUtils';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import type { ViewMode, PostDetailTarget, AuthorProfileTarget } from '../types';
 
-export type TagCategoryFilter = 'all' | 'blog' | 'ads' | 'events' | 'deals';
+export type TagCategoryFilter = 'all' | 'blog' | 'ads' | 'events' | 'deals' | 'directory';
 
 type TaggedFeedEntry =
   | { kind: 'blog'; id: string; timestamp: number; popularity: number; tags: string[]; data: FirestorePost }
   | { kind: 'deals'; id: string; timestamp: number; popularity: number; tags: string[]; data: FirestorePost }
   | { kind: 'ads'; id: string; timestamp: number; popularity: number; tags: string[]; data: FirestoreAd }
-  | { kind: 'events'; id: string; timestamp: number; popularity: number; tags: string[]; data: FirestoreEvent };
+  | { kind: 'events'; id: string; timestamp: number; popularity: number; tags: string[]; data: FirestoreEvent }
+  | { kind: 'directory'; id: string; timestamp: number; popularity: number; tags: string[]; data: DirectoryEntry };
 
 export interface TagFeedProps {
   tag: string;
@@ -83,10 +92,12 @@ export function TagFeed({
   const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
   const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
   const [firestoreEvents, setFirestoreEvents] = useState<FirestoreEvent[]>([]);
+  const [directoryEntries, setDirectoryEntries] = useState<DirectoryEntry[]>([]);
 
   const [postsLoaded, setPostsLoaded] = useState(false);
   const [adsLoaded, setAdsLoaded] = useState(false);
   const [eventsLoaded, setEventsLoaded] = useState(false);
+  const [directoryLoaded, setDirectoryLoaded] = useState(false);
 
   const [categoryFilter, setCategoryFilter] = useState<TagCategoryFilter>('all');
   const [sortOption, setSortOption] = useState<'newest' | 'popular'>('newest');
@@ -110,15 +121,20 @@ export function TagFeed({
       setFirestoreEvents(events);
       setEventsLoaded(true);
     });
+    const unsubDirectory = subscribeToDirectoryEntries((entries) => {
+      setDirectoryEntries(entries);
+      setDirectoryLoaded(true);
+    });
 
     return () => {
       unsubPosts();
       unsubAds();
       unsubEvents();
+      unsubDirectory();
     };
   }, []);
 
-  const isLoadingInitial = !postsLoaded || !adsLoaded || !eventsLoaded;
+  const isLoadingInitial = !postsLoaded || !adsLoaded || !eventsLoaded || !directoryLoaded;
   const isAdminOrSuper = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
   // Aggregate all matching posts across all 4 categories (Blog, Mali oglasi, Dogodki, Akcije)
@@ -207,8 +223,31 @@ export function TagFeed({
       });
     });
 
+    // 4. Imenik from directory_entries collection
+    directoryEntries.forEach((de) => {
+      if (de.status !== 'published') return;
+
+      const tags = parseTags(de.tags);
+      if (!doesPostMatchTag(tags, tag)) return;
+
+      const textToMatch = `${de.name} ${de.domain} ${de.description} ${getPlainTextSnippet(de.richContent)} ${de.categoryName || ''} ${tags.join(' ')} ${de.location || ''}`;
+      if (searchQuery && !matchesSearchAndCategory(textToMatch, 'directory', searchQuery)) {
+        return;
+      }
+
+      const createdAtMs = de.createdAt ? new Date(de.createdAt).getTime() : 0;
+      results.push({
+        kind: 'directory',
+        id: de.id,
+        timestamp: Number.isFinite(createdAtMs) ? createdAtMs : 0,
+        popularity: (de.ratingCount || 0) * 5 + (de.isFeatured ? 10 : 0) + (de.isVerified ? 5 : 0),
+        tags,
+        data: de,
+      });
+    });
+
     return results;
-  }, [tag, firestorePosts, firestoreAds, firestoreEvents, currentUser, isAdminOrSuper, searchQuery]);
+  }, [tag, firestorePosts, firestoreAds, firestoreEvents, directoryEntries, currentUser, isAdminOrSuper, searchQuery]);
 
   // Resolve display label preserving original Slovenian diacritics/casing
   const displayTag = useMemo(() => {
@@ -226,6 +265,7 @@ export function TagFeed({
       events: 0,
       blog: 0,
       deals: 0,
+      directory: 0,
     };
     allMatchingEntries.forEach((item) => {
       counts[item.kind] += 1;
@@ -290,6 +330,7 @@ export function TagFeed({
     { id: 'events', label: 'Dogodki', count: categoryCounts.events, icon: CalendarDays },
     { id: 'blog', label: 'Blog', count: categoryCounts.blog, icon: BookOpen },
     { id: 'deals', label: 'Akcije', count: categoryCounts.deals, icon: Percent },
+    { id: 'directory', label: 'Imenik', count: categoryCounts.directory, icon: Globe },
   ];
 
   const CATEGORY_BADGE_MAP: Record<Exclude<TagCategoryFilter, 'all'>, { label: string; badgeClass: string }> = {
@@ -308,6 +349,10 @@ export function TagFeed({
     deals: {
       label: 'Akcija & Popust',
       badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25',
+    },
+    directory: {
+      label: 'Imenik',
+      badgeClass: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border-cyan-500/25',
     },
   };
 
@@ -340,7 +385,7 @@ export function TagFeed({
                 #{displayTag || tag}
               </h1>
               <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-                Vse objave iz kategorij Mali oglasi, Dogodki, Blog in Akcije, označene z oznako #{displayTag || tag}.
+                Vse objave iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik, označene z oznako #{displayTag || tag}.
               </p>
             </div>
           </div>
@@ -605,6 +650,127 @@ export function TagFeed({
                     onNavigatePost={onNavigatePost}
                     onTagClick={onTagClick}
                   />
+                </div>
+              );
+            }
+
+            if (entry.kind === 'directory') {
+              const dir = entry.data;
+              const dirSlug = getDirectoryEntrySlug(dir);
+              const dirHref = `/imenik/${encodeURIComponent(dirSlug)}`;
+              return (
+                <div key={`tag-dir-${entry.id}-${idx}`} className={`relative ${getFeedCardAnimationClass(idx, PAGE_SIZE)}`}>
+                  <div className="mb-1.5 flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${catMeta.badgeClass}`}
+                    >
+                      <Globe className="w-3 h-3" />
+                      <span>{catMeta.label}</span>
+                    </span>
+                  </div>
+                  <article className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-surface-container/60 hover:border-primary/35 transition-all flex flex-col gap-3 group">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <div className="w-11 h-11 rounded-xl bg-surface-container-low border border-surface-container flex items-center justify-center shrink-0 overflow-hidden mt-0.5">
+                          <img
+                            src={
+                              dir.logoUrl ||
+                              `https://www.google.com/s2/favicons?domain=${encodeURIComponent(dir.domain)}&sz=64`
+                            }
+                            alt={dir.name}
+                            className="w-6 h-6 object-contain"
+                            loading="lazy"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 flex flex-col gap-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <a
+                              href={dirHref}
+                              onClick={(e) => {
+                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                  e.preventDefault();
+                                  navigateApp(dirHref);
+                                }
+                              }}
+                              className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors hover:underline truncate"
+                            >
+                              {dir.name}
+                            </a>
+                            {dir.isVerified && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold shrink-0">
+                                <BadgeCheck className="w-3 h-3 shrink-0" />
+                                <span>Preverjeno</span>
+                              </span>
+                            )}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/8 text-primary border border-primary/15">
+                              {dir.categoryName}
+                            </span>
+                          </div>
+                          <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-2">
+                            {dir.description}
+                          </p>
+                          <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                            <a
+                              href={dir.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-1"
+                            >
+                              <span>{dir.domain}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                            </a>
+                            {entry.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {entry.tags.slice(0, 4).map((t, tIdx) => (
+                                  <a
+                                    key={`${t}-${tIdx}`}
+                                    href={buildTagUrl(t)}
+                                    onClick={(e) => {
+                                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        onTagClick(t);
+                                      }
+                                    }}
+                                    className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
+                                    title={`Prikaži vse objave z oznako #${t}`}
+                                  >
+                                    #{t}
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={dirHref}
+                          onClick={(e) => {
+                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                              e.preventDefault();
+                              navigateApp(dirHref);
+                            }
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-primary/10 text-on-surface-variant hover:text-primary text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          Podrobnosti
+                        </a>
+                        <a
+                          href={dir.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-on-primary text-[11px] font-bold transition-colors inline-flex items-center gap-1 shrink-0"
+                        >
+                          <span>Obišči</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
                 </div>
               );
             }

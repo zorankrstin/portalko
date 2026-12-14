@@ -40,6 +40,8 @@ import { scrollToPageTop } from '../utils/scrollUtils';
 import { parseSearchQuery } from '../utils/searchUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { getPlainTextSnippet } from '../utils/textUtils';
+import { buildTagUrl, navigateApp } from '../utils/urlUtils';
+import { parseTags } from '../utils/tagUtils';
 import { usePageSeo } from '../services/seoSettingsService';
 import { updatePageSeo } from '../utils/seoUtils';
 import {
@@ -59,6 +61,7 @@ import {
 interface DirectoryFeedProps {
   onOpenAdminDirectory?: () => void;
   searchQuery?: string;
+  onTagClick?: (tag: string) => void;
 }
 
 type DirectorySortMode = 'az' | 'za' | 'newest';
@@ -83,7 +86,7 @@ function getCategoryParamFromLocation(): string {
   return new URLSearchParams(window.location.search).get('kategorija')?.trim() || 'all';
 }
 
-export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearchQuery = '' }: DirectoryFeedProps) {
+export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearchQuery = '', onTagClick }: DirectoryFeedProps) {
   const { currentUser } = useAuth();
   const { currentSeo } = usePageSeo('directory');
   const role = currentUser?.role || 'guest';
@@ -617,6 +620,7 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
           onSelectEntry={handleOpenDetail}
           onOpenQr={(entry) => setQrEntry(entry)}
           onEdit={(entry) => setEditingEntry(entry)}
+          onTagClick={onTagClick}
         />
         <DirectoryQrModal entry={qrEntry} onClose={() => setQrEntry(null)} />
         <DirectoryEditModal
@@ -1155,15 +1159,28 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                       <span>{entry.domain}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
-                    {entry.tags && entry.tags.length > 0 && (
+                    {parseTags(entry.tags).length > 0 && (
                       <div className="flex items-center gap-1 flex-wrap">
-                        {entry.tags.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag}
-                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-surface-container-low text-on-surface-variant border border-surface-container"
+                        {parseTags(entry.tags).slice(0, 3).map((tag, tagIdx) => (
+                          <a
+                            key={`${tag}-${tagIdx}`}
+                            href={buildTagUrl(tag)}
+                            onClick={(e) => {
+                              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (onTagClick) {
+                                  onTagClick(tag);
+                                } else {
+                                  navigateApp(buildTagUrl(tag));
+                                }
+                              }
+                            }}
+                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-primary/8 hover:bg-primary text-primary/90 hover:text-on-primary border border-primary/15 transition-colors cursor-pointer"
+                            title={`Prikaži vse objave z oznako #${tag}`}
                           >
                             #{tag}
-                          </span>
+                          </a>
                         ))}
                       </div>
                     )}
@@ -1321,15 +1338,28 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                 <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-3">
                   {entry.description}
                 </p>
-                {entry.tags && entry.tags.length > 0 && (
+                {parseTags(entry.tags).length > 0 && (
                   <div className="flex items-center gap-1 flex-wrap">
-                    {entry.tags.slice(0, 4).map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-surface-container-low text-on-surface-variant border border-surface-container"
+                    {parseTags(entry.tags).slice(0, 4).map((tag, tagIdx) => (
+                      <a
+                        key={`${tag}-${tagIdx}`}
+                        href={buildTagUrl(tag)}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (onTagClick) {
+                              onTagClick(tag);
+                            } else {
+                              navigateApp(buildTagUrl(tag));
+                            }
+                          }
+                        }}
+                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-primary/8 hover:bg-primary text-primary/90 hover:text-on-primary border border-primary/15 transition-colors cursor-pointer"
+                        title={`Prikaži vse objave z oznako #${tag}`}
                       >
                         #{tag}
-                      </span>
+                      </a>
                     ))}
                   </div>
                 )}

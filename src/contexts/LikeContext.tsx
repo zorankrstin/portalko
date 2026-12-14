@@ -1,12 +1,11 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { useAuth } from './AuthContext';
-import { 
-  subscribeToUserLikes, 
-  toggleItemLikeInFirestore, 
-  subscribeToUserReactions, 
-  toggleItemReactionInFirestore 
+import {
+  subscribeToUserLikes,
+  subscribeToUserReactions,
+  toggleItemReactionInFirestore,
 } from '../services/firestoreService';
 import { sendTargetAuthorNotification } from '../services/fcmService';
 import type { PostDetailType } from '../types';
@@ -16,7 +15,7 @@ export type ReactionType = 'like' | 'love' | 'dislike';
 
 interface LikeContextType {
   likedIds: string[];
-  isLiked: (id: string) => boolean;
+  isLiked: (id: string, likedBy?: string[]) => boolean;
   getLikesCount: (id: string, initialCount?: number | string) => number;
   toggleLike: (
     id: string,
@@ -25,6 +24,7 @@ interface LikeContextType {
       initialCount?: number | string;
       title?: string;
       authorId?: string;
+      likedBy?: string[];
     }
   ) => Promise<{ success: boolean; liked: boolean; newCount: number }>;
 
@@ -32,7 +32,7 @@ interface LikeContextType {
   reactions: Record<string, ReactionType | null>;
   getReaction: (id: string) => ReactionType | null;
   getReactionsCounts: (
-    id: string, 
+    id: string,
     initialCounts?: { likes?: number; loves?: number; dislikes?: number }
   ) => { likes: number; loves: number; dislikes: number };
   toggleReaction: (
@@ -43,11 +43,12 @@ interface LikeContextType {
       initialCounts?: { likes?: number; loves?: number; dislikes?: number };
       title?: string;
       authorId?: string;
+      likedBy?: string[];
     }
-  ) => Promise<{ 
-    success: boolean; 
-    reaction: ReactionType | null; 
-    counts: { likes: number; loves: number; dislikes: number } 
+  ) => Promise<{
+    success: boolean;
+    reaction: ReactionType | null;
+    counts: { likes: number; loves: number; dislikes: number };
   }>;
 }
 
@@ -55,151 +56,251 @@ const LikeContext = createContext<LikeContextType | undefined>(undefined);
 
 const STORAGE_LIKES_PREFIX = 'portal_user_likes_';
 const STORAGE_REACTIONS_PREFIX = 'portal_user_reactions_';
-const STORAGE_COUNTS_KEY = 'portal_custom_likes_counts';
-const STORAGE_REACTIONS_COUNTS_KEY = 'portal_custom_reactions_counts';
+
+function cleanDocId(rawId: string): string {
+  if (!rawId) return '';
+  return rawId.toLowerCase().trim().replace(/^(event|ad|deal|blog|post)-/, '');
+}
+
+function readCachedUserLikes(userIds: string[]): string[] {
+  const merged = new Set<string>();
+  for (const uid of userIds) {
+    try {
+      const stored = localStorage.getItem(`${STORAGE_LIKES_PREFIX}${uid}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((id) => {
+            if (typeof id === 'string' && id.trim()) merged.add(id.trim());
+          });
+        }
+      }
+    } catch {
+      // ignore storage parse error
+    }
+  }
+  return Array.from(merged);
+}
+
+function readCachedUserReactions(userIds: string[]): Record<string, ReactionType | null> {
+  const merged: Record<string, ReactionType | null> = {};
+  for (const uid of userIds) {
+    try {
+      const stored = localStorage.getItem(`${STORAGE_REACTIONS_PREFIX}${uid}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          Object.entries(parsed).forEach(([k, v]) => {
+            if (v === 'like' || v === 'love' || v === 'dislike') {
+              merged[k] = v;
+            }
+          });
+        }
+      }
+    } catch {
+      // ignore storage parse error
+    }
+  }
+  return merged;
+}
+
+function writeUserCache(
+  userIds: string[],
+  nextLikedIds: string[],
+  nextReactions: Record<string, ReactionType | null>
+) {
+  for (const uid of userIds) {
+    try {
+      localStorage.setItem(`${STORAGE_LIKES_PREFIX}${uid}`, JSON.stringify(nextLikedIds));
+      localStorage.setItem(`${STORAGE_REACTIONS_PREFIX}${uid}`, JSON.stringify(nextReactions));
+    } catch {
+      // ignore quota error
+    }
+  }
+}
 
 export function LikeProvider({ children }: { children: ReactNode }) {
   const { currentUser } = useAuth();
-  const currentUserId = currentUser?.id || auth.currentUser?.uid || null;
+  const [fbAuthUid, setFbAuthUid] = useState<string | null>(() => auth.currentUser?.uid || null);
 
-  // Track liked IDs for current user (standard likes)
-  const [likedIds, setLikedIds] = useState<string[]>(() => {
-    if (!currentUserId) return [];
-    try {
-      const stored = localStorage.getItem(`${STORAGE_LIKES_PREFIX}${currentUserId}`);
-      return stored ? JSON.parse(stored) : [];
-    } catch (e) {
-      return [];
-    }
-  });
-
-  // Track counts override for standard likes
-  const [countsOverride, setCountsOverride] = useState<Record<string, number>>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_COUNTS_KEY);
-      return stored ? JSON.parse(stored) : {};
-    } catch (e) {
-      return {};
-    }
-  });
-
-  // Track rich reactions for current user
-  const [reactions, setReactions] = useState<Record<string, ReactionType | null>>(() => {
-    if (!currentUserId) return {};
-    try {
-      const stored = localStorage.getItem(`${STORAGE_REACTIONS_PREFIX}${currentUserId}`);
-      return stored ? JSON.parse(stored) : {};
-    } catch (e) {
-      return {};
-    }
-  });
-
-  // Track reactions counts override
-  const [reactionsCounts, setReactionsCounts] = useState<Record<string, { likes: number; loves: number; dislikes: number }>>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_REACTIONS_COUNTS_KEY);
-      return stored ? JSON.parse(stored) : {};
-    } catch (e) {
-      return {};
-    }
-  });
-
-  // Reload local likes and reactions when user changes
   useEffect(() => {
-    if (!currentUserId) {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFbAuthUid(fbUser?.uid || null);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const currentUserId = currentUser?.id || fbAuthUid || null;
+
+  // All known IDs belonging to the currently logged-in user (portal user ID, Firebase Auth UID, linked Google ID, alternateIds)
+  const userIdentityIds = useMemo(() => {
+    if (!currentUser && !fbAuthUid) return [] as string[];
+    const ids = new Set<string>();
+    if (currentUser?.id) ids.add(currentUser.id);
+    if (fbAuthUid) ids.add(fbAuthUid);
+    if (currentUser?.googleId) ids.add(currentUser.googleId);
+    if (Array.isArray(currentUser?.alternateIds)) {
+      currentUser.alternateIds.forEach((alt) => {
+        if (typeof alt === 'string' && alt.trim()) ids.add(alt.trim());
+      });
+    }
+    return Array.from(ids);
+  }, [currentUser?.id, currentUser?.googleId, currentUser?.alternateIds, fbAuthUid, currentUser]);
+
+  const userIdentityKey = userIdentityIds.join('|');
+
+  const [likedIds, setLikedIds] = useState<string[]>(() =>
+    userIdentityIds.length > 0 ? readCachedUserLikes(userIdentityIds) : []
+  );
+  const [reactions, setReactions] = useState<Record<string, ReactionType | null>>(() =>
+    userIdentityIds.length > 0 ? readCachedUserReactions(userIdentityIds) : {}
+  );
+
+  // In-session optimistic count overrides (never persisted stale across logins)
+  const [countsOverride, setCountsOverride] = useState<Record<string, number>>({});
+  const [reactionsCounts, setReactionsCounts] = useState<
+    Record<string, { likes: number; loves: number; dislikes: number }>
+  >({});
+
+  // Track recent explicit user toggles so stale likedBy props don't briefly flicker before Firestore snapshot updates
+  const recentToggleRef = useRef<Record<string, { reaction: ReactionType | null; timestamp: number }>>({});
+
+  // Sync user likes & reactions from cache (immediately) + Firestore real-time across ALL identity IDs
+  useEffect(() => {
+    if (!currentUserId || userIdentityIds.length === 0) {
       setLikedIds([]);
       setReactions({});
+      setCountsOverride({});
+      setReactionsCounts({});
+      recentToggleRef.current = {};
       return;
     }
-    try {
-      const storedLikes = localStorage.getItem(`${STORAGE_LIKES_PREFIX}${currentUserId}`);
-      if (storedLikes) {
-        setLikedIds(JSON.parse(storedLikes));
-      }
-      const storedReactions = localStorage.getItem(`${STORAGE_REACTIONS_PREFIX}${currentUserId}`);
-      if (storedReactions) {
-        setReactions(JSON.parse(storedReactions));
-      }
-    } catch (e) {
-      console.error('Error reading likes/reactions from storage', e);
-    }
-  }, [currentUserId]);
 
-  // Sync likes and reactions with Firestore real-time
-  useEffect(() => {
-    let unsubscribeFirestoreLikes: (() => void) | null = null;
-    let unsubscribeFirestoreReactions: (() => void) | null = null;
+    // Hydrate from localStorage cache immediately (never overwriting cache with empty state on login!)
+    const cachedLikes = readCachedUserLikes(userIdentityIds);
+    const cachedReactions = readCachedUserReactions(userIdentityIds);
+    setLikedIds(cachedLikes);
+    setReactions(cachedReactions);
+    setCountsOverride({});
+    setReactionsCounts({});
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (fbUser) => {
-      if (unsubscribeFirestoreLikes) {
-        unsubscribeFirestoreLikes();
-        unsubscribeFirestoreLikes = null;
-      }
-      if (unsubscribeFirestoreReactions) {
-        unsubscribeFirestoreReactions();
-        unsubscribeFirestoreReactions = null;
-      }
+    const likesByUid: Record<string, string[]> = {};
+    const reactionsByUid: Record<string, Record<string, 'like' | 'love' | 'dislike'>> = {};
+    const loadedLikesUids = new Set<string>();
+    const loadedReactionsUids = new Set<string>();
 
-      if (fbUser) {
-        unsubscribeFirestoreLikes = subscribeToUserLikes(fbUser.uid, (firestoreLikedIds) => {
-          if (firestoreLikedIds) {
-            setLikedIds(prev => Array.from(new Set([...prev, ...firestoreLikedIds])));
-          }
-        });
+    const syncFromFirestoreState = () => {
+      const mergedLikesSet = new Set<string>();
+      const mergedReactions: Record<string, ReactionType | null> = {};
 
-        unsubscribeFirestoreReactions = subscribeToUserReactions(fbUser.uid, (firestoreReactions) => {
-          if (firestoreReactions) {
-            setReactions(prev => ({ ...prev, ...firestoreReactions }));
-          }
-        });
-      }
+      // Preserve local cached likes/reactions for any UID whose Firestore listener hasn't emitted yet
+      userIdentityIds.forEach((uid) => {
+        if (loadedReactionsUids.has(uid)) {
+          Object.entries(reactionsByUid[uid] || {}).forEach(([k, v]) => {
+            mergedReactions[k] = v;
+            const c = cleanDocId(k);
+            if (c && mergedReactions[c] === undefined) mergedReactions[c] = v;
+          });
+        } else {
+          Object.entries(readCachedUserReactions([uid])).forEach(([k, v]) => {
+            if (v) {
+              mergedReactions[k] = v;
+              const c = cleanDocId(k);
+              if (c && mergedReactions[c] === undefined) mergedReactions[c] = v;
+            }
+          });
+        }
+        if (loadedLikesUids.has(uid)) {
+          (likesByUid[uid] || []).forEach((id) => {
+            mergedLikesSet.add(id);
+            const c = cleanDocId(id);
+            if (c) mergedLikesSet.add(c);
+          });
+        } else {
+          readCachedUserLikes([uid]).forEach((id) => {
+            mergedLikesSet.add(id);
+            const c = cleanDocId(id);
+            if (c) mergedLikesSet.add(c);
+          });
+        }
+      });
+
+      // Ensure reactions with 'like' are also reflected in likedIds, and likes in reactions
+      Object.entries(mergedReactions).forEach(([k, v]) => {
+        if (v === 'like') {
+          mergedLikesSet.add(k);
+          const c = cleanDocId(k);
+          if (c) mergedLikesSet.add(c);
+        }
+      });
+      mergedLikesSet.forEach((id) => {
+        if (mergedReactions[id] === undefined) {
+          mergedReactions[id] = 'like';
+        }
+      });
+
+      const nextLikes = Array.from(mergedLikesSet);
+      setLikedIds(nextLikes);
+      setReactions(mergedReactions);
+      writeUserCache(userIdentityIds, nextLikes, mergedReactions);
+    };
+
+    const unsubscribers: Array<() => void> = [];
+
+    userIdentityIds.forEach((uid) => {
+      unsubscribers.push(
+        subscribeToUserLikes(uid, (firestoreLikedIds) => {
+          likesByUid[uid] = firestoreLikedIds || [];
+          loadedLikesUids.add(uid);
+          syncFromFirestoreState();
+        })
+      );
+
+      unsubscribers.push(
+        subscribeToUserReactions(uid, (firestoreReactions) => {
+          reactionsByUid[uid] = firestoreReactions || {};
+          loadedReactionsUids.add(uid);
+          syncFromFirestoreState();
+        })
+      );
     });
 
     return () => {
-      if (unsubscribeFirestoreLikes) unsubscribeFirestoreLikes();
-      if (unsubscribeFirestoreReactions) unsubscribeFirestoreReactions();
-      unsubscribeAuth();
+      unsubscribers.forEach((unsub) => unsub());
     };
-  }, []);
+  }, [currentUserId, userIdentityKey]);
 
-  // Persist likedIds & reactions to localStorage
-  useEffect(() => {
-    if (currentUserId) {
-      try {
-        localStorage.setItem(`${STORAGE_LIKES_PREFIX}${currentUserId}`, JSON.stringify(likedIds));
-        localStorage.setItem(`${STORAGE_REACTIONS_PREFIX}${currentUserId}`, JSON.stringify(reactions));
-      } catch (e) {
-        console.error('Error persisting likes/reactions', e);
+  const isLiked = (id: string, likedBy?: string[]): boolean => {
+    if (!currentUserId || !id) return false;
+    const clean = cleanDocId(id);
+
+    // Honor recent explicit local toggle for up to 5 seconds while Firestore snapshot propagates
+    const recent = recentToggleRef.current[id] || (clean ? recentToggleRef.current[clean] : undefined);
+    if (recent && Date.now() - recent.timestamp < 5000) {
+      return recent.reaction === 'like';
+    }
+
+    if (likedIds.includes(id)) return true;
+    if (clean && likedIds.some((i) => cleanDocId(i) === clean)) return true;
+
+    const r = getReaction(id);
+    if (r === 'like') return true;
+
+    // Also check authoritative likedBy array on the post/ad/event document itself
+    if (Array.isArray(likedBy) && likedBy.length > 0) {
+      if (userIdentityIds.some((uid) => likedBy.includes(uid))) {
+        return true;
       }
     }
-  }, [likedIds, reactions, currentUserId]);
 
-  // Persist overrides to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_COUNTS_KEY, JSON.stringify(countsOverride));
-      localStorage.setItem(STORAGE_REACTIONS_COUNTS_KEY, JSON.stringify(reactionsCounts));
-    } catch (e) {
-      console.error('Error persisting counts overrides', e);
-    }
-  }, [countsOverride, reactionsCounts]);
-
-  const cleanDocId = (rawId: string): string => {
-    if (!rawId) return '';
-    return rawId.toLowerCase().trim().replace(/^(event|ad|deal|blog|post)-/, '');
-  };
-
-  const isLiked = (id: string): boolean => {
-    if (!currentUserId || !id) return false;
-    if (likedIds.includes(id)) return true;
-    const clean = cleanDocId(id);
-    return likedIds.some(i => cleanDocId(i) === clean);
+    return false;
   };
 
   const getReaction = (id: string): ReactionType | null => {
     if (!currentUserId || !id) return null;
     if (reactions[id] !== undefined) return reactions[id];
     const clean = cleanDocId(id);
+    if (clean && reactions[clean] !== undefined) return reactions[clean];
     for (const key of Object.keys(reactions)) {
       if (cleanDocId(key) === clean) {
         return reactions[key];
@@ -271,6 +372,7 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       initialCount?: number | string;
       title?: string;
       authorId?: string;
+      likedBy?: string[];
     }
   ): Promise<{ success: boolean; liked: boolean; newCount: number }> => {
     const activeUid = currentUserId;
@@ -286,13 +388,12 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       return { success: false, liked: false, newCount: getLikesCount(id, options?.initialCount) };
     }
 
-    // Toggle reaction through toggleReaction for unification
-    const currentReaction = getReaction(id);
     const result = await toggleReaction(id, 'like', {
       targetType: options?.targetType,
       initialCounts: { likes: parseCount(options?.initialCount) },
       title: options?.title,
       authorId: options?.authorId,
+      likedBy: options?.likedBy,
     });
 
     return {
@@ -310,11 +411,12 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       initialCounts?: { likes?: number; loves?: number; dislikes?: number };
       title?: string;
       authorId?: string;
+      likedBy?: string[];
     }
-  ): Promise<{ 
-    success: boolean; 
-    reaction: ReactionType | null; 
-    counts: { likes: number; loves: number; dislikes: number } 
+  ): Promise<{
+    success: boolean;
+    reaction: ReactionType | null;
+    counts: { likes: number; loves: number; dislikes: number };
   }> => {
     const activeUid = currentUserId;
     if (!activeUid) {
@@ -326,21 +428,27 @@ export function LikeProvider({ children }: { children: ReactNode }) {
           },
         })
       );
-      return { 
-        success: false, 
-        reaction: null, 
-        counts: getReactionsCounts(id, options?.initialCounts) 
+      return {
+        success: false,
+        reaction: null,
+        counts: getReactionsCounts(id, options?.initialCounts),
       };
     }
 
-    const previousReaction = reactions[id] || null;
+    const cleanId = cleanDocId(id);
+
+    // Resolve authoritative previous reaction across normalized IDs, likedIds, and post likedBy array
+    let previousReaction = getReaction(id);
+    if (!previousReaction && isLiked(id, options?.likedBy)) {
+      previousReaction = 'like';
+    }
+
     const isTogglingOff = previousReaction === reaction;
-    const nextReaction = isTogglingOff ? null : reaction;
+    const nextReaction: ReactionType | null = isTogglingOff ? null : reaction;
 
     const initialCounts = getReactionsCounts(id, options?.initialCounts);
     const nextCounts = { ...initialCounts };
 
-    // Deduct old reaction
     if (previousReaction === 'like') {
       nextCounts.likes = Math.max(0, nextCounts.likes - 1);
     } else if (previousReaction === 'love') {
@@ -349,7 +457,6 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       nextCounts.dislikes = Math.max(0, nextCounts.dislikes - 1);
     }
 
-    // Add new reaction
     if (nextReaction === 'like') {
       nextCounts.likes += 1;
     } else if (nextReaction === 'love') {
@@ -358,38 +465,101 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       nextCounts.dislikes += 1;
     }
 
-    // Optimistically update reactions, standard likedIds, and overrides
-    const cleanId = cleanDocId(id);
-    setReactions(prev => ({
-      ...prev,
-      [id]: nextReaction,
-      ...(cleanId ? { [cleanId]: nextReaction } : {}),
-    }));
+    // Record recent local toggle
+    const now = Date.now();
+    recentToggleRef.current[id] = { reaction: nextReaction, timestamp: now };
+    if (cleanId) {
+      recentToggleRef.current[cleanId] = { reaction: nextReaction, timestamp: now };
+    }
 
-    setReactionsCounts(prev => ({
-      ...prev,
-      [id]: nextCounts,
-      ...(cleanId ? { [cleanId]: nextCounts } : {}),
-    }));
+    const applyReactionToLocalState = (
+      appliedReaction: ReactionType | null,
+      appliedCounts: { likes: number; loves: number; dislikes: number }
+    ) => {
+      setReactions((prev) => {
+        const next: Record<string, ReactionType | null> = { ...prev };
+        Object.keys(next).forEach((k) => {
+          if (k === id || (cleanId && cleanDocId(k) === cleanId)) {
+            if (appliedReaction === null) {
+              delete next[k];
+            } else {
+              next[k] = appliedReaction;
+            }
+          }
+        });
+        if (appliedReaction !== null) {
+          next[id] = appliedReaction;
+          if (cleanId) next[cleanId] = appliedReaction;
+        }
+        return next;
+      });
 
-    // Update standard likedIds array for 100% compatibility
-    setLikedIds(prev => {
-      const filtered = prev.filter(i => i !== id && cleanDocId(i) !== cleanId);
-      return nextReaction === 'like' ? [...filtered, id, ...(cleanId ? [cleanId] : [])] : filtered;
-    });
-    setCountsOverride(prev => ({
-      ...prev,
-      [id]: nextCounts.likes,
-      ...(cleanId ? { [cleanId]: nextCounts.likes } : {}),
-    }));
+      setLikedIds((prev) => {
+        const filtered = prev.filter((i) => i !== id && (!cleanId || cleanDocId(i) !== cleanId));
+        const nextLikes =
+          appliedReaction === 'like'
+            ? Array.from(new Set([...filtered, id, ...(cleanId ? [cleanId] : [])]))
+            : filtered;
 
-    // Persist to Firestore
+        // Also mirror to cache immediately
+        const cacheReactions: Record<string, ReactionType | null> = { ...reactions };
+        if (appliedReaction === null) {
+          delete cacheReactions[id];
+          if (cleanId) delete cacheReactions[cleanId];
+        } else {
+          cacheReactions[id] = appliedReaction;
+          if (cleanId) cacheReactions[cleanId] = appliedReaction;
+        }
+        writeUserCache(userIdentityIds, nextLikes, cacheReactions);
+        return nextLikes;
+      });
+
+      setReactionsCounts((prev) => ({
+        ...prev,
+        [id]: appliedCounts,
+        ...(cleanId ? { [cleanId]: appliedCounts } : {}),
+      }));
+
+      setCountsOverride((prev) => ({
+        ...prev,
+        [id]: appliedCounts.likes,
+        ...(cleanId ? { [cleanId]: appliedCounts.likes } : {}),
+      }));
+    };
+
+    // Optimistic update
+    applyReactionToLocalState(nextReaction, nextCounts);
+
+    let finalReaction = nextReaction;
+    let finalCounts = nextCounts;
+
+    // Persist atomically to Firestore
     try {
       const targetType = (options?.targetType || 'post') as any;
-      await toggleItemReactionInFirestore(targetType, id, activeUid, nextReaction, previousReaction);
+      const fsRes = await toggleItemReactionInFirestore(
+        targetType,
+        id,
+        activeUid,
+        nextReaction,
+        previousReaction,
+        userIdentityIds
+      );
 
-      // Trigger Firebase push notification to author if adding a positive reaction (like or love)
-      if ((nextReaction === 'like' || nextReaction === 'love') && activeUid) {
+      if (fsRes.foundInFirestore) {
+        finalReaction = fsRes.effectiveReaction;
+        finalCounts = {
+          likes: fsRes.likesCount,
+          loves: fsRes.lovesCount,
+          dislikes: fsRes.dislikesCount,
+        };
+        recentToggleRef.current[id] = { reaction: finalReaction, timestamp: Date.now() };
+        if (cleanId) {
+          recentToggleRef.current[cleanId] = { reaction: finalReaction, timestamp: Date.now() };
+        }
+        applyReactionToLocalState(finalReaction, finalCounts);
+      }
+
+      if ((finalReaction === 'like' || finalReaction === 'love') && finalReaction !== previousReaction && activeUid) {
         sendTargetAuthorNotification({
           targetAuthorId: options?.authorId,
           senderId: activeUid,
@@ -407,22 +577,24 @@ export function LikeProvider({ children }: { children: ReactNode }) {
 
     return {
       success: true,
-      reaction: nextReaction,
-      counts: nextCounts,
+      reaction: finalReaction,
+      counts: finalCounts,
     };
   };
 
   return (
-    <LikeContext.Provider value={{ 
-      likedIds, 
-      isLiked, 
-      getLikesCount, 
-      toggleLike,
-      reactions,
-      getReaction,
-      getReactionsCounts,
-      toggleReaction
-    }}>
+    <LikeContext.Provider
+      value={{
+        likedIds,
+        isLiked,
+        getLikesCount,
+        toggleLike,
+        reactions,
+        getReaction,
+        getReactionsCounts,
+        toggleReaction,
+      }}
+    >
       {children}
     </LikeContext.Provider>
   );

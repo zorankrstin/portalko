@@ -1983,14 +1983,89 @@ export async function toggleItemLikeInFirestore(
   targetType: 'post' | 'ad' | 'event' | 'blog' | 'news' | 'deal',
   targetId: string,
   userId: string,
-  increment: boolean
-): Promise<{ likesCount?: number; liked: boolean }> {
-  // 1. Update user's personal likes subcollection in Firestore
+  shouldLike: boolean,
+  alternateUserIds: string[] = []
+): Promise<{ likesCount?: number; liked: boolean; foundInFirestore?: boolean }> {
+  const identityIds = Array.from(new Set([userId, ...alternateUserIds].filter(Boolean)));
+  const cleanTargetId = targetId.replace(/^(event|ad|deal|blog|post)-/i, '');
+  const candidateDocIds = Array.from(new Set([targetId, cleanTargetId].filter(Boolean)));
+
+  // 1. Determine target collection in Firestore
+  let colName = 'posts';
+  if (targetType === 'ad') colName = 'ads';
+  else if (targetType === 'event') colName = 'events';
+
+  let itemRef: ReturnType<typeof doc> | null = null;
+  const colsToCheck = [colName, ...['posts', 'ads', 'events'].filter(c => c !== colName)];
+
+  for (const docId of candidateDocIds) {
+    for (const col of colsToCheck) {
+      const ref = doc(db, col, docId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        itemRef = ref;
+        colName = col;
+        break;
+      }
+    }
+    if (itemRef) break;
+  }
+
+  let finalCount: number | undefined;
+  let effectiveLiked = shouldLike;
+  const foundInFirestore = Boolean(itemRef);
+
+  if (itemRef) {
+    const resolvedRef = itemRef;
+    try {
+      await runTransaction(db, async (tx) => {
+        const txSnap = await tx.get(resolvedRef);
+        if (!txSnap.exists()) return;
+        const data = txSnap.data();
+        const current = typeof data?.likesCount === 'number' ? data.likesCount : (Number(data?.likesCount) || 0);
+        const likedBy: string[] = Array.isArray(data?.likedBy) ? [...data.likedBy] : [];
+        const identitySet = new Set(identityIds);
+        const alreadyLiked = likedBy.some(uid => identitySet.has(uid));
+
+        let updatedLikedBy: string[];
+        if (shouldLike) {
+          if (alreadyLiked) {
+            updatedLikedBy = likedBy;
+            finalCount = current;
+            effectiveLiked = true;
+            return;
+          }
+          updatedLikedBy = [...likedBy, userId];
+          finalCount = Math.max(updatedLikedBy.length, current + 1);
+          effectiveLiked = true;
+        } else {
+          if (!alreadyLiked) {
+            updatedLikedBy = likedBy;
+            finalCount = current;
+            effectiveLiked = false;
+            return;
+          }
+          updatedLikedBy = likedBy.filter(uid => !identitySet.has(uid));
+          finalCount = Math.max(updatedLikedBy.length, Math.max(0, current - 1));
+          effectiveLiked = false;
+        }
+
+        tx.update(resolvedRef, {
+          likesCount: finalCount,
+          likedBy: updatedLikedBy,
+          updatedAt: new Date().toISOString(),
+        });
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `${colName}/${resolvedRef.id}`);
+    }
+  }
+
+  // 2. Sync user's personal likes subcollection in Firestore
   if (userId) {
     try {
-      const userLikeRef = doc(db, 'users', userId, 'likes', targetId);
-      if (increment) {
-        await setDoc(userLikeRef, {
+      if (effectiveLiked) {
+        await setDoc(doc(db, 'users', userId, 'likes', targetId), {
           id: targetId,
           userId,
           targetId,
@@ -1998,70 +2073,34 @@ export async function toggleItemLikeInFirestore(
           createdAt: new Date().toISOString(),
         });
       } else {
-        await deleteDoc(userLikeRef);
+        await Promise.all(
+          identityIds.flatMap((uid) =>
+            candidateDocIds.map((docId) => deleteDoc(doc(db, 'users', uid, 'likes', docId)).catch(() => {}))
+          )
+        );
       }
     } catch (error) {
       console.warn('Could not persist like in user subcollection:', error);
     }
   }
 
-  // 2. Determine target collection in Firestore
-  let colName = 'posts';
-  if (targetType === 'ad') colName = 'ads';
-  else if (targetType === 'event') colName = 'events';
-
-  let itemRef = doc(db, colName, targetId);
-  let snap = await getDoc(itemRef);
-
-  // If not found in guessed collection, try fallback collections
-  if (!snap.exists()) {
-    const fallbackCols = ['posts', 'ads', 'events'].filter(c => c !== colName);
-    for (const fc of fallbackCols) {
-      const altRef = doc(db, fc, targetId);
-      const altSnap = await getDoc(altRef);
-      if (altSnap.exists()) {
-        itemRef = altRef;
-        snap = altSnap;
-        colName = fc;
-        break;
-      }
-    }
-  }
-
-  let finalCount: number | undefined;
-  if (snap.exists()) {
-    try {
-      const data = snap.data();
-      const current = data?.likesCount || 0;
-      const likedBy = Array.isArray(data?.likedBy) ? [...data.likedBy] : [];
-      let updatedLikedBy: string[];
-      if (increment) {
-        updatedLikedBy = likedBy.includes(userId) ? likedBy : [...likedBy, userId];
-        finalCount = Math.max(updatedLikedBy.length, current + 1);
-      } else {
-        updatedLikedBy = likedBy.filter(uid => uid !== userId);
-        finalCount = Math.max(0, current - 1);
-      }
-      await updateDoc(itemRef, {
-        likesCount: finalCount,
-        likedBy: updatedLikedBy,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `${colName}/${targetId}`);
-    }
-  }
-
-  return { likesCount: finalCount, liked: increment };
+  return { likesCount: finalCount, liked: effectiveLiked, foundInFirestore };
 }
 
 export function subscribeToUserLikes(userId: string, onLikes: (likedIds: string[]) => void): () => void {
   const path = `users/${userId}/likes`;
   try {
-    const q = query(collection(db, 'users', userId, 'likes'));
+    const q = query(collection(db, 'users', userId, 'likes'), limit(500));
     return onSnapshot(q, (snapshot) => {
-      const ids = snapshot.docs.map(d => d.id);
-      onLikes(ids);
+      const ids = new Set<string>();
+      snapshot.docs.forEach((d) => {
+        ids.add(d.id);
+        const tId = d.data()?.targetId;
+        if (typeof tId === 'string' && tId.trim()) {
+          ids.add(tId.trim());
+        }
+      });
+      onLikes(Array.from(ids));
     }, (error) => {
       handleFirestoreError(error, OperationType.GET, path);
     });
@@ -2074,13 +2113,17 @@ export function subscribeToUserLikes(userId: string, onLikes: (likedIds: string[
 export function subscribeToUserReactions(userId: string, onReactions: (reactions: Record<string, 'like' | 'love' | 'dislike'>) => void): () => void {
   const path = `users/${userId}/reactions`;
   try {
-    const q = query(collection(db, 'users', userId, 'reactions'));
+    const q = query(collection(db, 'users', userId, 'reactions'), limit(500));
     return onSnapshot(q, (snapshot) => {
       const reactions: Record<string, 'like' | 'love' | 'dislike'> = {};
-      snapshot.docs.forEach(doc => {
-        const data = doc.data();
+      snapshot.docs.forEach((d) => {
+        const data = d.data();
         if (data && data.reactionType) {
-          reactions[doc.id] = data.reactionType as 'like' | 'love' | 'dislike';
+          const rType = data.reactionType as 'like' | 'love' | 'dislike';
+          reactions[d.id] = rType;
+          if (typeof data.targetId === 'string' && data.targetId.trim()) {
+            reactions[data.targetId.trim()] = rType;
+          }
         }
       });
       onReactions(reactions);
@@ -2098,29 +2141,161 @@ export async function toggleItemReactionInFirestore(
   targetId: string,
   userId: string,
   newReaction: 'like' | 'love' | 'dislike' | null,
-  previousReaction: 'like' | 'love' | 'dislike' | null
-): Promise<{ likesCount: number; lovesCount: number; dislikesCount: number }> {
-  // 1. Update user's personal reactions subcollection
+  previousReaction: 'like' | 'love' | 'dislike' | null,
+  alternateUserIds: string[] = []
+): Promise<{
+  likesCount: number;
+  lovesCount: number;
+  dislikesCount: number;
+  effectiveReaction: 'like' | 'love' | 'dislike' | null;
+  foundInFirestore: boolean;
+}> {
+  const identityIds = Array.from(new Set([userId, ...alternateUserIds].filter(Boolean)));
+  const identitySet = new Set(identityIds);
+  const cleanTargetId = targetId.replace(/^(event|ad|deal|blog|post)-/i, '');
+  const candidateDocIds = Array.from(new Set([targetId, cleanTargetId].filter(Boolean)));
+
+  // 1. Determine target collection & resolve existing Firestore document
+  let colName = 'posts';
+  if (targetType === 'ad') colName = 'ads';
+  else if (targetType === 'event') colName = 'events';
+
+  let itemRef: ReturnType<typeof doc> | null = null;
+  const colsToCheck = [colName, ...['posts', 'ads', 'events'].filter(c => c !== colName)];
+
+  for (const docId of candidateDocIds) {
+    for (const col of colsToCheck) {
+      const ref = doc(db, col, docId);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        itemRef = ref;
+        colName = col;
+        break;
+      }
+    }
+    if (itemRef) break;
+  }
+
+  let finalLikes = 0;
+  let finalLoves = 0;
+  let finalDislikes = 0;
+  let effectiveReaction: 'like' | 'love' | 'dislike' | null = newReaction;
+  const foundInFirestore = Boolean(itemRef);
+
+  if (itemRef) {
+    const resolvedRef = itemRef;
+    try {
+      await runTransaction(db, async (tx) => {
+        const txSnap = await tx.get(resolvedRef);
+        if (!txSnap.exists()) return;
+        const data = txSnap.data();
+        let likesCount = typeof data?.likesCount === 'number' ? data.likesCount : (Number(data?.likesCount) || 0);
+        let lovesCount = typeof data?.lovesCount === 'number' ? data.lovesCount : (Number(data?.lovesCount) || 0);
+        let dislikesCount = typeof data?.dislikesCount === 'number' ? data.dislikesCount : (Number(data?.dislikesCount) || 0);
+
+        let likedBy: string[] = Array.isArray(data?.likedBy) ? [...data.likedBy] : [];
+        let lovedBy: string[] = Array.isArray(data?.lovedBy) ? [...data.lovedBy] : [];
+        let dislikedBy: string[] = Array.isArray(data?.dislikedBy) ? [...data.dislikedBy] : [];
+
+        const wasLikedInDoc = likedBy.some(uid => identitySet.has(uid));
+        const wasLovedInDoc = lovedBy.some(uid => identitySet.has(uid));
+        const wasDislikedInDoc = dislikedBy.some(uid => identitySet.has(uid));
+
+        // Guard against duplicate likes when client state was stale after re-login:
+        // If user ALREADY exists in likedBy/lovedBy/dislikedBy and client attempts to add the same reaction again,
+        // do NOT increment counts a second time!
+        if (
+          (newReaction === 'like' && wasLikedInDoc) ||
+          (newReaction === 'love' && wasLovedInDoc) ||
+          (newReaction === 'dislike' && wasDislikedInDoc)
+        ) {
+          finalLikes = likesCount;
+          finalLoves = lovesCount;
+          finalDislikes = dislikesCount;
+          effectiveReaction = newReaction;
+          return;
+        }
+
+        const docPrevReaction: 'like' | 'love' | 'dislike' | null = wasLikedInDoc
+          ? 'like'
+          : wasLovedInDoc
+          ? 'love'
+          : wasDislikedInDoc
+          ? 'dislike'
+          : previousReaction;
+
+        // Deduct from previous reaction if it actually existed
+        if (docPrevReaction === 'like' && (wasLikedInDoc || newReaction === null)) {
+          likedBy = likedBy.filter(uid => !identitySet.has(uid));
+          likesCount = Math.max(likedBy.length, Math.max(0, likesCount - 1));
+        } else if (docPrevReaction === 'love' && (wasLovedInDoc || newReaction === null)) {
+          lovedBy = lovedBy.filter(uid => !identitySet.has(uid));
+          lovesCount = Math.max(lovedBy.length, Math.max(0, lovesCount - 1));
+        } else if (docPrevReaction === 'dislike' && (wasDislikedInDoc || newReaction === null)) {
+          dislikedBy = dislikedBy.filter(uid => !identitySet.has(uid));
+          dislikesCount = Math.max(dislikedBy.length, Math.max(0, dislikesCount - 1));
+        }
+
+        // Add to new reaction if specified
+        if (newReaction === 'like') {
+          if (!likedBy.some(uid => identitySet.has(uid))) {
+            likedBy.push(userId);
+          }
+          likesCount = Math.max(likedBy.length, likesCount + 1);
+        } else if (newReaction === 'love') {
+          if (!lovedBy.some(uid => identitySet.has(uid))) {
+            lovedBy.push(userId);
+          }
+          lovesCount = Math.max(lovedBy.length, lovesCount + 1);
+        } else if (newReaction === 'dislike') {
+          if (!dislikedBy.some(uid => identitySet.has(uid))) {
+            dislikedBy.push(userId);
+          }
+          dislikesCount = Math.max(dislikedBy.length, dislikesCount + 1);
+        }
+
+        finalLikes = likesCount;
+        finalLoves = lovesCount;
+        finalDislikes = dislikesCount;
+        effectiveReaction = newReaction;
+
+        tx.update(resolvedRef, {
+          likesCount: finalLikes,
+          lovesCount: finalLoves,
+          dislikesCount: finalDislikes,
+          likedBy,
+          lovedBy,
+          dislikedBy,
+          updatedAt: new Date().toISOString(),
+        });
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `${colName}/${resolvedRef.id}`);
+    }
+  }
+
+  // 2. Sync user's personal reactions & likes subcollections in Firestore
   if (userId) {
     try {
-      const userReactionRef = doc(db, 'users', userId, 'reactions', targetId);
-      if (newReaction) {
-        await setDoc(userReactionRef, {
+      if (effectiveReaction) {
+        await setDoc(doc(db, 'users', userId, 'reactions', targetId), {
           id: targetId,
           userId,
           targetId,
           targetType,
-          reactionType: newReaction,
+          reactionType: effectiveReaction,
           createdAt: new Date().toISOString(),
         });
       } else {
-        await deleteDoc(userReactionRef);
+        await Promise.all(
+          identityIds.flatMap((uid) =>
+            candidateDocIds.map((docId) => deleteDoc(doc(db, 'users', uid, 'reactions', docId)).catch(() => {}))
+          )
+        );
       }
 
-      // Also maintain backward compatibility with 'likes' subcollection
-      const userLikeRef = doc(db, 'users', userId, 'likes', targetId);
-      if (newReaction === 'like') {
-        await setDoc(userLikeRef, {
+      if (effectiveReaction === 'like') {
+        await setDoc(doc(db, 'users', userId, 'likes', targetId), {
           id: targetId,
           userId,
           targetId,
@@ -2128,93 +2303,24 @@ export async function toggleItemReactionInFirestore(
           createdAt: new Date().toISOString(),
         });
       } else {
-        await deleteDoc(userLikeRef);
+        await Promise.all(
+          identityIds.flatMap((uid) =>
+            candidateDocIds.map((docId) => deleteDoc(doc(db, 'users', uid, 'likes', docId)).catch(() => {}))
+          )
+        );
       }
     } catch (error) {
       console.warn('Could not persist reaction in user subcollection:', error);
     }
   }
 
-  // 2. Determine target collection
-  let colName = 'posts';
-  if (targetType === 'ad') colName = 'ads';
-  else if (targetType === 'event') colName = 'events';
-
-  let itemRef = doc(db, colName, targetId);
-  let snap = await getDoc(itemRef);
-
-  if (!snap.exists()) {
-    const fallbackCols = ['posts', 'ads', 'events'].filter(c => c !== colName);
-    for (const fc of fallbackCols) {
-      const altRef = doc(db, fc, targetId);
-      const altSnap = await getDoc(altRef);
-      if (altSnap.exists()) {
-        itemRef = altRef;
-        snap = altSnap;
-        colName = fc;
-        break;
-      }
-    }
-  }
-
-  let finalLikes = 0;
-  let finalLoves = 0;
-  let finalDislikes = 0;
-
-  if (snap.exists()) {
-    try {
-      const data = snap.data();
-      let likesCount = data?.likesCount || 0;
-      let lovesCount = data?.lovesCount || 0;
-      let dislikesCount = data?.dislikesCount || 0;
-
-      let likedBy = Array.isArray(data?.likedBy) ? [...data.likedBy] : [];
-      let lovedBy = Array.isArray(data?.lovedBy) ? [...data.lovedBy] : [];
-      let dislikedBy = Array.isArray(data?.dislikedBy) ? [...data.dislikedBy] : [];
-
-      // Remove from previous reaction if existed
-      if (previousReaction === 'like') {
-        likedBy = likedBy.filter(uid => uid !== userId);
-        likesCount = Math.max(0, likesCount - 1);
-      } else if (previousReaction === 'love') {
-        lovedBy = lovedBy.filter(uid => uid !== userId);
-        lovesCount = Math.max(0, lovesCount - 1);
-      } else if (previousReaction === 'dislike') {
-        dislikedBy = dislikedBy.filter(uid => uid !== userId);
-        dislikesCount = Math.max(0, dislikesCount - 1);
-      }
-
-      // Add to new reaction if specified
-      if (newReaction === 'like') {
-        if (!likedBy.includes(userId)) likedBy.push(userId);
-        likesCount = Math.max(likedBy.length, likesCount + 1);
-      } else if (newReaction === 'love') {
-        if (!lovedBy.includes(userId)) lovedBy.push(userId);
-        lovesCount = Math.max(lovedBy.length, lovesCount + 1);
-      } else if (newReaction === 'dislike') {
-        if (!dislikedBy.includes(userId)) dislikedBy.push(userId);
-        dislikesCount = Math.max(dislikedBy.length, dislikesCount + 1);
-      }
-
-      finalLikes = likesCount;
-      finalLoves = lovesCount;
-      finalDislikes = dislikesCount;
-
-      await updateDoc(itemRef, {
-        likesCount: finalLikes,
-        lovesCount: finalLoves,
-        dislikesCount: finalDislikes,
-        likedBy,
-        lovedBy,
-        dislikedBy,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `${colName}/${targetId}`);
-    }
-  }
-
-  return { likesCount: finalLikes, lovesCount: finalLoves, dislikesCount: finalDislikes };
+  return {
+    likesCount: finalLikes,
+    lovesCount: finalLoves,
+    dislikesCount: finalDislikes,
+    effectiveReaction,
+    foundInFirestore,
+  };
 }
 
 export async function togglePostLikeInFirestore(postId: string, increment: boolean, userId?: string): Promise<void> {

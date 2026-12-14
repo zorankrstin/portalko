@@ -34,7 +34,7 @@ import { parseSearchQuery, SearchCategory } from './utils/searchUtils';
 import { updatePageSeo } from './utils/seoUtils';
 import { usePageSeo, DEFAULT_PAGE_SEO } from './services/seoSettingsService';
 import { initAnalyticsNavigationTracker } from './utils/analyticsUtils';
-import { parseUrlPath, buildPostUrl, buildTagUrl, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
+import { parseUrlPath, buildPostUrl, buildTagUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
 import { openCookieSettingsModal } from './services/cookieConsentService';
 import { initEmbedCopyLinkDelegation } from './utils/embedUtils';
 
@@ -469,6 +469,11 @@ export default function App() {
         if (parsed.view === 'tag' && parsed.tag) {
           e.preventDefault();
           handleTagClick(parsed.tag);
+          return;
+        }
+        if (parsed.view === 'directory' && parsed.directorySlug) {
+          e.preventDefault();
+          navigateApp(`/imenik/${encodeURIComponent(parsed.directorySlug)}`);
           return;
         }
         if (pathPart !== window.location.pathname || (hashPart && hashPart !== window.location.hash)) {
@@ -922,6 +927,7 @@ export default function App() {
               <DirectoryFeed
                 searchQuery={searchQuery}
                 onOpenAdminDirectory={() => handleViewChange('admin')}
+                onTagClick={handleTagClick}
               />
             )}
             {currentView === 'profile' && (

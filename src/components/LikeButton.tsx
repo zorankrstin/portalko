@@ -8,6 +8,7 @@ export interface LikeButtonProps {
   initialLikesCount?: number | string;
   initialLovesCount?: number | string;
   initialDislikesCount?: number | string;
+  initialLikedBy?: string[];
   showCount?: boolean;
   showLabel?: boolean;
   className?: string;
@@ -28,6 +29,7 @@ export const LikeButton: React.FC<LikeButtonProps> = ({
   id,
   targetType = 'post',
   initialLikesCount,
+  initialLikedBy,
   showCount = true,
   showLabel = false,
   className,
@@ -43,7 +45,7 @@ export const LikeButton: React.FC<LikeButtonProps> = ({
   const [isPending, setIsPending] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
-  const liked = isLiked(id);
+  const liked = isLiked(id, initialLikedBy);
   const count = getLikesCount(id, initialLikesCount);
 
   // If iconType is not specified, default deals to 'thumbs-up' and everything else to 'heart'
@@ -65,6 +67,7 @@ export const LikeButton: React.FC<LikeButtonProps> = ({
         initialCount: initialLikesCount,
         title: itemTitle,
         authorId,
+        likedBy: initialLikedBy,
       });
 
       if (res.success && onLikeChanged) {

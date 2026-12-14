@@ -729,6 +729,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
             id={post.id}
             targetType={post.category === 'deal' ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'blog'}
             initialLikesCount={post.likesCount || 0}
+            initialLikedBy={post.likedBy}
             variant="card-action"
             itemTitle={post.title}
             authorId={post.authorId}

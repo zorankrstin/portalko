@@ -447,6 +447,7 @@ export function PostDetailPage({
         attachments: fs.attachments,
         interestedCount: fs.interestedCount || 42,
         likesCount: fs.likesCount || 0,
+        likedBy: Array.isArray(fs.likedBy) ? fs.likedBy : undefined,
         viewsCount: fs.viewsCount ?? 0,
         sharesCount: fs.sharesCount ?? 0,
         isExternalEmbed: Boolean(fs.isExternalEmbed || resolvePostExternalUrlCandidate(fs, { includeSocialEmbeds: true, skipRichTextLinks: true })),
@@ -500,6 +501,7 @@ export function PostDetailPage({
         region: fs.location || fs.region || 'Vsa Slovenija',
         votes: fs.likesCount ?? (fs as any).votes ?? 0,
         likesCount: fs.likesCount ?? (fs as any).votes ?? 0,
+        likedBy: Array.isArray(fs.likedBy) ? fs.likedBy : undefined,
         viewsCount: fs.viewsCount ?? 0,
         sharesCount: fs.sharesCount ?? 0,
         code: (fs.promoCode && fs.promoCode.trim()) ? fs.promoCode.trim() : (fs.code ? fs.code.trim() : undefined),
@@ -549,6 +551,7 @@ export function PostDetailPage({
         attachments: fs.attachments,
         authorInitials: (fs.authorName || 'O').slice(0, 2).toUpperCase(),
         likesCount: fs.likesCount || 0,
+        likedBy: Array.isArray(fs.likedBy) ? fs.likedBy : undefined,
         viewsCount: fs.viewsCount ?? 0,
         sharesCount: fs.sharesCount ?? 0,
         embedCode: fs.embedCode,
@@ -628,6 +631,7 @@ export function PostDetailPage({
         readTime: '4 min branja',
         photoCount: fs.imageUrl ? '1 fotografija' : undefined,
         likesCount: fs.likesCount || 0,
+        likedBy: Array.isArray(fs.likedBy) ? fs.likedBy : undefined,
         commentsCount: fs.commentsCount || 0,
         viewsCount: fs.viewsCount ?? 0,
         sharesCount: fs.sharesCount ?? 0,
@@ -2363,7 +2367,7 @@ export function PostDetailPage({
         ? itemData.votes
         : (parseInt(String(itemData.likesCount || itemData.votes || 0).replace(/\D/g, ''), 10) || 0));
   const currentLikesCount = getLikesCount ? getLikesCount(currentPostId, initialPostLikes) : (Number(initialPostLikes) || 0);
-  const isPostLiked = isLiked ? isLiked(currentPostId) : false;
+  const isPostLiked = isLiked ? isLiked(currentPostId, itemData.likedBy) : false;
 
   const handleAuthorClick = () => {
     if (onAuthorClick) {
@@ -2649,6 +2653,7 @@ export function PostDetailPage({
                 id={currentPostId}
                 targetType={target.type === 'ad' ? 'ad' : target.type === 'event' ? 'event' : target.type === 'deal' ? 'deal' : 'blog'}
                 initialLikesCount={initialPostLikes}
+                initialLikedBy={itemData.likedBy}
                 variant="minimal"
                 showLabel={false}
                 showCount={true}
@@ -2878,12 +2883,17 @@ export function PostDetailPage({
               id={currentPostId}
               targetType={target.type === 'ad' ? 'ad' : target.type === 'event' ? 'event' : target.type === 'deal' ? 'deal' : 'blog'}
               initialLikesCount={initialPostLikes}
+              initialLikedBy={itemData.likedBy}
               variant="pill"
               showLabel={true}
               showCount={true}
               itemTitle={itemData.title}
               authorId={itemData.authorId}
-              className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer shadow-2xs border border-surface-container/60 bg-surface-container-low hover:bg-surface-container"
+              className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer shadow-2xs border ${
+                isPostLiked
+                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15'
+                  : 'border-surface-container/60 bg-surface-container-low hover:bg-surface-container text-on-surface'
+              }`}
             />
 
             {/* Shrani */}
@@ -3611,16 +3621,6 @@ export function PostDetailPage({
                       sourceDomain={(deal as any).sourceDomain}
                       sourceName={(deal as any).sourceName}
                     />
-                    {deal.discount && (
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-primary text-on-primary text-[10px] font-bold shadow-xs">
-                        {deal.discount}
-                      </span>
-                    )}
-                    {deal.categoryName && (
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-white text-[10px] font-medium">
-                        {deal.categoryName}
-                      </span>
-                    )}
                   </div>
                   <div className="p-3.5 flex-1 flex flex-col gap-1.5">
                     <h4 className="font-bold text-xs sm:text-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors leading-snug">
@@ -3848,36 +3848,6 @@ export function PostDetailPage({
                       sourceDomain={post.sourceDomain}
                       sourceName={post.sourceName}
                     />
-                    
-                    {/* Category Pill */}
-                    {post.categoryName && post.type !== 'event' && (
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 backdrop-blur-xs text-[10px] font-bold text-primary shadow-2xs border border-surface-container/40">
-                        {post.categoryName}
-                      </span>
-                    )}
-
-                    {/* Price Badge (omitted for events as requested) */}
-                    {post.price && post.type !== 'event' && target.type !== 'event' && (
-                      <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold shadow-xs">
-                        {post.price}
-                      </span>
-                    )}
-
-                    {/* Read Time Pill */}
-                    {post.readTime && !post.price && post.type !== 'event' && (
-                      <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-white text-[10px] font-medium flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        <span>{post.readTime}</span>
-                      </span>
-                    )}
-
-                    {/* Event Date Pill (omitted for events as requested) */}
-                    {post.eventDay && post.type !== 'event' && (
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs text-white text-[10px] font-medium flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        <span>{post.eventDay} {post.eventMonth}</span>
-                      </span>
-                    )}
                   </div>
 
                   {/* Content */}

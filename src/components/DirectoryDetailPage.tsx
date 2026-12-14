@@ -24,6 +24,8 @@ import { ShareModal } from './common/ShareModal';
 import { useAuth } from '../contexts/AuthContext';
 import { scrollToPageTop } from '../utils/scrollUtils';
 import { getCleanHtml, getPlainTextSnippet } from '../utils/textUtils';
+import { buildTagUrl, navigateApp } from '../utils/urlUtils';
+import { parseTags } from '../utils/tagUtils';
 import {
   DirectoryEntry,
   DirectoryReview,
@@ -41,6 +43,7 @@ interface DirectoryDetailPageProps {
   onSelectEntry: (entry: DirectoryEntry) => void;
   onOpenQr: (entry: DirectoryEntry) => void;
   onEdit?: (entry: DirectoryEntry) => void;
+  onTagClick?: (tag: string) => void;
 }
 
 function upsertMetaTag(
@@ -78,6 +81,7 @@ export function DirectoryDetailPage({
   onSelectEntry,
   onOpenQr,
   onEdit,
+  onTagClick,
 }: DirectoryDetailPageProps) {
   const { currentUser } = useAuth();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -178,6 +182,8 @@ export function DirectoryDetailPage({
     if (!entry.richContent || !entry.richContent.trim()) return '';
     return getCleanHtml(entry.richContent);
   }, [entry.richContent]);
+
+  const normalizedTags = useMemo(() => parseTags(entry.tags), [entry.tags]);
 
   const geoFaqs = useMemo(() => {
     const customFaqs = (entry.faqItems || []).filter(
@@ -574,17 +580,33 @@ export function DirectoryDetailPage({
           )}
         </dl>
 
-        {/* Semantic Tags (Clean Unboxed Metadata) */}
-        {entry.tags && entry.tags.length > 0 && (
-          <div className="flex items-center gap-x-2.5 gap-y-1 flex-wrap pt-3 border-t border-surface-container-low text-xs text-on-surface-variant">
-            <Tag className="w-3.5 h-3.5 text-outline shrink-0" />
-            {entry.tags.map((tag, idx) => (
-              <React.Fragment key={tag}>
-                {idx > 0 && (
-                  <span aria-hidden="true" className="text-outline-variant">·</span>
-                )}
-                <span className="font-medium text-primary">#{tag}</span>
-              </React.Fragment>
+        {/* Semantic Tags (Clickable & Linkable Oznake) */}
+        {normalizedTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-surface-container-low text-xs">
+            <span className="text-outline font-semibold flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-primary/80" />
+              <span>Oznake:</span>
+            </span>
+            {normalizedTags.map((cleanTag, idx) => (
+              <a
+                key={`${cleanTag}-${idx}`}
+                href={buildTagUrl(cleanTag)}
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (onTagClick) {
+                      onTagClick(cleanTag);
+                    } else {
+                      navigateApp(buildTagUrl(cleanTag));
+                    }
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-on-primary border border-primary/15 font-medium transition-colors cursor-pointer inline-flex items-center gap-1"
+                title={`Prikaži vse objave z oznako #${cleanTag}`}
+              >
+                #{cleanTag}
+              </a>
             ))}
           </div>
         )}
