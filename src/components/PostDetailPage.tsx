@@ -1324,17 +1324,10 @@ export function PostDetailPage({
     }
 
     const isArticleForAmp = resolvedType === 'news' || resolvedType === 'blog' || resolvedType === 'post';
-    const ampHtmlUrl = isArticleForAmp
-      ? buildAmpUrl({
-          id: itemData.id,
-          type: resolvedType,
-          title: itemData.title,
-          category: itemData.category,
-          categoryName: itemData.categoryName,
-          subcategory: itemData.subcategory,
-          subcategoryName: itemData.subcategoryName,
-        })
-      : undefined;
+    const ampHtmlUrl =
+      isArticleForAmp && !isAmpActive
+        ? `${fullUrl}${fullUrl.includes('?') ? '&' : '?'}amp=1`
+        : undefined;
 
     return {
       resolvedType,
@@ -1357,7 +1350,7 @@ export function PostDetailPage({
       ampHtmlUrl,
       jsonLd,
     };
-  }, [itemData, postImages, resolvedExternalMeta, candidateExternalUrl, target.id, target.type]);
+  }, [itemData, postImages, resolvedExternalMeta, candidateExternalUrl, target.id, target.type, isAmpActive]);
 
   // Apply dynamic OpenGraph tags, canonical URL, and JSON-LD to document head
   useEffect(() => {

@@ -27,6 +27,7 @@ import {
   extractFirstDataImageUri,
   resolveBestOgImageUrl,
   resolveOgMetadataFromLookup,
+  resolveAmpPageHtmlFromLookup,
   injectOgTagsIntoSpaHtml,
   buildPreRenderedCrawlerHtml,
 } from "./src/services/ogMetaGeneratorService";
@@ -420,6 +421,29 @@ async function resolveOgMetadataForTargetUrl(
 ): Promise<ResolvedOgMetadata> {
   const pageSeoMap = await getServerPageSeoMap();
   return resolveOgMetadataFromLookup(rawUrl, origin, {
+    siteUrl: SITE_URL,
+    portalFallbackImage: realtimePortalFallbackImage,
+    pageSeoMap,
+    getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
+    rehydrateShardedDoc: (colName, docId, data) =>
+      rehydrateServerDocIfSharded(colName as OgCollectionName, docId, data),
+    resolveExternalEmbedImage: async (extUrl: string) => {
+      const fetched = await withServerTimeout(
+        fetchExternalEmbedMetadata(extUrl).catch(() => null),
+        8000,
+        null
+      );
+      return fetched?.imageUrl || null;
+    },
+  });
+}
+
+async function resolveAmpHtmlForTargetUrl(
+  rawUrl: string,
+  origin: string
+): Promise<string> {
+  const pageSeoMap = await getServerPageSeoMap();
+  return resolveAmpPageHtmlFromLookup(rawUrl, origin, {
     siteUrl: SITE_URL,
     portalFallbackImage: realtimePortalFallbackImage,
     pageSeoMap,
@@ -2445,8 +2469,9 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
     next();
   });
 
-  // Hidden server-side pre-render proxy middleware for social media crawlers (Facebook, X, WhatsApp, LinkedIn, etc.)
-  // Intercepts page requests before Vite or static SPA handlers so scrapers receive clean, head-first OG HTML immediately.
+  // Hidden server-side AMP & pre-render proxy middleware:
+  // 1. Serves valid standalone AMP HTML for all ?amp=1, ?amp=true, /amp, and /amp/* requests (any User-Agent, incl. Googlebot & AMP Validator)
+  // 2. Serves head-first OG HTML for social media crawlers (Facebook, X, WhatsApp, LinkedIn, etc.)
   app.get("*", async (req, res, next) => {
     const pathname = req.path || "/";
     if (
@@ -2456,6 +2481,30 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
       /\.(js|css|png|jpe?g|gif|svg|ico|json|woff2?|ttf|eot|webp|avif|map|xml|txt)$/i.test(pathname)
     ) {
       return next();
+    }
+
+    const ampQueryVal = String(req.query.amp || "").toLowerCase();
+    const isAmpReq =
+      ampQueryVal === "1" ||
+      ampQueryVal === "true" ||
+      pathname === "/amp" ||
+      pathname.startsWith("/amp/");
+
+    if (isAmpReq) {
+      try {
+        const origin = resolveRequestOrigin(req);
+        const ampHtml = await resolveAmpHtmlForTargetUrl(req.originalUrl || req.url || "/", origin);
+        return res
+          .status(200)
+          .set({
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=300",
+            "X-AMP-Page": "1",
+          })
+          .send(ampHtml);
+      } catch {
+        return next();
+      }
     }
 
     const ua = req.headers["user-agent"] || "";

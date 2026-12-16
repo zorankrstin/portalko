@@ -36,8 +36,14 @@ export default async function handler(
 
   const userAgent = request.headers.get("user-agent") || "";
   const forcePrerender = url.searchParams.get("_prerender") === "1";
+  const ampParam = (url.searchParams.get("amp") || "").toLowerCase();
+  const isAmpRequest =
+    ampParam === "1" ||
+    ampParam === "true" ||
+    pathLower === "/amp" ||
+    pathLower.startsWith("/amp/");
 
-  if (!forcePrerender && !SOCIAL_CRAWLER_UA_REGEX.test(userAgent)) {
+  if (!isAmpRequest && !forcePrerender && !SOCIAL_CRAWLER_UA_REGEX.test(userAgent)) {
     const response = await context.next();
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("text/html")) {
@@ -61,7 +67,7 @@ export default async function handler(
     const targetParam = `${pathname}${url.search || ""}`;
     const functionUrl = `${url.origin}/.netlify/functions/og-prerender?url=${encodeURIComponent(
       targetParam
-    )}`;
+    )}${isAmpRequest ? "&amp=1" : ""}`;
 
     const upstream = await fetch(functionUrl, {
       method: "GET",
@@ -70,6 +76,7 @@ export default async function handler(
         "x-forwarded-host": url.host,
         "x-forwarded-proto": url.protocol.replace(":", "") || "https",
         "x-nf-original-path": targetParam,
+        ...(isAmpRequest ? { "x-amp-request": "1" } : {}),
         accept: "text/html,application/xhtml+xml",
       },
     });
@@ -82,8 +89,12 @@ export default async function handler(
     const headers = new Headers();
     headers.set("Content-Type", "text/html; charset=utf-8");
     headers.set("Cache-Control", "public, max-age=300");
-    headers.set("Vary", "User-Agent");
-    headers.set("X-OG-Prerender", "1");
+    if (isAmpRequest) {
+      headers.set("X-AMP-Page", "1");
+    } else {
+      headers.set("Vary", "User-Agent");
+      headers.set("X-OG-Prerender", "1");
+    }
 
     return new Response(method === "HEAD" ? null : html, {
       status: 200,

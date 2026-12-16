@@ -1,4 +1,10 @@
 import { slugify } from '../utils/urlUtils';
+import {
+  AmpArticleData,
+  generateAmpHtml,
+  generateAmpHtmlFromResolvedMeta,
+  stripAmpFromUrl,
+} from './ampService';
 
 export type OgCollectionName = 'posts' | 'ads' | 'events' | 'directory';
 
@@ -13,6 +19,7 @@ export interface ResolvedOgMetadata {
   keywords?: string;
   ogType: 'website' | 'article';
   canonicalUrl: string;
+  ampHtmlUrl?: string;
   image: string;
   imageAlt: string;
   imageWidth?: number;
@@ -681,11 +688,25 @@ export async function resolveOgMetadataFromLookup(
               ? `${origin}/?post=${encodeURIComponent(queryIdTarget)}`
               : canonicalUrl;
 
+          const isDealPost =
+            colName === 'posts' &&
+            (data.category === 'deal' ||
+              data.category === 'ugodnosti' ||
+              String(data.category || '').startsWith('deal') ||
+              data.categoryName === 'Ugodnosti' ||
+              data.categoryName === 'Ugodnost' ||
+              Boolean(data.dealLink || data.discount || data.promoCode || data.price));
+          const isArticleForAmp = colName === 'posts' && !isDealPost;
+          const ampHtmlUrl = isArticleForAmp
+            ? `${resolvedCanonical}${resolvedCanonical.includes('?') ? '&' : '?'}amp=1`
+            : undefined;
+
           return {
             title: fullTitle,
             description: fullDesc,
             ogType: 'article',
             canonicalUrl: resolvedCanonical,
+            ...(ampHtmlUrl ? { ampHtmlUrl } : {}),
             image: featuredImg || portalFallback,
             imageAlt: rawItemTitle,
             imageWidth: featuredImg ? 1200 : undefined,
@@ -898,6 +919,17 @@ export function injectOgTagsIntoSpaHtml(rawHtml: string, meta: ResolvedOgMetadat
     html = html.replace(/(<\/head>)/i, `    <link rel="canonical" href="${safeCanonical}" />\n$1`);
   }
 
+  if (meta.ampHtmlUrl) {
+    const safeAmpUrl = escapeHtmlAttr(meta.ampHtmlUrl);
+    if (/<link\s+[^>]*rel=["']amphtml["'][^>]*>/i.test(html)) {
+      html = html.replace(/<link\s+[^>]*rel=["']amphtml["'][^>]*>/i, `<link rel="amphtml" href="${safeAmpUrl}" />`);
+    } else {
+      html = html.replace(/(<\/head>)/i, `    <link rel="amphtml" href="${safeAmpUrl}" />\n$1`);
+    }
+  } else {
+    html = html.replace(/\s*<link\s+[^>]*rel=["']amphtml["'][^>]*>\s*/gi, '\n');
+  }
+
   html = upsertHeadMetaTag(html, 'name', 'description', meta.description);
   if (meta.keywords) {
     html = upsertHeadMetaTag(html, 'name', 'keywords', meta.keywords);
@@ -1004,6 +1036,7 @@ export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: st
     <meta name="description" content="${safeDesc}" />
     ${meta.keywords ? `<meta name="keywords" content="${escapeHtmlAttr(meta.keywords)}" />` : ''}
     <link rel="canonical" href="${safeUrl}" />
+    ${meta.ampHtmlUrl ? `<link rel="amphtml" href="${escapeHtmlAttr(meta.ampHtmlUrl)}" />` : ''}
     <meta property="og:site_name" content="Portalko" />
     <meta property="og:locale" content="sl_SI" />
     <meta property="og:type" content="${meta.ogType}" />
@@ -1036,4 +1069,168 @@ export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: st
     </main>
   </body>
 </html>`;
+}
+
+/**
+ * Resolves a full, valid standalone AMP HTML document for any request URL (?amp=1 or /amp/*).
+ * Rehydrates sharded Firestore chunks for article content and falls back to resolved metadata
+ * when no Firestore document matches so every AMP URL returns strictly valid AMP HTML.
+ */
+export async function resolveAmpPageHtmlFromLookup(
+  rawRequestUrl: string,
+  origin: string,
+  deps: OgLookupDeps
+): Promise<string> {
+  const parsedUrl = new URL(rawRequestUrl || '/', origin);
+  let effectivePath = parsedUrl.pathname || '/';
+  let effectiveSearch = parsedUrl.searchParams;
+
+  const spaRouteParam = parsedUrl.searchParams.get('spa_route');
+  if (spaRouteParam) {
+    try {
+      const spaParsed = new URL(decodeURIComponent(spaRouteParam), origin);
+      effectivePath = spaParsed.pathname || '/';
+      effectiveSearch = spaParsed.searchParams;
+    } catch {
+      effectivePath = decodeURIComponent(spaRouteParam);
+    }
+  }
+
+  if (effectivePath.startsWith('/amp/')) {
+    effectivePath = effectivePath.replace(/^\/amp/, '') || '/';
+  } else if (effectivePath === '/amp') {
+    effectivePath = '/';
+  }
+
+  const pathname = effectivePath.replace(/\/+$/, '') || '/';
+  const canonicalBase = stripAmpFromUrl(`${origin}${pathname === '/' ? '' : pathname}`) || `${origin}/`;
+  const segments = pathname
+    .split('/')
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return decodeURIComponent(s).trim();
+      } catch {
+        return s.trim();
+      }
+    });
+
+  const queryIdTarget = (effectiveSearch.get('post') || effectiveSearch.get('id') || '').trim();
+  const isShareProxyPath = segments[0]?.toLowerCase() === 'share' && segments.length >= 2;
+  const shouldLookupPost = Boolean(queryIdTarget) || isShareProxyPath || segments.length >= 2;
+
+  if (shouldLookupPost) {
+    const section = isShareProxyPath
+      ? (segments[1] || '').toLowerCase()
+      : (segments[0] || '').toLowerCase();
+    const lastSegment = queryIdTarget || segments[segments.length - 1] || '';
+    const lastSlug = slugify(lastSegment);
+
+    const isKnownListingTwoSeg =
+      !queryIdTarget &&
+      !isShareProxyPath &&
+      segments.length === 2 &&
+      section === 'novice' &&
+      ['slovenija', 'svet', 'gospodarstvo', 'sport', 'kultura', 'tehnologija'].includes(lastSegment.toLowerCase());
+
+    if (
+      !isKnownListingTwoSeg &&
+      !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'profil', 'profile'].includes(section)
+    ) {
+      const collectionOrder: OgCollectionName[] =
+        section === 'mali-oglasi' || section === 'oglasi' || section === 'ads' || section === 'ad'
+          ? ['ads', 'posts']
+          : section === 'dogodki' || section === 'prireditve' || section === 'events' || section === 'event'
+          ? ['events', 'posts']
+          : section === 'imenik' || section === 'directory'
+          ? ['directory', 'posts']
+          : ['posts', 'ads', 'events', 'directory'];
+
+      for (const colName of collectionOrder) {
+        const docs = await deps.getCollectionDocs(colName);
+        const matched = findBestOgDocMatch(docs, lastSegment, lastSlug);
+        if (matched) {
+          let data = matched.data || {};
+          if (data.hasChunkedContent && deps.rehydrateShardedDoc) {
+            data = await deps.rehydrateShardedDoc(colName, matched.id, data);
+          }
+
+          let featuredImg = resolveBestOgImageUrl(colName, matched.id, data, origin);
+          if (!featuredImg && deps.resolveExternalEmbedImage) {
+            const extCandidateUrl = extractExternalUrlCandidateFromDoc(colName, data);
+            if (extCandidateUrl) {
+              try {
+                const resolvedExt = await deps.resolveExternalEmbedImage(extCandidateUrl);
+                if (resolvedExt) {
+                  featuredImg = normalizeHttpOrOriginImageUrl(resolvedExt, origin);
+                }
+              } catch {
+                // ignore external embed errors
+              }
+            }
+          }
+
+          const resolvedCanonical =
+            queryIdTarget && pathname === '/'
+              ? `${origin}/?post=${encodeURIComponent(queryIdTarget)}`
+              : canonicalBase;
+
+          const bodyHtml =
+            String(data.richContent || data.content || data.description || '').trim() ||
+            cleanServerHtmlText(data.subtitle || data.title || data.name || '', 300);
+
+          const toIso = (val: any): string | undefined => {
+            if (!val) return undefined;
+            const d = typeof val?.toDate === 'function' ? val.toDate() : new Date(val);
+            return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+          };
+
+          const ampArticle: AmpArticleData = {
+            id: matched.id,
+            collectionName: colName,
+            type:
+              section === 'novice' || data.category === 'news'
+                ? 'news'
+                : 'blog',
+            title: cleanServerHtmlText(data.title || data.name || data.seoTitle || 'Objava', 160),
+            subtitle: data.subtitle ? cleanServerHtmlText(data.subtitle, 220) : undefined,
+            content: bodyHtml,
+            description: cleanServerHtmlText(
+              data.metaDescription || data.seoMetaDescription || data.subtitle || bodyHtml,
+              180
+            ),
+            authorName: cleanServerHtmlText(
+              data.authorName || data.author || data.organizer || data.partner || '',
+              80
+            ) || 'Uredništvo Portalko.net',
+            authorRole: data.authorRole,
+            authorAvatar: typeof data.authorAvatar === 'string' ? data.authorAvatar : undefined,
+            category: data.category,
+            categoryName:
+              data.categoryName ||
+              (colName === 'ads'
+                ? 'Mali oglasi'
+                : colName === 'events'
+                ? 'Dogodki'
+                : colName === 'directory'
+                ? 'Imenik'
+                : 'Blog'),
+            subcategory: data.subcategory,
+            subcategoryName: data.subcategoryName,
+            image: featuredImg || undefined,
+            publishedAt: toIso(data.publishedAt || data.createdAt),
+            updatedAt: toIso(data.updatedAt || data.publishedAt || data.createdAt),
+            location: data.location || data.city || data.region,
+            tags: Array.isArray(data.tags) ? data.tags : undefined,
+            canonicalUrl: resolvedCanonical,
+          };
+
+          return generateAmpHtml(ampArticle, origin);
+        }
+      }
+    }
+  }
+
+  const meta = await resolveOgMetadataFromLookup(rawRequestUrl, origin, deps);
+  return generateAmpHtmlFromResolvedMeta(meta, origin);
 }

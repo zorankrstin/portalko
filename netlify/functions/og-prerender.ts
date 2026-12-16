@@ -7,7 +7,9 @@ import {
   extractFirstDataImageUri,
   resolveBestOgImageUrl,
   resolveOgMetadataFromLookup,
+  resolveAmpPageHtmlFromLookup,
 } from "../../src/services/ogMetaGeneratorService";
+import { isAmpRequested } from "../../src/services/ampService";
 import { fetchExternalEmbedMetadata } from "../../src/services/externalEmbedFetcher";
 
 const PROJECT_ID = firebaseConfig.projectId;
@@ -219,10 +221,13 @@ export const handler: Handler = async (event) => {
   ).trim();
 
   const portalFallbackImage = await getPortalFallbackImageRest();
+  const seoDoc = await fetchSingleDocRest("settings", "seo");
+  const pageSeoMap = seoDoc?.pages && typeof seoDoc.pages === "object" ? seoDoc.pages : undefined;
 
-  const meta = await resolveOgMetadataFromLookup(targetUrl, origin, {
+  const lookupDeps = {
     siteUrl: SITE_URL,
     portalFallbackImage,
+    pageSeoMap,
     getCollectionDocs: fetchCollectionDocsRest,
     rehydrateShardedDoc: rehydrateShardedDocRest,
     resolveExternalEmbedImage: async (extUrl: string) => {
@@ -236,7 +241,36 @@ export const handler: Handler = async (event) => {
         return null;
       }
     },
-  });
+  };
+
+  let isAmpRequest =
+    event.queryStringParameters?.amp === "1" ||
+    event.queryStringParameters?.amp === "true" ||
+    event.headers["x-amp-request"] === "1";
+
+  if (!isAmpRequest) {
+    try {
+      const parsedTarget = new URL(targetUrl, origin);
+      isAmpRequest = isAmpRequested(parsedTarget.pathname, parsedTarget.search);
+    } catch {
+      isAmpRequest = targetUrl.includes("amp=1") || targetUrl.startsWith("/amp");
+    }
+  }
+
+  if (isAmpRequest && !pathLower.includes("/api/meta/og")) {
+    const ampHtml = await resolveAmpPageHtmlFromLookup(targetUrl, origin, lookupDeps);
+    return {
+      statusCode: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=300",
+        "X-AMP-Page": "1",
+      },
+      body: isHead ? "" : ampHtml,
+    };
+  }
+
+  const meta = await resolveOgMetadataFromLookup(targetUrl, origin, lookupDeps);
 
   if (pathLower.includes("/api/meta/og")) {
     return {
