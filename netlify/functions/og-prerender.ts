@@ -9,6 +9,7 @@ import {
   resolveOgMetadataFromLookup,
   resolveAmpPageHtmlFromLookup,
 } from "../../src/services/ogMetaGeneratorService";
+import { resolvePrerenderedPublicPage } from "../../src/services/ssrPrerenderService";
 import { isAmpRequested } from "../../src/services/ampService";
 import { fetchExternalEmbedMetadata } from "../../src/services/externalEmbedFetcher";
 
@@ -270,9 +271,8 @@ export const handler: Handler = async (event) => {
     };
   }
 
-  const meta = await resolveOgMetadataFromLookup(targetUrl, origin, lookupDeps);
-
   if (pathLower.includes("/api/meta/og")) {
+    const meta = await resolveOgMetadataFromLookup(targetUrl, origin, lookupDeps);
     return {
       statusCode: 200,
       headers: {
@@ -284,7 +284,12 @@ export const handler: Handler = async (event) => {
     };
   }
 
-  const html = buildPreRenderedCrawlerHtml(meta, origin);
+  const prerendered = await resolvePrerenderedPublicPage(targetUrl, origin, lookupDeps);
+  const html = buildPreRenderedCrawlerHtml(
+    prerendered.meta,
+    origin,
+    prerendered.isPublicRoute ? prerendered.bodyHtml : undefined
+  );
   return {
     statusCode: 200,
     headers: {

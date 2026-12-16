@@ -31,6 +31,10 @@ import {
   injectOgTagsIntoSpaHtml,
   buildPreRenderedCrawlerHtml,
 } from "./src/services/ogMetaGeneratorService";
+import {
+  PrerenderedPublicPageResult,
+  resolvePrerenderedPublicPage,
+} from "./src/services/ssrPrerenderService";
 import { isMaliciousSecurityPath, verifyIncomingRequestSecurity } from "./src/utils/securityGuard";
 import { assertSafePublicUrl, fetchExternalEmbedMetadata } from "./src/services/externalEmbedFetcher";
 
@@ -92,6 +96,9 @@ let realtimePageSeoMap: Record<string, any> = {};
 let isSeoSettingsListenerActive = false;
 
 const cachedSiteRssXmlMap = new Map<string, { xml: string; etag: string; lastModified: string }>();
+const SSR_PAGE_CACHE_TTL_MS = 60 * 1000;
+const SSR_PAGE_CACHE_MAX_ENTRIES = 250;
+const cachedSsrPagesMap = new Map<string, PrerenderedPublicPageResult & { timestamp: number }>();
 
 function persistSitemapXmlToDisk(xml: string): void {
   const targetDirs = [path.join(process.cwd(), "public")];
@@ -149,6 +156,7 @@ const periodicSitemapManager = createPeriodicSitemapManager({
 
 function invalidateSiteFeedCaches() {
   cachedSiteRssXmlMap.clear();
+  cachedSsrPagesMap.clear();
   periodicSitemapManager.scheduleDebouncedRefresh(2500, "content-invalidation");
 }
 
@@ -461,15 +469,64 @@ async function resolveAmpHtmlForTargetUrl(
   });
 }
 
+async function resolvePrerenderedPageForTargetUrl(
+  rawUrl: string,
+  origin: string,
+  bypassCache = false
+): Promise<PrerenderedPublicPageResult> {
+  const cacheKey = `${origin}|${rawUrl}`;
+  const now = Date.now();
+  if (!bypassCache) {
+    const cached = cachedSsrPagesMap.get(cacheKey);
+    if (cached && now - cached.timestamp < SSR_PAGE_CACHE_TTL_MS) {
+      return {
+        isPublicRoute: cached.isPublicRoute,
+        meta: cached.meta,
+        bodyHtml: cached.bodyHtml,
+      };
+    }
+  }
+
+  const pageSeoMap = await getServerPageSeoMap();
+  const result = await resolvePrerenderedPublicPage(rawUrl, origin, {
+    siteUrl: SITE_URL,
+    portalFallbackImage: realtimePortalFallbackImage,
+    pageSeoMap,
+    getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
+    rehydrateShardedDoc: (colName, docId, data) =>
+      rehydrateServerDocIfSharded(colName as OgCollectionName, docId, data),
+    resolveExternalEmbedImage: async (extUrl: string) => {
+      const fetched = await withServerTimeout(
+        fetchExternalEmbedMetadata(extUrl).catch(() => null),
+        8000,
+        null
+      );
+      return fetched?.imageUrl || null;
+    },
+  });
+
+  if (cachedSsrPagesMap.size >= SSR_PAGE_CACHE_MAX_ENTRIES) {
+    const firstKey = cachedSsrPagesMap.keys().next().value;
+    if (firstKey) cachedSsrPagesMap.delete(firstKey);
+  }
+  cachedSsrPagesMap.set(cacheKey, { ...result, timestamp: now });
+  return result;
+}
+
 /**
- * Injects Google Analytics tag and dynamic Firestore-resolved SEO / OpenGraph / Twitter metadata
- * into the full SPA HTML document.
+ * Injects Google Analytics tag, dynamic Firestore-resolved SEO / OpenGraph / Twitter / JSON-LD metadata,
+ * and server-side prerendered HTML content for public routes into the full SPA HTML document.
  */
 async function preparePageHtml(rawHtml: string, req: express.Request): Promise<string> {
   const origin = resolveRequestOrigin(req);
   const rawUrl = req.originalUrl || req.url || "/";
-  const meta = await resolveOgMetadataForTargetUrl(rawUrl, origin);
-  return injectOgTagsIntoSpaHtml(rawHtml, meta, GA_TAG_HTML);
+  const result = await resolvePrerenderedPageForTargetUrl(rawUrl, origin);
+  return injectOgTagsIntoSpaHtml(
+    rawHtml,
+    result.meta,
+    GA_TAG_HTML,
+    result.isPublicRoute ? result.bodyHtml : undefined
+  );
 }
 
 async function startServer() {
@@ -534,8 +591,12 @@ async function startServer() {
     try {
       const origin = resolveRequestOrigin(req);
       const targetParam = String(req.query.url || req.query.path || "/").trim();
-      const meta = await resolveOgMetadataForTargetUrl(targetParam, origin);
-      const html = buildPreRenderedCrawlerHtml(meta, origin);
+      const result = await resolvePrerenderedPageForTargetUrl(targetParam, origin, true);
+      const html = buildPreRenderedCrawlerHtml(
+        result.meta,
+        origin,
+        result.isPublicRoute ? result.bodyHtml : undefined
+      );
       return res
         .status(200)
         .set({
@@ -2515,8 +2576,16 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
 
     try {
       const origin = resolveRequestOrigin(req);
-      const meta = await resolveOgMetadataForTargetUrl(req.originalUrl || req.url || "/", origin);
-      const crawlerHtml = buildPreRenderedCrawlerHtml(meta, origin);
+      const result = await resolvePrerenderedPageForTargetUrl(
+        req.originalUrl || req.url || "/",
+        origin,
+        forcePrerender
+      );
+      const crawlerHtml = buildPreRenderedCrawlerHtml(
+        result.meta,
+        origin,
+        result.isPublicRoute ? result.bodyHtml : undefined
+      );
       return res
         .status(200)
         .set({

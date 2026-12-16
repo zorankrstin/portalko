@@ -57,6 +57,9 @@ export interface OgLookupDeps {
 const SOCIAL_PREVIEW_CRAWLER_REGEX =
   /(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp|viber|telegrambot|discordbot|slackbot|pinterest|skypeuripreview|redditbot|snapchat|applebot|embedly|vkshare)/i;
 
+const SEARCH_ENGINE_CRAWLER_REGEX =
+  /(googlebot|google-inspectiontool|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
+
 /**
  * Detects social media preview scrapers (Facebook, Meta, X, WhatsApp, LinkedIn, etc.)
  * that do not execute client-side JavaScript and require server pre-rendered OpenGraph HTML.
@@ -64,6 +67,14 @@ const SOCIAL_PREVIEW_CRAWLER_REGEX =
 export function isSocialPreviewCrawler(userAgent?: string | null): boolean {
   if (!userAgent || typeof userAgent !== 'string') return false;
   return SOCIAL_PREVIEW_CRAWLER_REGEX.test(userAgent);
+}
+
+/**
+ * Detects both social media scrapers and search engine crawlers (Googlebot, Bingbot, etc.).
+ */
+export function isSearchOrSocialCrawler(userAgent?: string | null): boolean {
+  if (!userAgent || typeof userAgent !== 'string') return false;
+  return SOCIAL_PREVIEW_CRAWLER_REGEX.test(userAgent) || SEARCH_ENGINE_CRAWLER_REGEX.test(userAgent);
 }
 
 export function escapeHtmlAttr(value: string): string {
@@ -899,10 +910,20 @@ function removeHeadMetaTag(html: string, attrName: 'name' | 'property', attrValu
   return html.replace(pattern, '');
 }
 
+function safeJsonLdStringify(data: Record<string, any>): string {
+  return JSON.stringify(data).replace(/<\//g, '\\u003c/');
+}
+
 /**
- * Injects dynamic OpenGraph, Twitter Card, and SEO meta tags into the full SPA HTML template.
+ * Injects dynamic OpenGraph, Twitter Card, Schema.org JSON-LD, SEO meta tags,
+ * and optional server-side prerendered HTML into the full SPA HTML template.
  */
-export function injectOgTagsIntoSpaHtml(rawHtml: string, meta: ResolvedOgMetadata, gaHtml?: string): string {
+export function injectOgTagsIntoSpaHtml(
+  rawHtml: string,
+  meta: ResolvedOgMetadata,
+  gaHtml?: string,
+  ssrBodyHtml?: string
+): string {
   let html = rawHtml;
   const safeTitle = escapeHtmlAttr(meta.title);
   const safeCanonical = escapeHtmlAttr(meta.canonicalUrl);
@@ -979,8 +1000,35 @@ export function injectOgTagsIntoSpaHtml(rawHtml: string, meta: ResolvedOgMetadat
   html = upsertHeadMetaTag(html, 'name', 'twitter:url', meta.canonicalUrl);
   html = upsertHeadMetaTag(html, 'name', 'twitter:image', meta.image);
 
+  if (meta.jsonLd) {
+    const jsonLdTag = `<script id="seo-dynamic-jsonld" type="application/ld+json">${safeJsonLdStringify(meta.jsonLd)}</script>`;
+    const existingDynamicJsonLd = /<script\b[^>]*id=["']seo-dynamic-jsonld["'][^>]*>[\s\S]*?<\/script>/i;
+    if (existingDynamicJsonLd.test(html)) {
+      html = html.replace(existingDynamicJsonLd, jsonLdTag);
+    } else {
+      html = html.replace(/(<\/head>)/i, `    ${jsonLdTag}\n$1`);
+    }
+  }
+
   if (gaHtml && !html.includes('G-DYZSLZ29C4')) {
     html = html.replace(/(<\/head>)/i, `${gaHtml}\n$1`);
+  }
+
+  if (ssrBodyHtml && ssrBodyHtml.trim()) {
+    const startMarker = '<!--SSR_ROOT_START-->';
+    const endMarker = '<!--SSR_ROOT_END-->';
+    if (html.includes(startMarker) && html.includes(endMarker)) {
+      const startIdx = html.indexOf(startMarker);
+      const endIdx = html.indexOf(endMarker, startIdx + startMarker.length);
+      if (startIdx !== -1 && endIdx !== -1) {
+        html = `${html.slice(0, startIdx + startMarker.length)}${ssrBodyHtml}${html.slice(endIdx)}`;
+      }
+    } else if (/<div\s+id=["']root["']\s*>\s*<\/div>/i.test(html)) {
+      html = html.replace(
+        /<div\s+id=["']root["']\s*>\s*<\/div>/i,
+        `<div id="root">${startMarker}${ssrBodyHtml}${endMarker}</div>`
+      );
+    }
   }
 
   return html;
@@ -989,10 +1037,14 @@ export function injectOgTagsIntoSpaHtml(rawHtml: string, meta: ResolvedOgMetadat
 /**
  * Generates a lightweight, crawler-only pre-rendered HTML5 document with all OpenGraph,
  * Twitter Card, and Schema.org metadata positioned immediately at the top of <head> so
- * Facebook (`facebookexternalhit`) and social scrapers read the exact article title and
- * featured image reliably on the very first pass.
+ * Facebook (`facebookexternalhit`), social scrapers, and search bots read the exact
+ * article title, featured image, and full semantic content on the very first pass.
  */
-export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: string): string {
+export function buildPreRenderedCrawlerHtml(
+  meta: ResolvedOgMetadata,
+  origin: string,
+  bodyHtml?: string
+): string {
   const safeTitle = escapeHtmlAttr(meta.title);
   const safeDesc = escapeHtmlAttr(meta.description);
   const safeUrl = escapeHtmlAttr(meta.canonicalUrl);
@@ -1027,6 +1079,18 @@ export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: st
           primaryImageOfPage: { '@type': 'ImageObject', url: meta.image },
         };
 
+  const semanticBody =
+    bodyHtml && bodyHtml.trim()
+      ? `<div id="root">${bodyHtml}</div>`
+      : `<main>
+      <article>
+        <h1>${safeTitle}</h1>
+        <p>${safeDesc}</p>
+        <img src="${safeImg}" alt="${safeImgAlt}" />
+        <p><a href="${safeUrl}">${safeUrl}</a></p>
+      </article>
+    </main>`;
+
   return `<!doctype html>
 <html lang="sl" prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#">
   <head>
@@ -1056,17 +1120,20 @@ export function buildPreRenderedCrawlerHtml(meta: ResolvedOgMetadata, origin: st
     <meta name="twitter:title" content="${safeTitle}" />
     <meta name="twitter:description" content="${safeDesc}" />
     <meta name="twitter:image" content="${safeImg}" />
-    <script type="application/ld+json">${JSON.stringify(schemaData)}</script>
+    <script id="seo-dynamic-jsonld" type="application/ld+json">${safeJsonLdStringify(schemaData)}</script>
+    <style>
+      body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f8fafc;color:#0f172a;line-height:1.6}
+      a{color:#2563eb;text-decoration:none}a:hover{text-decoration:underline}
+      img{max-width:100%;height:auto;border-radius:12px}
+      header,footer{background:#fff;border-color:#e2e8f0;padding:12px 16px}
+      main{max-width:960px;margin:0 auto;padding:20px 16px}
+      article{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px;margin-bottom:16px}
+      nav{display:flex;flex-wrap:wrap;gap:10px}
+      .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+    </style>
   </head>
   <body>
-    <main>
-      <article>
-        <h1>${safeTitle}</h1>
-        <p>${safeDesc}</p>
-        <img src="${safeImg}" alt="${safeImgAlt}" />
-        <p><a href="${safeUrl}">${safeUrl}</a></p>
-      </article>
-    </main>
+    ${semanticBody}
   </body>
 </html>`;
 }

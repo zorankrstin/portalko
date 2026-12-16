@@ -5,6 +5,12 @@ interface NetlifyEdgeContext {
 const SOCIAL_CRAWLER_UA_REGEX =
   /(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp|viber|telegrambot|discordbot|slackbot|pinterest|skypeuripreview|redditbot|snapchat|applebot|embedly|vkshare)/i;
 
+const SEARCH_ENGINE_CRAWLER_REGEX =
+  /(googlebot|google-inspectiontool|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
+
+const PRIVATE_ROUTE_PREFIX_REGEX =
+  /^\/(admin|nadzorna-plosca|profil|profile|shranjeno|zaznamki|saved|verify-email|potrdi-racun|potrditev-racuna|confirm-email|reset-password|ponastavi-geslo)(\/|$)/i;
+
 const STATIC_ASSET_EXT_REGEX =
   /\.(js|mjs|cjs|css|png|jpe?g|gif|svg|ico|json|woff2?|ttf|eot|webp|avif|map|xml|txt|pdf|mp4|webm)$/i;
 
@@ -36,6 +42,7 @@ export default async function handler(
 
   const userAgent = request.headers.get("user-agent") || "";
   const forcePrerender = url.searchParams.get("_prerender") === "1";
+  const isPrivateRoute = PRIVATE_ROUTE_PREFIX_REGEX.test(pathLower);
   const ampParam = (url.searchParams.get("amp") || "").toLowerCase();
   const isAmpRequest =
     ampParam === "1" ||
@@ -43,7 +50,11 @@ export default async function handler(
     pathLower === "/amp" ||
     pathLower.startsWith("/amp/");
 
-  if (!isAmpRequest && !forcePrerender && !SOCIAL_CRAWLER_UA_REGEX.test(userAgent)) {
+  const isCrawler =
+    !isPrivateRoute &&
+    (SOCIAL_CRAWLER_UA_REGEX.test(userAgent) || SEARCH_ENGINE_CRAWLER_REGEX.test(userAgent));
+
+  if (!isAmpRequest && !forcePrerender && !isCrawler) {
     const response = await context.next();
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("text/html")) {
