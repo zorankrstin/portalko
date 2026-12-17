@@ -42,6 +42,7 @@ import { buildTagUrl, navigateApp, slugify } from '../utils/urlUtils';
 import { doesPostMatchTag, parseTags, resolveTagDisplayName } from '../utils/tagUtils';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
+import { useTagSeo } from '../services/seoSettingsService';
 import type { ViewMode, PostDetailTarget, AuthorProfileTarget } from '../types';
 
 export type TagCategoryFilter = 'all' | 'blog' | 'ads' | 'events' | 'deals' | 'directory';
@@ -257,6 +258,8 @@ export function TagFeed({
     );
   }, [tag, allMatchingEntries]);
 
+  const { resolvedTagSeo } = useTagSeo(displayTag || tag);
+
   // Counts by category
   const categoryCounts = useMemo(() => {
     const counts = {
@@ -382,11 +385,11 @@ export function TagFeed({
                 </span>
               </div>
               <h1 className="font-headline-md text-xl sm:text-2xl font-black text-on-surface mt-1 break-words">
-                #{displayTag || tag}
+                {resolvedTagSeo.h1}
               </h1>
-              <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-                Vse objave iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik, označene z oznako #{displayTag || tag}.
-              </p>
+              <h2 className="font-body-sm text-xs text-on-surface-variant mt-0.5 font-normal">
+                {resolvedTagSeo.h2}
+              </h2>
             </div>
           </div>
 

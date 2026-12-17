@@ -93,6 +93,8 @@ const collectionDocsCache: Record<Exclude<OgCollectionName, "posts">, {
 let realtimePortalFallbackImage = "";
 let isPortalSettingsListenerActive = false;
 let realtimePageSeoMap: Record<string, any> = {};
+let realtimeTagSeoMap: Record<string, any> = {};
+let hasLoadedServerSeoSettings = false;
 let isSeoSettingsListenerActive = false;
 
 const cachedSiteRssXmlMap = new Map<string, { xml: string; etag: string; lastModified: string }>();
@@ -247,12 +249,16 @@ async function startSiteRssRealtimeSync(): Promise<void> {
       onSnapshot(
         fsDoc(db, "settings", "seo"),
         (snap) => {
+          hasLoadedServerSeoSettings = true;
           if (snap.exists()) {
             const d = snap.data() as any;
-            if (d?.pages && typeof d.pages === "object") {
-              realtimePageSeoMap = d.pages;
-            }
+            realtimePageSeoMap = d?.pages && typeof d.pages === "object" ? d.pages : {};
+            realtimeTagSeoMap = d?.tags && typeof d.tags === "object" ? d.tags : {};
+          } else {
+            realtimePageSeoMap = {};
+            realtimeTagSeoMap = {};
           }
+          cachedSsrPagesMap.clear();
         },
         () => {
           isSeoSettingsListenerActive = false;
@@ -263,6 +269,33 @@ async function startSiteRssRealtimeSync(): Promise<void> {
     isRealtimePostsListenerActive = false;
     console.warn("[Site RSS] Could not initialize realtime posts listener:", err?.message || err);
   }
+}
+
+let cachedDirectoryCategories: Array<{ id: string; name?: string; slug?: string }> = [];
+let hasLoadedDirectoryCategories = false;
+
+async function getServerDirectoryCategories(): Promise<Array<{ id: string; name?: string; slug?: string }>> {
+  if (hasLoadedDirectoryCategories) return cachedDirectoryCategories;
+  try {
+    const db = await getServerFirestoreDb();
+    if (!db) return cachedDirectoryCategories;
+    const { collection, getDocs } = await import("firebase/firestore");
+    const snap = await withServerTimeout(getDocs(collection(db, "directory_categories")), 2000, null as any);
+    if (snap?.docs) {
+      cachedDirectoryCategories = snap.docs.map((d: any) => {
+        const data = d.data() || {};
+        return {
+          id: d.id,
+          name: typeof data.name === "string" ? data.name : undefined,
+          slug: typeof data.slug === "string" ? data.slug : undefined,
+        };
+      });
+      hasLoadedDirectoryCategories = true;
+    }
+  } catch {
+    // ignore fallback failure
+  }
+  return cachedDirectoryCategories;
 }
 
 async function getServerCollectionDocs(colName: OgCollectionName): Promise<CachedServerDoc[]> {
@@ -402,36 +435,46 @@ function resolveRequestOrigin(req: express.Request): string {
   return `${proto}://${host}`;
 }
 
-async function getServerPageSeoMap(): Promise<Record<string, any>> {
-  if (Object.keys(realtimePageSeoMap).length > 0) {
-    return realtimePageSeoMap;
+async function getServerSeoSettings(): Promise<{
+  pageSeoMap: Record<string, any>;
+  tagSeoMap: Record<string, any>;
+}> {
+  if (hasLoadedServerSeoSettings || Object.keys(realtimePageSeoMap).length > 0 || Object.keys(realtimeTagSeoMap).length > 0) {
+    return { pageSeoMap: realtimePageSeoMap, tagSeoMap: realtimeTagSeoMap };
   }
   try {
     const db = await getServerFirestoreDb();
-    if (!db) return realtimePageSeoMap;
+    if (!db) return { pageSeoMap: realtimePageSeoMap, tagSeoMap: realtimeTagSeoMap };
     const { doc: fsDoc, getDoc } = await import("firebase/firestore");
     const snap = await withServerTimeout(getDoc(fsDoc(db, "settings", "seo")), 1800, null as any);
-    if (snap?.exists?.()) {
-      const data = snap.data() as any;
-      if (data?.pages && typeof data.pages === "object") {
-        realtimePageSeoMap = data.pages;
+    if (snap) {
+      hasLoadedServerSeoSettings = true;
+      if (snap.exists?.()) {
+        const data = snap.data() as any;
+        realtimePageSeoMap = data?.pages && typeof data.pages === "object" ? data.pages : {};
+        realtimeTagSeoMap = data?.tags && typeof data.tags === "object" ? data.tags : {};
       }
     }
   } catch {
     // ignore fallback failure
   }
-  return realtimePageSeoMap;
+  return { pageSeoMap: realtimePageSeoMap, tagSeoMap: realtimeTagSeoMap };
 }
 
 async function resolveOgMetadataForTargetUrl(
   rawUrl: string,
   origin: string
 ): Promise<ResolvedOgMetadata> {
-  const pageSeoMap = await getServerPageSeoMap();
+  const [{ pageSeoMap, tagSeoMap }, directoryCategories] = await Promise.all([
+    getServerSeoSettings(),
+    rawUrl.toLowerCase().includes("imenik") ? getServerDirectoryCategories() : Promise.resolve([]),
+  ]);
   return resolveOgMetadataFromLookup(rawUrl, origin, {
     siteUrl: SITE_URL,
     portalFallbackImage: realtimePortalFallbackImage,
     pageSeoMap,
+    tagSeoMap,
+    directoryCategories,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>
       rehydrateServerDocIfSharded(colName as OgCollectionName, docId, data),
@@ -450,11 +493,16 @@ async function resolveAmpHtmlForTargetUrl(
   rawUrl: string,
   origin: string
 ): Promise<string> {
-  const pageSeoMap = await getServerPageSeoMap();
+  const [{ pageSeoMap, tagSeoMap }, directoryCategories] = await Promise.all([
+    getServerSeoSettings(),
+    rawUrl.toLowerCase().includes("imenik") ? getServerDirectoryCategories() : Promise.resolve([]),
+  ]);
   return resolveAmpPageHtmlFromLookup(rawUrl, origin, {
     siteUrl: SITE_URL,
     portalFallbackImage: realtimePortalFallbackImage,
     pageSeoMap,
+    tagSeoMap,
+    directoryCategories,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>
       rehydrateServerDocIfSharded(colName as OgCollectionName, docId, data),
@@ -487,11 +535,16 @@ async function resolvePrerenderedPageForTargetUrl(
     }
   }
 
-  const pageSeoMap = await getServerPageSeoMap();
+  const [{ pageSeoMap, tagSeoMap }, directoryCategories] = await Promise.all([
+    getServerSeoSettings(),
+    rawUrl.toLowerCase().includes("imenik") ? getServerDirectoryCategories() : Promise.resolve([]),
+  ]);
   const result = await resolvePrerenderedPublicPage(rawUrl, origin, {
     siteUrl: SITE_URL,
     portalFallbackImage: realtimePortalFallbackImage,
     pageSeoMap,
+    tagSeoMap,
+    directoryCategories,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>
       rehydrateServerDocIfSharded(colName as OgCollectionName, docId, data),
@@ -2542,6 +2595,15 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
       /\.(js|css|png|jpe?g|gif|svg|ico|json|woff2?|ttf|eot|webp|avif|map|xml|txt)$/i.test(pathname)
     ) {
       return next();
+    }
+
+    // Canonicalize non-root trailing slashes (e.g. /blog/ -> /blog) with 301 redirect
+    if (pathname.length > 1 && pathname.endsWith("/")) {
+      const cleanPath = pathname.replace(/\/+$/, "") || "/";
+      const rawUrl = req.originalUrl || req.url || "/";
+      const qIdx = rawUrl.indexOf("?");
+      const qs = qIdx !== -1 ? rawUrl.slice(qIdx) : "";
+      return res.redirect(301, `${cleanPath}${qs}`);
     }
 
     const ampQueryVal = String(req.query.amp || "").toLowerCase();

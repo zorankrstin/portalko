@@ -1,4 +1,4 @@
-import { slugify } from '../utils/urlUtils';
+import { slugify, buildPostUrl, buildTagUrl } from '../utils/urlUtils';
 import {
   AmpArticleData,
   generateAmpHtml,
@@ -30,10 +30,13 @@ export interface ResolvedOgMetadata {
   modifiedTime?: string;
   section?: string;
   isFeaturedImage: boolean;
+  robots?: string;
   jsonLd?: Record<string, any>;
 }
 
 export interface ServerPageSeoEntry {
+  h1?: string;
+  h2?: string;
   metaTitle?: string;
   metaDescription?: string;
   metaKeywords?: string;
@@ -41,10 +44,30 @@ export interface ServerPageSeoEntry {
   canonicalUrl?: string;
 }
 
+export interface ServerTagSeoEntry {
+  slug?: string;
+  tagName?: string;
+  h1?: string;
+  h2?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+}
+
+export interface ServerDirectoryCategoryEntry {
+  id: string;
+  name?: string;
+  slug?: string;
+}
+
 export interface OgLookupDeps {
   siteUrl: string;
   portalFallbackImage?: string;
   pageSeoMap?: Record<string, ServerPageSeoEntry>;
+  tagSeoMap?: Record<string, ServerTagSeoEntry>;
+  directoryCategories?: ServerDirectoryCategoryEntry[];
   getCollectionDocs: (colName: OgCollectionName) => Promise<CachedOgDoc[]>;
   rehydrateShardedDoc?: (
     colName: OgCollectionName,
@@ -54,11 +77,85 @@ export interface OgLookupDeps {
   resolveExternalEmbedImage?: (externalUrl: string) => Promise<string | null>;
 }
 
+function applyServerTagPlaceholders(template: string, tagLabel: string): string {
+  if (!template) return '';
+  return template.replace(/\{\{\s*tag\s*\}\}|\{\s*tag\s*\}/gi, tagLabel);
+}
+
+export function resolveServerTagSeo(
+  rawTag: string,
+  pageSeoMap?: Record<string, ServerPageSeoEntry>,
+  tagSeoMap?: Record<string, ServerTagSeoEntry>
+): {
+  slug: string;
+  tagName: string;
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+} {
+  const cleanTag = String(rawTag || '').replace(/^#+/, '').trim();
+  const tagSlug = slugify(cleanTag);
+  const template = pageSeoMap?.tag;
+  const custom = tagSlug ? tagSeoMap?.[tagSlug] : undefined;
+  const displayName = (custom?.tagName || cleanTag).trim();
+
+  if (!cleanTag) {
+    return {
+      slug: '',
+      tagName: '',
+      h1: 'Oznake na portalu Portalko',
+      h2: 'Brskajte po priljubljenih oznakah iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik.',
+      metaTitle: 'Oznake | Portalko',
+      metaDescription:
+        'Brskajte po označenih objavah, dogodkih, malih oglasih in podjetjih na slovenskem portalu Portalko.',
+      metaKeywords: 'oznake, teme, mali oglasi, dogodki, blog, akcije, imenik, Portalko',
+      ogImage: template?.ogImage?.trim() || undefined,
+      canonicalUrl: template?.canonicalUrl?.trim() || undefined,
+    };
+  }
+
+  const defaultH1 = applyServerTagPlaceholders(template?.h1?.trim() || '#{{tag}}', displayName);
+  const defaultH2 = applyServerTagPlaceholders(
+    template?.h2?.trim() ||
+      'Vse objave iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik, označene z oznako #{{tag}}.',
+    displayName
+  );
+  const defaultMetaTitle = applyServerTagPlaceholders(
+    template?.metaTitle?.trim() || 'Oznaka #{{tag}} – Objave | Portalko',
+    displayName
+  );
+  const defaultMetaDesc = applyServerTagPlaceholders(
+    template?.metaDescription?.trim() ||
+      'Vse objave, zgodbe, dogodki, mali oglasi in vnosi v imenik z oznako #{{tag}} na slovenskem portalu Portalko.',
+    displayName
+  );
+  const defaultKeywords = applyServerTagPlaceholders(
+    template?.metaKeywords?.trim() || '{{tag}}, #{{tag}}, oznaka, Portalko',
+    displayName
+  );
+
+  return {
+    slug: tagSlug,
+    tagName: displayName,
+    h1: custom?.h1?.trim() ? custom.h1.trim() : defaultH1,
+    h2: custom?.h2?.trim() ? custom.h2.trim() : defaultH2,
+    metaTitle: custom?.metaTitle?.trim() ? custom.metaTitle.trim() : defaultMetaTitle,
+    metaDescription: custom?.metaDescription?.trim() ? custom.metaDescription.trim() : defaultMetaDesc,
+    metaKeywords: custom?.metaKeywords?.trim() ? custom.metaKeywords.trim() : defaultKeywords,
+    ogImage: custom?.ogImage?.trim() || template?.ogImage?.trim() || undefined,
+    canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
+  };
+}
+
 const SOCIAL_PREVIEW_CRAWLER_REGEX =
   /(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp|viber|telegrambot|discordbot|slackbot|pinterest|skypeuripreview|redditbot|snapchat|applebot|embedly|vkshare)/i;
 
 const SEARCH_ENGINE_CRAWLER_REGEX =
-  /(googlebot|google-inspectiontool|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
+  /(googlebot|google-inspectiontool|googleother|google-read-aloud|storebot-google|google-amphtml|apis-google|feedfetcher-google|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
 
 /**
  * Detects social media preview scrapers (Facebook, Meta, X, WhatsApp, LinkedIn, etc.)
@@ -502,7 +599,7 @@ export async function resolveOgMetadataFromLookup(
   }
 
   const pathname = effectivePath.replace(/\/+$/, '') || '/';
-  const canonicalUrl = `${origin}${pathname === '/' ? '' : pathname}`;
+  const canonicalUrl = `${origin}${pathname === '/' ? '/' : pathname}`;
   const segments = pathname
     .split('/')
     .filter(Boolean)
@@ -694,19 +791,42 @@ export async function resolveOgMetadataFromLookup(
             return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
           };
 
-          const resolvedCanonical =
-            queryIdTarget && pathname === '/'
-              ? `${origin}/?post=${encodeURIComponent(queryIdTarget)}`
-              : canonicalUrl;
-
+          const catLower = String(data.category || '').toLowerCase();
+          const catNameLower = String(data.categoryName || '').toLowerCase();
           const isDealPost =
             colName === 'posts' &&
-            (data.category === 'deal' ||
-              data.category === 'ugodnosti' ||
-              String(data.category || '').startsWith('deal') ||
-              data.categoryName === 'Ugodnosti' ||
-              data.categoryName === 'Ugodnost' ||
+            (data.type === 'deal' ||
+              catLower === 'deal' ||
+              catLower === 'ugodnosti' ||
+              catLower.startsWith('deal') ||
+              catNameLower.includes('ugodnost') ||
+              catNameLower.includes('akcij') ||
+              catNameLower.includes('popust') ||
+              catNameLower.includes('trgovin') ||
               Boolean(data.dealLink || data.discount || data.promoCode || data.price));
+
+          const resolvedItemType =
+            colName === 'ads'
+              ? 'ad'
+              : colName === 'events'
+              ? 'event'
+              : isDealPost
+              ? 'deal'
+              : data.category === 'news' || data.type === 'news'
+              ? 'news'
+              : 'blog';
+
+          const canonicalPostPath = buildPostUrl({
+            type: resolvedItemType,
+            id: matched.id,
+            title: data.title || data.name || matched.id,
+            category: data.category,
+            categoryName: data.categoryName,
+            subcategory: data.subcategory,
+            subcategoryName: data.subcategoryName,
+          });
+          const resolvedCanonical = `${origin}${canonicalPostPath}`;
+
           const isArticleForAmp = colName === 'posts' && !isDealPost;
           const ampHtmlUrl = isArticleForAmp
             ? `${resolvedCanonical}${resolvedCanonical.includes('?') ? '&' : '?'}amp=1`
@@ -758,6 +878,8 @@ export async function resolveOgMetadataFromLookup(
   let resolvedImage = portalFallback;
   let isFeaturedImage = false;
 
+  const imenikCatParam = pathname === '/imenik' ? (effectiveSearch.get('kategorija') || '').trim() : '';
+
   if (pathname === '/novice') {
     title = 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko';
     description =
@@ -779,11 +901,40 @@ export async function resolveOgMetadataFromLookup(
     description =
       'Avtorske zgodbe, potopisi, lokalni vodiči in razmišljanja članov slovenske spletne skupnosti na uradnem blogu portala Portalko.';
   } else if (pathname === '/imenik') {
-    title = 'Slovenski spletni imenik podjetij in znamk | Portalko';
-    description =
-      'Odkrijte preverjena slovenska podjetja, spletne trgovine, obrti, storitve in blagovne znamke v slovenskem spletnem imeniku Portalko.';
-    keywords =
-      'imenik, slovenski imenik, poslovni imenik, podjetja Slovenija, spletne trgovine, storitve, obrti, blagovne znamke, Portalko imenik';
+    if (imenikCatParam) {
+      const targetSlug = slugify(imenikCatParam);
+      let resolvedCatId = imenikCatParam;
+      let resolvedCatName = imenikCatParam.replace(/^cat-/i, '').replace(/-/g, ' ');
+      const matchedCat = (deps.directoryCategories || []).find(
+        (c) => c.id === imenikCatParam || (c.name && slugify(c.name) === targetSlug) || (c.slug && slugify(c.slug) === targetSlug)
+      );
+      if (matchedCat) {
+        resolvedCatId = matchedCat.id;
+        resolvedCatName = matchedCat.name || resolvedCatName;
+      } else {
+        const dirDocs = await deps.getCollectionDocs('directory');
+        const matchedEntry = dirDocs.find(
+          (docItem) =>
+            docItem.data?.categoryId === imenikCatParam ||
+            (docItem.data?.categoryName && slugify(docItem.data.categoryName) === targetSlug)
+        );
+        if (matchedEntry?.data?.categoryName) {
+          resolvedCatId = matchedEntry.data.categoryId || imenikCatParam;
+          resolvedCatName = String(matchedEntry.data.categoryName).trim();
+        }
+      }
+      const cleanCatName = cleanServerHtmlText(resolvedCatName, 80) || 'Kategorija';
+      title = `${cleanCatName} – Imenik Portalko`;
+      description = `Preverjen izbor slovenskih podjetij, trgovin in storitev v kategoriji ${cleanCatName} v slovenskem spletnem imeniku Portalko.`;
+      keywords = `${cleanCatName}, imenik, slovenski imenik, podjetja Slovenija, Portalko imenik`;
+      resolvedCanonical = `${origin}/imenik?kategorija=${encodeURIComponent(resolvedCatId)}`;
+    } else {
+      title = 'Slovenski spletni imenik podjetij in znamk | Portalko';
+      description =
+        'Odkrijte preverjena slovenska podjetja, spletne trgovine, obrti, storitve in blagovne znamke v slovenskem spletnem imeniku Portalko.';
+      keywords =
+        'imenik, slovenski imenik, poslovni imenik, podjetja Slovenija, spletne trgovine, storitve, obrti, blagovne znamke, Portalko imenik';
+    }
   } else if (pathname === '/shranjeno') {
     title = 'Shranjene objave in zaznamki | Portalko';
     description =
@@ -804,6 +955,19 @@ export async function resolveOgMetadataFromLookup(
   } else if (pathname === '/pravila-objavljanja') {
     title = 'Pravila objavljanja vsebin | Portalko';
     description = 'Smernice in pravila za varno objavljanje malih oglasov, dogodkov in prispevkov na portalu Portalko.';
+  } else if (pathname === '/oznaka' || pathname === '/oznake' || pathname === '/tag' || pathname === '/tags') {
+    const resolvedTag = resolveServerTagSeo('', deps.pageSeoMap, deps.tagSeoMap);
+    title = cleanServerHtmlText(resolvedTag.metaTitle, 140);
+    description = cleanServerHtmlText(resolvedTag.metaDescription, 220);
+    keywords = cleanServerHtmlText(resolvedTag.metaKeywords, 260);
+    resolvedCanonical = resolvedTag.canonicalUrl || `${origin}/oznaka`;
+    if (resolvedTag.ogImage) {
+      const normalizedTagImg = normalizeHttpOrOriginImageUrl(resolvedTag.ogImage, origin);
+      if (normalizedTagImg) {
+        resolvedImage = normalizedTagImg;
+        isFeaturedImage = !isDummyOrFallbackOgImage(normalizedTagImg);
+      }
+    }
   } else if (segments.length >= 2) {
     const section = segments[0].toLowerCase();
     const lastSegment = segments[segments.length - 1];
@@ -813,8 +977,25 @@ export async function resolveOgMetadataFromLookup(
       .join(' ');
 
     if (section === 'oznaka' || section === 'oznake' || section === 'tag' || section === 'tags') {
-      title = `#${humanTitle} – Označene objave | Portalko`;
-      description = `Vse objave, zgodbe, dogodki in mali oglasi z oznako #${humanTitle} na slovenskem portalu Portalko.`;
+      const resolvedTag = resolveServerTagSeo(humanTitle, deps.pageSeoMap, deps.tagSeoMap);
+      title = cleanServerHtmlText(resolvedTag.metaTitle, 140);
+      description = cleanServerHtmlText(resolvedTag.metaDescription, 220);
+      if (resolvedTag.metaKeywords) {
+        keywords = cleanServerHtmlText(resolvedTag.metaKeywords, 260);
+      }
+      resolvedCanonical = resolvedTag.canonicalUrl || `${origin}${buildTagUrl(resolvedTag.slug || humanTitle)}`;
+      if (resolvedTag.ogImage) {
+        const normalizedTagImg = normalizeHttpOrOriginImageUrl(resolvedTag.ogImage, origin);
+        if (normalizedTagImg) {
+          resolvedImage = normalizedTagImg;
+          isFeaturedImage = !isDummyOrFallbackOgImage(normalizedTagImg);
+        }
+      }
+    } else if (section === 'avtor') {
+      const authorSlug = slugify(lastSegment) || lastSegment.toLowerCase();
+      title = `Profil uporabnika: ${humanTitle} | Portalko`;
+      description = `Oglejte si profil, objave, male oglase, dogodke in aktivnosti uporabnika ${humanTitle} na slovenskem portalu Portalko.`;
+      resolvedCanonical = `${origin}/avtor/${authorSlug}`;
     } else if (
       segments.length >= 3 ||
       (section !== 'novice' &&
@@ -851,7 +1032,7 @@ export async function resolveOgMetadataFromLookup(
   }
 
   // Apply Admin Dashboard SEO overrides from settings/seo when configured
-  const seoPageId = PATH_TO_SEO_PAGE_ID[pathname];
+  const seoPageId = imenikCatParam ? undefined : PATH_TO_SEO_PAGE_ID[pathname];
   const adminPageSeo = seoPageId ? deps.pageSeoMap?.[seoPageId] : undefined;
   if (adminPageSeo) {
     if (adminPageSeo.metaTitle?.trim()) {
@@ -875,6 +1056,23 @@ export async function resolveOgMetadataFromLookup(
     }
   }
 
+  const firstSegLower = (segments[0] || '').toLowerCase();
+  const isPrivateRobotsRoute = [
+    'admin',
+    'nadzorna-plosca',
+    'shranjeno',
+    'zaznamki',
+    'saved',
+    'profil',
+    'profile',
+    'verify-email',
+    'potrdi-racun',
+    'potrditev-racuna',
+    'confirm-email',
+    'reset-password',
+    'ponastavi-geslo',
+  ].includes(firstSegLower);
+
   return {
     title,
     description,
@@ -885,6 +1083,7 @@ export async function resolveOgMetadataFromLookup(
     imageAlt: title,
     imageType: guessImageMimeTypeFromUrl(resolvedImage) || 'image/png',
     isFeaturedImage,
+    robots: isPrivateRobotsRoute ? 'noindex, nofollow' : 'index, follow',
   };
 }
 
@@ -951,6 +1150,7 @@ export function injectOgTagsIntoSpaHtml(
     html = html.replace(/\s*<link\s+[^>]*rel=["']amphtml["'][^>]*>\s*/gi, '\n');
   }
 
+  html = upsertHeadMetaTag(html, 'name', 'robots', meta.robots || 'index, follow');
   html = upsertHeadMetaTag(html, 'name', 'description', meta.description);
   if (meta.keywords) {
     html = upsertHeadMetaTag(html, 'name', 'keywords', meta.keywords);
@@ -1096,6 +1296,7 @@ export function buildPreRenderedCrawlerHtml(
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="${escapeHtmlAttr(meta.robots || 'index, follow')}" />
     <title>${safeTitle}</title>
     <meta name="description" content="${safeDesc}" />
     ${meta.keywords ? `<meta name="keywords" content="${escapeHtmlAttr(meta.keywords)}" />` : ''}
@@ -1237,10 +1438,39 @@ export async function resolveAmpPageHtmlFromLookup(
             }
           }
 
-          const resolvedCanonical =
-            queryIdTarget && pathname === '/'
-              ? `${origin}/?post=${encodeURIComponent(queryIdTarget)}`
-              : canonicalBase;
+          const catLower = String(data.category || '').toLowerCase();
+          const catNameLower = String(data.categoryName || '').toLowerCase();
+          const isDealPost =
+            colName === 'posts' &&
+            (data.type === 'deal' ||
+              catLower === 'deal' ||
+              catLower === 'ugodnosti' ||
+              catLower.startsWith('deal') ||
+              catNameLower.includes('ugodnost') ||
+              catNameLower.includes('akcij') ||
+              catNameLower.includes('popust') ||
+              catNameLower.includes('trgovin') ||
+              Boolean(data.dealLink || data.discount || data.promoCode || data.price));
+          const resolvedItemType =
+            colName === 'ads'
+              ? 'ad'
+              : colName === 'events'
+              ? 'event'
+              : isDealPost
+              ? 'deal'
+              : section === 'novice' || data.category === 'news' || data.type === 'news'
+              ? 'news'
+              : 'blog';
+          const canonicalPostPath = buildPostUrl({
+            type: resolvedItemType,
+            id: matched.id,
+            title: data.title || data.name || matched.id,
+            category: data.category,
+            categoryName: data.categoryName,
+            subcategory: data.subcategory,
+            subcategoryName: data.subcategoryName,
+          });
+          const resolvedCanonical = `${origin}${canonicalPostPath}` || canonicalBase;
 
           const bodyHtml =
             String(data.richContent || data.content || data.description || '').trim() ||

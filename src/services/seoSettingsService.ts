@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  onSnapshot 
+import {
+  doc,
+  setDoc,
+  updateDoc,
+  deleteField,
+  onSnapshot,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import { handleFirestoreError, OperationType } from '../lib/firebase';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { slugify } from '../utils/urlUtils';
 
 export interface PageSeoConfig {
   pageId: string;
@@ -23,7 +24,22 @@ export interface PageSeoConfig {
   updatedBy?: string;
 }
 
+export interface TagSeoConfig {
+  slug: string;
+  tagName: string;
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export type PageSeoMap = Record<string, PageSeoConfig>;
+export type TagSeoMap = Record<string, TagSeoConfig>;
 
 export const DEFAULT_PAGE_SEO: PageSeoMap = {
   main: {
@@ -103,6 +119,17 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
     metaKeywords: 'imenik, slovenski imenik, poslovni imenik, podjetja Slovenija, spletne trgovine, storitve, obrti, blagovne znamke, Portalko imenik',
     ogImage: '/favicon.png',
   },
+  tag: {
+    pageId: 'tag',
+    path: '/oznaka',
+    pageName: 'Oznake (#oznaka)',
+    h1: '#{{tag}}',
+    h2: 'Vse objave iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik, označene z oznako #{{tag}}.',
+    metaTitle: 'Oznaka #{{tag}} – Objave | Portalko',
+    metaDescription: 'Vse objave, zgodbe, dogodki, mali oglasi in vnosi v imenik z oznako #{{tag}} na slovenskem portalu Portalko.',
+    metaKeywords: '{{tag}}, #{{tag}}, oznaka, novice, mali oglasi, dogodki, blog, akcije, imenik, Portalko',
+    ogImage: '/favicon.png',
+  },
   saved: {
     pageId: 'saved',
     path: '/shranjeno',
@@ -172,6 +199,7 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
 };
 
 const LOCAL_STORAGE_KEY = 'portalko_page_seo_cache';
+const TAG_LOCAL_STORAGE_KEY = 'portalko_tag_seo_cache';
 
 // In-memory cache for synchronous reads
 let cachedPageSeo: PageSeoMap = (() => {
@@ -183,13 +211,101 @@ let cachedPageSeo: PageSeoMap = (() => {
         return { ...DEFAULT_PAGE_SEO, ...parsed };
       }
     }
-  } catch (e) {
+  } catch {
     // Ignore storage parse error
   }
   return { ...DEFAULT_PAGE_SEO };
 })();
 
+let cachedTagSeo: TagSeoMap = (() => {
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem(TAG_LOCAL_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return {};
+})();
+
 const SEO_DOC_REF = () => doc(db, 'settings', 'seo');
+
+function applyTagPlaceholders(template: string, tagLabel: string): string {
+  if (!template) return '';
+  return template.replace(/\{\{\s*tag\s*\}\}|\{\s*tag\s*\}/gi, tagLabel);
+}
+
+/**
+ * Resolves effective SEO metadata for a specific tag (/oznaka/:slug or /oznaka),
+ * merging per-tag overrides over the global `tag` template (`settings/seo -> pages.tag`).
+ */
+export function resolveTagSeoConfig(
+  rawTag: string,
+  pageSeoMap?: PageSeoMap,
+  tagSeoMap?: TagSeoMap
+): TagSeoConfig & { isCustomOverride: boolean } {
+  const cleanTag = String(rawTag || '').replace(/^#+/, '').trim();
+  const tagSlug = slugify(cleanTag);
+  const template = pageSeoMap?.tag || cachedPageSeo.tag || DEFAULT_PAGE_SEO.tag;
+  const activeTagMap = tagSeoMap || cachedTagSeo;
+  const custom = tagSlug ? activeTagMap?.[tagSlug] : undefined;
+
+  const displayName = (custom?.tagName || cleanTag).trim();
+
+  if (!cleanTag) {
+    return {
+      slug: '',
+      tagName: '',
+      h1: 'Oznake na portalu Portalko',
+      h2: 'Brskajte po priljubljenih oznakah iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik.',
+      metaTitle: 'Oznake | Portalko',
+      metaDescription: 'Brskajte po označenih objavah, dogodkih, malih oglasih in podjetjih na slovenskem portalu Portalko.',
+      metaKeywords: 'oznake, teme, mali oglasi, dogodki, blog, akcije, imenik, Portalko',
+      ogImage: template.ogImage || '/favicon.png',
+      canonicalUrl: template.canonicalUrl,
+      isCustomOverride: false,
+    };
+  }
+
+  const defaultH1 = applyTagPlaceholders(template.h1 || '#{{tag}}', displayName);
+  const defaultH2 = applyTagPlaceholders(
+    template.h2 || 'Vse objave iz kategorij Mali oglasi, Dogodki, Blog, Akcije in Imenik, označene z oznako #{{tag}}.',
+    displayName
+  );
+  const defaultMetaTitle = applyTagPlaceholders(
+    template.metaTitle || 'Oznaka #{{tag}} – Objave | Portalko',
+    displayName
+  );
+  const defaultMetaDesc = applyTagPlaceholders(
+    template.metaDescription || 'Vse objave, zgodbe, dogodki, mali oglasi in vnosi v imenik z oznako #{{tag}} na slovenskem portalu Portalko.',
+    displayName
+  );
+  const defaultKeywords = applyTagPlaceholders(
+    template.metaKeywords || '{{tag}}, #{{tag}}, oznaka, Portalko',
+    displayName
+  );
+
+  return {
+    slug: tagSlug,
+    tagName: displayName,
+    h1: custom?.h1?.trim() ? custom.h1.trim() : defaultH1,
+    h2: custom?.h2?.trim() ? custom.h2.trim() : defaultH2,
+    metaTitle: custom?.metaTitle?.trim() ? custom.metaTitle.trim() : defaultMetaTitle,
+    metaDescription: custom?.metaDescription?.trim() ? custom.metaDescription.trim() : defaultMetaDesc,
+    metaKeywords: custom?.metaKeywords?.trim() ? custom.metaKeywords.trim() : defaultKeywords,
+    ogImage: custom?.ogImage?.trim() || template.ogImage || '/favicon.png',
+    canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
+    updatedAt: custom?.updatedAt,
+    updatedBy: custom?.updatedBy,
+    isCustomOverride: Boolean(custom),
+  };
+}
 
 /**
  * Returns current SEO config synchronously from cache or default.
@@ -208,57 +324,103 @@ export function getPageSeoConfig(pageId: string): PageSeoConfig {
   };
 }
 
-/**
- * Real-time listener for SEO settings across the entire application.
- */
-export function subscribeToPageSeoSettings(callback: (seoMap: PageSeoMap) => void): () => void {
+// Shared Firestore listener across all components to avoid duplicate onSnapshot subscriptions
+type SeoSnapshotPayload = { pages: PageSeoMap; tags: TagSeoMap };
+const seoListeners = new Set<(payload: SeoSnapshotPayload) => void>();
+let sharedSeoUnsub: (() => void) | null = null;
+
+function notifySeoListeners() {
+  const payload: SeoSnapshotPayload = { pages: cachedPageSeo, tags: cachedTagSeo };
+  seoListeners.forEach((cb) => cb(payload));
+}
+
+function ensureSharedSeoSubscription() {
+  if (sharedSeoUnsub) return;
   try {
-    const unsub = onSnapshot(
+    sharedSeoUnsub = onSnapshot(
       SEO_DOC_REF(),
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data();
-          const remoteMap: PageSeoMap = data?.pages || {};
-          
-          const merged: PageSeoMap = {};
+          const data = snap.data() || {};
+          const remotePages: PageSeoMap = data?.pages || {};
+          const remoteTags: TagSeoMap = data?.tags && typeof data.tags === 'object' ? data.tags : {};
+
+          const mergedPages: PageSeoMap = {};
           Object.keys(DEFAULT_PAGE_SEO).forEach((key) => {
-            merged[key] = {
+            mergedPages[key] = {
               ...DEFAULT_PAGE_SEO[key],
-              ...(remoteMap[key] || {}),
+              ...(remotePages[key] || {}),
             };
           });
 
-          cachedPageSeo = merged;
+          cachedPageSeo = mergedPages;
+          cachedTagSeo = remoteTags;
+
           try {
             if (typeof window !== 'undefined') {
-              localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
+              localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedPages));
+              localStorage.setItem(TAG_LOCAL_STORAGE_KEY, JSON.stringify(remoteTags));
             }
-          } catch (e) {}
+          } catch {}
 
-          callback(merged);
+          notifySeoListeners();
         } else {
-          callback(DEFAULT_PAGE_SEO);
+          notifySeoListeners();
         }
       },
       (error) => {
         console.warn('subscribeToPageSeoSettings error, falling back to cache:', error);
-        callback(cachedPageSeo);
+        notifySeoListeners();
       }
     );
-    return unsub;
   } catch (err) {
     console.warn('Failed to subscribe to SEO settings:', err);
-    callback(cachedPageSeo);
-    return () => {};
+    notifySeoListeners();
   }
+}
+
+/**
+ * Real-time listener for page SEO settings across the entire application.
+ */
+export function subscribeToPageSeoSettings(callback: (seoMap: PageSeoMap) => void): () => void {
+  const wrapper = (payload: SeoSnapshotPayload) => callback(payload.pages);
+  seoListeners.add(wrapper);
+  ensureSharedSeoSubscription();
+  callback(cachedPageSeo);
+
+  return () => {
+    seoListeners.delete(wrapper);
+    if (seoListeners.size === 0 && sharedSeoUnsub) {
+      sharedSeoUnsub();
+      sharedSeoUnsub = null;
+    }
+  };
+}
+
+/**
+ * Real-time listener for per-tag SEO overrides across the entire application.
+ */
+export function subscribeToTagSeoSettings(callback: (tagMap: TagSeoMap) => void): () => void {
+  const wrapper = (payload: SeoSnapshotPayload) => callback(payload.tags);
+  seoListeners.add(wrapper);
+  ensureSharedSeoSubscription();
+  callback(cachedTagSeo);
+
+  return () => {
+    seoListeners.delete(wrapper);
+    if (seoListeners.size === 0 && sharedSeoUnsub) {
+      sharedSeoUnsub();
+      sharedSeoUnsub = null;
+    }
+  };
 }
 
 /**
  * Saves SEO settings for a specific page to Firestore.
  */
 export async function savePageSeoConfig(
-  pageId: string, 
-  config: Partial<PageSeoConfig>, 
+  pageId: string,
+  config: Partial<PageSeoConfig>,
   userEmail?: string
 ): Promise<void> {
   const current = getPageSeoConfig(pageId);
@@ -279,14 +441,19 @@ export async function savePageSeoConfig(
     if (typeof window !== 'undefined') {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newMap));
     }
-  } catch (e) {}
+  } catch {}
+  notifySeoListeners();
 
   try {
-    await setDoc(SEO_DOC_REF(), {
-      pages: newMap,
-      updatedAt: new Date().toISOString(),
-      updatedBy: userEmail || 'Administrator',
-    }, { merge: true });
+    await setDoc(
+      SEO_DOC_REF(),
+      {
+        pages: newMap,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userEmail || 'Administrator',
+      },
+      { merge: true }
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
     throw error;
@@ -300,6 +467,107 @@ export async function resetPageSeoToDefault(pageId: string, userEmail?: string):
   const def = DEFAULT_PAGE_SEO[pageId];
   if (!def) return;
   await savePageSeoConfig(pageId, def, userEmail);
+}
+
+/**
+ * Saves custom SEO settings for a specific tag (/oznaka/:slug) into Firestore settings/seo.
+ */
+export async function saveTagSeoConfig(
+  rawTagOrSlug: string,
+  config: Partial<TagSeoConfig>,
+  userEmail?: string
+): Promise<TagSeoConfig> {
+  const cleanTag = String(config.tagName || rawTagOrSlug || '').replace(/^#+/, '').trim();
+  const tagSlug = slugify(rawTagOrSlug || cleanTag);
+  if (!tagSlug) {
+    throw new Error('Neveljavna oznaka za shranjevanje SEO nastavitev.');
+  }
+
+  const base = resolveTagSeoConfig(cleanTag || tagSlug, cachedPageSeo, cachedTagSeo);
+  const updated: TagSeoConfig = {
+    slug: tagSlug,
+    tagName: cleanTag || base.tagName || tagSlug,
+    h1: (config.h1 ?? base.h1).trim(),
+    h2: (config.h2 ?? base.h2).trim(),
+    metaTitle: (config.metaTitle ?? base.metaTitle).trim(),
+    metaDescription: (config.metaDescription ?? base.metaDescription).trim(),
+    metaKeywords: (config.metaKeywords ?? base.metaKeywords ?? '').trim(),
+    ogImage: (config.ogImage ?? base.ogImage ?? '/favicon.png').trim() || '/favicon.png',
+    ...(config.canonicalUrl?.trim() ? { canonicalUrl: config.canonicalUrl.trim() } : {}),
+    updatedAt: new Date().toISOString(),
+    updatedBy: userEmail || 'Administrator',
+  };
+
+  const newTagMap: TagSeoMap = {
+    ...cachedTagSeo,
+    [tagSlug]: updated,
+  };
+
+  cachedTagSeo = newTagMap;
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(TAG_LOCAL_STORAGE_KEY, JSON.stringify(newTagMap));
+    }
+  } catch {}
+  notifySeoListeners();
+
+  try {
+    await setDoc(
+      SEO_DOC_REF(),
+      {
+        tags: newTagMap,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userEmail || 'Administrator',
+      },
+      { merge: true }
+    );
+    return updated;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
+    throw error;
+  }
+}
+
+/**
+ * Deletes a custom per-tag SEO override so the tag falls back to the global tag template.
+ */
+export async function deleteTagSeoConfig(rawTagOrSlug: string, userEmail?: string): Promise<void> {
+  const tagSlug = slugify(rawTagOrSlug);
+  if (!tagSlug) return;
+
+  const newTagMap: TagSeoMap = { ...cachedTagSeo };
+  delete newTagMap[tagSlug];
+  cachedTagSeo = newTagMap;
+
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(TAG_LOCAL_STORAGE_KEY, JSON.stringify(newTagMap));
+    }
+  } catch {}
+  notifySeoListeners();
+
+  try {
+    await updateDoc(SEO_DOC_REF(), {
+      [`tags.${tagSlug}`]: deleteField(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: userEmail || 'Administrator',
+    });
+  } catch {
+    try {
+      await setDoc(
+        SEO_DOC_REF(),
+        {
+          tags: newTagMap,
+          updatedAt: new Date().toISOString(),
+          updatedBy: userEmail || 'Administrator',
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
+      throw error;
+    }
+  }
 }
 
 /**
@@ -333,5 +601,39 @@ export function usePageSeo(pageId?: string) {
     loading,
     saveSeo,
     resetSeo,
+  };
+}
+
+/**
+ * React hook to access and manage per-tag (/oznaka/:slug) SEO settings.
+ */
+export function useTagSeo(rawTag?: string) {
+  const [seoMap, setSeoMap] = useState<PageSeoMap>(cachedPageSeo);
+  const [tagSeoMap, setTagSeoMap] = useState<TagSeoMap>(cachedTagSeo);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubPages = subscribeToPageSeoSettings((pages) => {
+      setSeoMap(pages);
+      setLoading(false);
+    });
+    const unsubTags = subscribeToTagSeoSettings((tags) => {
+      setTagSeoMap(tags);
+      setLoading(false);
+    });
+    return () => {
+      unsubPages();
+      unsubTags();
+    };
+  }, []);
+
+  const resolvedTagSeo = resolveTagSeoConfig(rawTag || '', seoMap, tagSeoMap);
+
+  return {
+    tagSeoMap,
+    resolvedTagSeo,
+    loading,
+    saveTagSeo: saveTagSeoConfig,
+    deleteTagSeo: deleteTagSeoConfig,
   };
 }

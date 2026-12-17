@@ -11,6 +11,7 @@ import {
   normalizeHttpOrOriginImageUrl,
   resolveBestOgImageUrl,
   resolveOgMetadataFromLookup,
+  resolveServerTagSeo,
   extractExternalUrlCandidateFromDoc,
   guessImageMimeTypeFromUrl,
 } from './ogMetaGeneratorService';
@@ -846,12 +847,26 @@ export async function resolvePrerenderedPublicPage(
     feedHeading = 'Portalko – Novice, Mali oglasi, Dogodki, Akcije, Blog in Imenik';
     filteredCards = allCards.slice(0, 24);
   } else if (sectionSeg === 'oznaka' || sectionSeg === 'oznake' || sectionSeg === 'tag' || sectionSeg === 'tags') {
-    const targetTagSlug = slugify(segments[1] || '');
-    feedHeading = `#${segments[1] || 'Oznaka'} – Označene objave`;
-    breadcrumbs.push({ label: `#${segments[1] || 'Oznaka'}` });
-    filteredCards = allCards
-      .filter((c) => c.tags.some((t) => slugify(t) === targetTagSlug))
-      .slice(0, 30);
+    const rawTagSeg = segments[1] || '';
+    const humanTagSeg = rawTagSeg
+      ? rawTagSeg
+          .split('-')
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' ')
+      : '';
+    const tagSeo = resolveServerTagSeo(humanTagSeg, deps.pageSeoMap, deps.tagSeoMap);
+    feedHeading = tagSeo.h1;
+    feedLead = tagSeo.h2;
+    if (rawTagSeg) {
+      const targetTagSlug = slugify(rawTagSeg);
+      breadcrumbs.push({ label: `#${tagSeo.tagName || humanTagSeg}` });
+      filteredCards = allCards
+        .filter((c) => c.tags.some((t) => slugify(t) === targetTagSlug))
+        .slice(0, 30);
+    } else {
+      breadcrumbs.push({ label: 'Oznake' });
+      filteredCards = allCards.filter((c) => c.tags.length > 0).slice(0, 30);
+    }
   } else if (sectionSeg === 'avtor' && segments[1]) {
     const authorSlug = slugify(segments[1]);
     feedHeading = `Objave avtorja: ${segments[1].replace(/-/g, ' ')}`;
@@ -885,8 +900,36 @@ export async function resolvePrerenderedPublicPage(
       .slice(0, 30);
   } else if (sectionSeg === 'imenik' || sectionSeg === 'directory') {
     activeSection = 'directory';
-    breadcrumbs.push({ label: 'Imenik' });
-    filteredCards = allCards.filter((c) => c.colName === 'directory').slice(0, 36);
+    const catParam = (effectiveSearch.get('kategorija') || '').trim();
+    if (catParam) {
+      const catSlug = slugify(catParam);
+      const matchedCat = (deps.directoryCategories || []).find(
+        (c) => c.id === catParam || (c.name && slugify(c.name) === catSlug) || (c.slug && slugify(c.slug) === catSlug)
+      );
+      const dirRawDocs = dirDocs.filter((docItem) => {
+        const d = docItem.data || {};
+        if (!isLiveSitemapDoc(d)) return false;
+        if (d.isSuggestion === true && d.status !== 'published') return false;
+        return (
+          d.categoryId === catParam ||
+          (matchedCat?.id && d.categoryId === matchedCat.id) ||
+          (d.categoryName && slugify(d.categoryName) === catSlug) ||
+          (matchedCat?.name && d.categoryName && slugify(d.categoryName) === slugify(matchedCat.name))
+        );
+      });
+      const matchingIds = new Set(dirRawDocs.map((d) => d.id));
+      const catLabel =
+        matchedCat?.name ||
+        dirRawDocs.find((d) => d.data?.categoryName)?.data?.categoryName ||
+        catParam.replace(/^cat-/i, '').replace(/-/g, ' ');
+      feedHeading = `${catLabel} – Imenik`;
+      breadcrumbs.push({ label: 'Imenik', href: '/imenik' });
+      breadcrumbs.push({ label: catLabel });
+      filteredCards = allCards.filter((c) => c.colName === 'directory' && matchingIds.has(c.id)).slice(0, 36);
+    } else {
+      breadcrumbs.push({ label: 'Imenik' });
+      filteredCards = allCards.filter((c) => c.colName === 'directory').slice(0, 36);
+    }
   } else if (sectionSeg === 'novice') {
     activeSection = 'news';
     breadcrumbs.push({ label: 'Novice', href: segments[1] ? '/novice' : undefined });

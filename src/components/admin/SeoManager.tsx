@@ -1,59 +1,88 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Sparkles, 
-  Search, 
-  Globe, 
-  Save, 
-  RefreshCw, 
-  CheckCircle2, 
-  AlertCircle, 
-  Loader2, 
-  ExternalLink, 
-  HelpCircle, 
-  Eye, 
-  Share2, 
-  Layers, 
-  FileText, 
-  Calendar, 
-  ShoppingBag, 
-  Percent, 
-  BookOpen, 
-  Bookmark, 
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  Sparkles,
+  Search,
+  Globe,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ExternalLink,
+  Share2,
+  Layers,
+  FileText,
+  Calendar,
+  ShoppingBag,
+  Percent,
+  BookOpen,
+  Bookmark,
   Info,
-  ShieldCheck,
   RotateCcw,
-  Building2
+  Building2,
+  Hash,
+  Plus,
+  Trash2,
+  RefreshCw,
 } from 'lucide-react';
-import { 
-  usePageSeo, 
-  PageSeoConfig, 
-  DEFAULT_PAGE_SEO, 
-  PageSeoMap 
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
+import {
+  usePageSeo,
+  useTagSeo,
+  PageSeoConfig,
+  TagSeoConfig,
+  DEFAULT_PAGE_SEO,
+  resolveTagSeoConfig,
 } from '../../services/seoSettingsService';
 import { useAuth } from '../../contexts/AuthContext';
 import { logAdminActivity } from '../../services/activityLogService';
 import { ConfirmationModal } from '../common/ConfirmationModal';
+import { parseTags } from '../../utils/tagUtils';
+import { slugify, buildTagUrl } from '../../utils/urlUtils';
 
 interface SeoManagerProps {
   currentUserId?: string;
 }
 
+interface DiscoveredTagItem {
+  slug: string;
+  label: string;
+  count: number;
+  hasCustomSeo: boolean;
+}
+
 export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
   const { currentUser } = useAuth();
-  const { seoMap, loading, saveSeo, resetSeo } = usePageSeo();
+  const { seoMap, loading: pagesLoading, saveSeo, resetSeo } = usePageSeo();
+  const { tagSeoMap, loading: tagsLoading, saveTagSeo, deleteTagSeo } = useTagSeo();
 
   const isAuthorized = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
+  const [editorMode, setEditorMode] = useState<'pages' | 'tags'>('pages');
+
+  // --- Page SEO State ---
   const pageKeys = Object.keys(DEFAULT_PAGE_SEO);
   const [selectedPageId, setSelectedPageId] = useState<string>('main');
-
-  // Working state for active form
   const [formState, setFormState] = useState<PageSeoConfig>(DEFAULT_PAGE_SEO.main);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
-  // Sync form state when selected page or seoMap changes
+  // --- Per-Tag SEO State ---
+  const [discoveredTagsMap, setDiscoveredTagsMap] = useState<Map<string, { label: string; count: number }>>(
+    () => new Map()
+  );
+  const [isLoadingTagsList, setIsLoadingTagsList] = useState(false);
+  const [hasLoadedTagsOnce, setHasLoadedTagsOnce] = useState(false);
+  const [tagSearchQuery, setTagSearchQuery] = useState('');
+  const [newTagInput, setNewTagInput] = useState('');
+  const [selectedTagSlug, setSelectedTagSlug] = useState<string>('');
+  const [tagFormState, setTagFormState] = useState<TagSeoConfig>(() =>
+    resolveTagSeoConfig('', seoMap, tagSeoMap)
+  );
+  const [confirmDeleteTagOpen, setConfirmDeleteTagOpen] = useState(false);
+
+  // Sync page form state when selected page or seoMap changes
   useEffect(() => {
     if (seoMap && selectedPageId) {
       const pageConfig = seoMap[selectedPageId] || DEFAULT_PAGE_SEO[selectedPageId] || DEFAULT_PAGE_SEO.main;
@@ -62,11 +91,146 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     }
   }, [selectedPageId, seoMap]);
 
+  // Discover all tags used across posts, ads, events, and directory_entries (one-time reads)
+  const loadPortalTags = useCallback(async () => {
+    setIsLoadingTagsList(true);
+    try {
+      const [postsSnap, adsSnap, eventsSnap, dirSnap] = await Promise.all([
+        getDocs(collection(db, 'posts')).catch(() => null),
+        getDocs(collection(db, 'ads')).catch(() => null),
+        getDocs(collection(db, 'events')).catch(() => null),
+        getDocs(collection(db, 'directory_entries')).catch(() => null),
+      ]);
+
+      const counts = new Map<string, { label: string; count: number }>();
+      const collectFromSnap = (snap: any) => {
+        if (!snap?.docs) return;
+        snap.docs.forEach((docSnap: any) => {
+          const data = docSnap.data?.() || {};
+          const tags = parseTags(data.tags);
+          tags.forEach((t) => {
+            const clean = t.replace(/^#+/, '').trim();
+            const s = slugify(clean);
+            if (!s) return;
+            const prev = counts.get(s);
+            if (prev) {
+              prev.count += 1;
+            } else {
+              counts.set(s, { label: clean, count: 1 });
+            }
+          });
+        });
+      };
+
+      collectFromSnap(postsSnap);
+      collectFromSnap(adsSnap);
+      collectFromSnap(eventsSnap);
+      collectFromSnap(dirSnap);
+
+      setDiscoveredTagsMap(counts);
+      setHasLoadedTagsOnce(true);
+    } catch (err) {
+      console.warn('Napaka pri branju oznak portala:', err);
+    } finally {
+      setIsLoadingTagsList(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (editorMode === 'tags' && !hasLoadedTagsOnce && !isLoadingTagsList) {
+      loadPortalTags();
+    }
+  }, [editorMode, hasLoadedTagsOnce, isLoadingTagsList, loadPortalTags]);
+
+  // Combined sorted list of all discovered tags + custom tag overrides
+  const allTagItems = useMemo<DiscoveredTagItem[]>(() => {
+    const merged = new Map<string, DiscoveredTagItem>();
+
+    discoveredTagsMap.forEach((val, slug) => {
+      merged.set(slug, {
+        slug,
+        label: tagSeoMap?.[slug]?.tagName || val.label,
+        count: val.count,
+        hasCustomSeo: Boolean(tagSeoMap?.[slug]),
+      });
+    });
+
+    Object.entries(tagSeoMap || {}).forEach(([slug, cfg]) => {
+      if (!merged.has(slug)) {
+        merged.set(slug, {
+          slug,
+          label: cfg.tagName || slug,
+          count: 0,
+          hasCustomSeo: true,
+        });
+      }
+    });
+
+    const list = Array.from(merged.values());
+    const q = tagSearchQuery.trim().toLowerCase().replace(/^#+/, '');
+    const filtered = q
+      ? list.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            item.slug.includes(slugify(q) || q)
+        )
+      : list;
+
+    return filtered.sort((a, b) => {
+      if (a.hasCustomSeo !== b.hasCustomSeo) return a.hasCustomSeo ? -1 : 1;
+      if (b.count !== a.count) return b.count - a.count;
+      return a.label.localeCompare(b.label, 'sl');
+    });
+  }, [discoveredTagsMap, tagSeoMap, tagSearchQuery]);
+
+  // Auto-select first tag when entering tag mode if none selected
+  useEffect(() => {
+    if (editorMode === 'tags' && !selectedTagSlug && allTagItems.length > 0) {
+      setSelectedTagSlug(allTagItems[0].slug);
+    }
+  }, [editorMode, selectedTagSlug, allTagItems]);
+
+  // Keep tagFormState synced with selectedTagSlug, seoMap.tag template, and tagSeoMap
+  useEffect(() => {
+    if (!selectedTagSlug) return;
+    const discoveredLabel = discoveredTagsMap.get(selectedTagSlug)?.label;
+    const overrideLabel = tagSeoMap?.[selectedTagSlug]?.tagName;
+    const labelForResolve = overrideLabel || discoveredLabel || selectedTagSlug.replace(/-/g, ' ');
+    const resolved = resolveTagSeoConfig(labelForResolve, seoMap, tagSeoMap);
+    setTagFormState({ ...resolved, slug: selectedTagSlug });
+    setFeedback(null);
+  }, [selectedTagSlug, seoMap, tagSeoMap, discoveredTagsMap]);
+
   const handleChange = (field: keyof PageSeoConfig, value: string) => {
-    setFormState(prev => ({
+    setFormState((prev) => ({
       ...prev,
       [field]: value,
     }));
+  };
+
+  const handleTagFieldChange = (field: keyof TagSeoConfig, value: string) => {
+    setTagFormState((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleAddCustomTag = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newTagInput.replace(/^#+/, '').trim();
+    const s = slugify(clean);
+    if (!s) return;
+
+    setDiscoveredTagsMap((prev) => {
+      const next = new Map(prev);
+      if (!next.has(s)) {
+        next.set(s, { label: clean, count: 0 });
+      }
+      return next;
+    });
+    setSelectedTagSlug(s);
+    setNewTagInput('');
+    setTagSearchQuery('');
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -99,7 +263,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
           pageId: selectedPageId,
           h1: formState.h1,
           metaTitle: formState.metaTitle,
-        }
+        },
       }).catch(() => {});
 
       setFeedback({
@@ -112,6 +276,61 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
       setFeedback({
         type: 'error',
         message: 'Prišlo je do napake pri shranjevanju SEO nastavitev. Poskusite znova.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveTagSeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthorized) {
+      setFeedback({
+        type: 'error',
+        message: 'Za urejanje SEO nastavitev oznak morate imeti vlogo superadmin ali admin.',
+      });
+      return;
+    }
+    if (!selectedTagSlug) return;
+
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      const saved = await saveTagSeo(
+        selectedTagSlug,
+        tagFormState,
+        currentUser?.email || currentUser?.name
+      );
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-tag-${saved.slug}`,
+        targetTitle: `SEO oznaka: #${saved.tagName}`,
+        details: `Posodobljene SEO nastavitve za oznako #${saved.tagName} (/oznaka/${saved.slug}).`,
+        metadata: {
+          tagSlug: saved.slug,
+          tagName: saved.tagName,
+          h1: saved.h1,
+          metaTitle: saved.metaTitle,
+        },
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `SEO nastavitve za oznako #${saved.tagName} so bile uspešno shranjene.`,
+      });
+      setTimeout(() => setFeedback(null), 4500);
+    } catch (err: any) {
+      console.error('Napaka pri shranjevanju SEO za oznako:', err);
+      setFeedback({
+        type: 'error',
+        message: 'Prišlo je do napake pri shranjevanju SEO nastavitev za oznako. Poskusite znova.',
       });
     } finally {
       setIsSaving(false);
@@ -132,7 +351,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         message: `Stran »${formState.pageName}« je bila ponastavljena na privzete SEO vrednosti.`,
       });
       setTimeout(() => setFeedback(null), 4000);
-    } catch (err) {
+    } catch {
       setFeedback({
         type: 'error',
         message: 'Napaka pri ponastavitvi.',
@@ -143,24 +362,80 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     }
   };
 
-  const getPageIcon = (id: string) => {
-    switch (id) {
-      case 'main': return <Globe className="w-4 h-4 text-primary" />;
-      case 'news': return <FileText className="w-4 h-4 text-primary" />;
-      case 'ads': return <ShoppingBag className="w-4 h-4 text-primary" />;
-      case 'events': return <Calendar className="w-4 h-4 text-tertiary-container" />;
-      case 'deals': return <Percent className="w-4 h-4 text-secondary" />;
-      case 'blog': return <BookOpen className="w-4 h-4 text-primary" />;
-      case 'directory': return <Building2 className="w-4 h-4 text-primary" />;
-      case 'saved': return <Bookmark className="w-4 h-4 text-primary" />;
-      default: return <Info className="w-4 h-4 text-outline" />;
+  const handleConfirmDeleteTagSeo = async () => {
+    if (!isAuthorized || !selectedTagSlug) return;
+    setIsSaving(true);
+    try {
+      await deleteTagSeo(selectedTagSlug, currentUser?.email || currentUser?.name);
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-tag-${selectedTagSlug}`,
+        targetTitle: `Ponastavitev SEO oznake: #${tagFormState.tagName}`,
+        details: `Odstranjena prilagoditev SEO za oznako #${tagFormState.tagName} (vrnjeno na globalno predlogo).`,
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `Prilagoditev za oznako #${tagFormState.tagName} je odstranjena. Oznaka zdaj uporablja privzeto predlogo.`,
+      });
+      setTimeout(() => setFeedback(null), 4000);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Napaka pri odstranjevanju prilagoditve za oznako.',
+      });
+    } finally {
+      setIsSaving(false);
+      setConfirmDeleteTagOpen(false);
     }
   };
 
-  const titleLength = (formState.metaTitle || '').length;
-  const descLength = (formState.metaDescription || '').length;
+  const getPageIcon = (id: string) => {
+    switch (id) {
+      case 'main':
+        return <Globe className="w-4 h-4 text-primary" />;
+      case 'news':
+        return <FileText className="w-4 h-4 text-primary" />;
+      case 'ads':
+        return <ShoppingBag className="w-4 h-4 text-primary" />;
+      case 'events':
+        return <Calendar className="w-4 h-4 text-tertiary-container" />;
+      case 'deals':
+        return <Percent className="w-4 h-4 text-secondary" />;
+      case 'blog':
+        return <BookOpen className="w-4 h-4 text-primary" />;
+      case 'directory':
+        return <Building2 className="w-4 h-4 text-primary" />;
+      case 'tag':
+        return <Hash className="w-4 h-4 text-primary" />;
+      case 'saved':
+        return <Bookmark className="w-4 h-4 text-primary" />;
+      default:
+        return <Info className="w-4 h-4 text-outline" />;
+    }
+  };
 
-  if (loading) {
+  const activePreviewState = editorMode === 'pages' ? formState : tagFormState;
+  const activePreviewPath =
+    editorMode === 'pages'
+      ? formState.path || '/'
+      : selectedTagSlug
+        ? buildTagUrl(selectedTagSlug)
+        : '/oznaka';
+  const activePreviewLabel =
+    editorMode === 'pages' ? formState.pageName : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
+
+  const titleLength = (activePreviewState.metaTitle || '').length;
+  const descLength = (activePreviewState.metaDescription || '').length;
+  const customTagOverridesCount = Object.keys(tagSeoMap || {}).length;
+
+  if (pagesLoading || tagsLoading) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-outline gap-3">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -174,27 +449,30 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl bg-surface-container-low border border-surface-container/60 relative overflow-hidden">
         <div className="flex flex-col gap-1 max-w-2xl relative z-10">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="p-2 rounded-xl bg-primary/10 text-primary">
               <Sparkles className="w-5 h-5" />
             </span>
             <h2 className="font-headline-sm text-lg sm:text-xl font-bold text-on-surface">
-              SEO & Meta oznake strani
+              SEO & Meta oznake strani in #oznak
             </h2>
             <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/15 text-primary">
               Superadmin & Admin
             </span>
           </div>
           <p className="font-body-md text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-            Upravljajte unikatne naslove <strong className="text-on-surface">&lt;h1&gt;</strong>, podnaslove <strong className="text-on-surface">&lt;h2&gt;</strong>, 
-            meta naslove (<code className="text-xs bg-surface-container px-1 py-0.5 rounded">&lt;title&gt;</code>) in meta opise (<code className="text-xs bg-surface-container px-1 py-0.5 rounded">&lt;meta description&gt;</code>) za vsako posamezno stran portala.
+            Upravljajte unikatne naslove <strong className="text-on-surface">&lt;h1&gt;</strong>, podnaslove{' '}
+            <strong className="text-on-surface">&lt;h2&gt;</strong>, meta naslove (
+            <code className="text-xs bg-surface-container px-1 py-0.5 rounded">&lt;title&gt;</code>) in meta opise (
+            <code className="text-xs bg-surface-container px-1 py-0.5 rounded">&lt;meta description&gt;</code>) za vse
+            strani portala ter posamezne oznake (<code className="text-xs bg-surface-container px-1 py-0.5 rounded">/oznaka/...</code>).
           </p>
         </div>
 
         {/* Live Site Preview Quick Link */}
         <div className="flex items-center gap-2 relative z-10">
           <a
-            href={formState.path || '/'}
+            href={activePreviewPath}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-colors border border-surface-container"
@@ -206,12 +484,56 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         </div>
       </div>
 
+      {/* Mode Switcher: Pages vs Individual Tags */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-surface-container-low pb-3">
+        <button
+          type="button"
+          onClick={() => {
+            setEditorMode('pages');
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+            editorMode === 'pages'
+              ? 'bg-primary text-on-primary border-primary shadow-xs'
+              : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+          }`}
+        >
+          <Globe className="w-4 h-4" />
+          <span>Strani portala &amp; predloga oznak</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditorMode('tags');
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+            editorMode === 'tags'
+              ? 'bg-primary text-on-primary border-primary shadow-xs'
+              : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+          }`}
+        >
+          <Hash className="w-4 h-4" />
+          <span>Posamezne oznake (#oznaka)</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+              editorMode === 'tags' ? 'bg-white/20 text-on-primary' : 'bg-primary/10 text-primary'
+            }`}
+          >
+            {customTagOverridesCount} prilagojenih
+          </span>
+        </button>
+      </div>
+
       {feedback && (
-        <div className={`p-4 rounded-xl flex items-center gap-3 text-sm animate-in fade-in duration-200 ${
-          feedback.type === 'success' 
-            ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border border-emerald-500/20' 
-            : 'bg-error/10 text-error border border-error/20'
-        }`}>
+        <div
+          className={`p-4 rounded-xl flex items-center gap-3 text-sm animate-in fade-in duration-200 ${
+            feedback.type === 'success'
+              ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border border-emerald-500/20'
+              : 'bg-error/10 text-error border border-error/20'
+          }`}
+        >
           {feedback.type === 'success' ? (
             <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (
@@ -221,227 +543,591 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         </div>
       )}
 
-      {/* Page Selection Bar */}
-      <div className="flex flex-col gap-2">
-        <label className="text-xs font-bold uppercase tracking-wider text-outline px-1">
-          Izberite stran za urejanje:
-        </label>
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {pageKeys.map((key) => {
-            const pageInfo = DEFAULT_PAGE_SEO[key];
-            const isSelected = selectedPageId === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedPageId(key)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer border ${
-                  isSelected
-                    ? 'bg-primary text-on-primary border-primary shadow-xs'
-                    : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
-                }`}
-              >
-                {getPageIcon(key)}
-                <span>{pageInfo.pageName}</span>
-                <span className="text-[10px] opacity-75 font-mono">{pageInfo.path}</span>
-              </button>
-            );
-          })}
+      {editorMode === 'pages' ? (
+        /* Page Selection Bar */
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-bold uppercase tracking-wider text-outline px-1">
+            Izberite stran za urejanje:
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {pageKeys.map((key) => {
+              const pageInfo = DEFAULT_PAGE_SEO[key];
+              const isSelected = selectedPageId === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedPageId(key)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-primary text-on-primary border-primary shadow-xs'
+                      : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+                  }`}
+                >
+                  {getPageIcon(key)}
+                  <span>{pageInfo.pageName}</span>
+                  <span className="text-[10px] opacity-75 font-mono">{pageInfo.path}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ) : (
+        /* Individual Tags Selector Bar */
+        <div className="flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-lowest border border-surface-container/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Hash className="w-4 h-4 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface">
+                Izberite ali dodajte oznako (#oznaka) za SEO urejanje
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={loadPortalTags}
+              disabled={isLoadingTagsList}
+              className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface-variant flex items-center gap-1.5 cursor-pointer border border-surface-container/60 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingTagsList ? 'animate-spin' : ''}`} />
+              <span>Osveži seznam oznak</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={tagSearchQuery}
+                onChange={(e) => setTagSearchQuery(e.target.value)}
+                placeholder="Išči obstoječo oznako (npr. ljubljana, koncerti)..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
+              />
+            </div>
+
+            <form onSubmit={handleAddCustomTag} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newTagInput}
+                onChange={(e) => setNewTagInput(e.target.value)}
+                placeholder="Dodaj novo oznako (npr. izleti v naravi)..."
+                className="flex-1 px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
+              />
+              <button
+                type="submit"
+                disabled={!newTagInput.replace(/^#+/, '').trim()}
+                className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Dodaj</span>
+              </button>
+            </form>
+          </div>
+
+          {isLoadingTagsList && allTagItems.length === 0 ? (
+            <div className="flex items-center gap-2 text-xs text-outline py-3">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span>Zbiram oznake iz objav, oglasov, dogodkov in imenika...</span>
+            </div>
+          ) : allTagItems.length === 0 ? (
+            <p className="text-xs text-outline py-2">
+              Ni najdenih oznak. Vnesite novo oznako zgoraj za urejanje SEO nastavitev.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 max-h-44 overflow-y-auto pt-1">
+              {allTagItems.map((item) => {
+                const isSelected = selectedTagSlug === item.slug;
+                return (
+                  <button
+                    key={item.slug}
+                    type="button"
+                    onClick={() => setSelectedTagSlug(item.slug)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-primary text-on-primary border-primary shadow-xs'
+                        : item.hasCustomSeo
+                          ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20'
+                          : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+                    }`}
+                  >
+                    <span>#{item.label}</span>
+                    {item.count > 0 && (
+                      <span
+                        className={`text-[10px] px-1 rounded ${
+                          isSelected ? 'bg-white/20 text-on-primary' : 'bg-surface-container text-outline'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                    {item.hasCustomSeo && !isSelected && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Prilagojen SEO" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Editor & Live Preview Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
         {/* Left Form: Fields (7 cols) */}
-        <form onSubmit={handleSave} className="lg:col-span-7 flex flex-col gap-5 bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs">
-          <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-on-surface text-base">
-                Urejanje SEO za: <span className="text-primary">{formState.pageName}</span>
-              </span>
-              <span className="text-xs font-mono text-outline bg-surface-container px-2 py-0.5 rounded">
-                {formState.path}
-              </span>
-            </div>
-            
-            <button
-              type="button"
-              onClick={() => setConfirmResetOpen(true)}
-              disabled={isSaving}
-              className="text-xs text-outline hover:text-error flex items-center gap-1 transition-colors cursor-pointer"
-              title="Povrni privzete vrednosti za to stran"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Privzeto</span>
-            </button>
-          </div>
+        {editorMode === 'pages' ? (
+          <form
+            onSubmit={handleSave}
+            className="lg:col-span-7 flex flex-col gap-5 bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs"
+          >
+            <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-on-surface text-base">
+                  Urejanje SEO za: <span className="text-primary">{formState.pageName}</span>
+                </span>
+                <span className="text-xs font-mono text-outline bg-surface-container px-2 py-0.5 rounded">
+                  {formState.path}
+                </span>
+              </div>
 
-          {/* 1. H1 Tag */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="seo-h1" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                <span>Glavni naslov strani (H1)</span>
-                <span className="text-[11px] font-normal text-outline">| &lt;h1&gt; v glavi strani</span>
-              </label>
-              <span className="text-[11px] text-outline font-mono">{(formState.h1 || '').length} znakov</span>
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(true)}
+                disabled={isSaving}
+                className="text-xs text-outline hover:text-error flex items-center gap-1 transition-colors cursor-pointer"
+                title="Povrni privzete vrednosti za to stran"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Privzeto</span>
+              </button>
             </div>
-            <input
-              id="seo-h1"
-              type="text"
-              value={formState.h1 || ''}
-              onChange={(e) => handleChange('h1', e.target.value)}
-              placeholder="Vnesite glavni H1 naslov..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
-              required
-            />
-            <p className="text-[11px] text-on-surface-variant">
-              Glavni naslov, ki se prikaže na vrhu strani za obiskovalce in določa osrednjo temo za spletne iskalnike.
-            </p>
-          </div>
 
-          {/* 2. H2 Tag */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="seo-h2" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                <span>Podnaslov strani (H2)</span>
-                <span className="text-[11px] font-normal text-outline">| &lt;h2&gt; pod H1</span>
-              </label>
-              <span className="text-[11px] text-outline font-mono">{(formState.h2 || '').length} znakov</span>
-            </div>
-            <textarea
-              id="seo-h2"
-              rows={2}
-              value={formState.h2 || ''}
-              onChange={(e) => handleChange('h2', e.target.value)}
-              placeholder="Vnesite vsebinski H2 podnaslov..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
-              required
-            />
-            <p className="text-[11px] text-on-surface-variant">
-              Opisni podnaslov, ki razširja kontekst kategorije ali strani za iskalnike in bralce.
-            </p>
-          </div>
+            {selectedPageId === 'tag' && (
+              <div className="p-3 rounded-xl bg-primary/8 border border-primary/20 text-xs text-on-surface-variant leading-relaxed">
+                Uporabite oznako <code className="font-mono font-bold text-primary">{'{{tag}}'}</code> v poljih H1, H2,
+                Meta naslovu, Meta opisu ali Ključnih besedah — sistem jo samodejno zamenja z imenom posamezne oznake
+                (npr. <span className="font-semibold text-on-surface">Ljubljana</span>), razen če za posamezno oznako
+                določite lasten SEO v zavihku <span className="font-semibold text-on-surface">Posamezne oznake</span>.
+              </div>
+            )}
 
-          {/* 3. Meta Title */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="seo-title" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                <span>Meta naslov (Title Tag)</span>
-                <span className="text-[11px] font-normal text-outline">| V zavihku in Googlu</span>
-              </label>
-              <span className={`text-[11px] font-mono ${
-                titleLength >= 45 && titleLength <= 65 ? 'text-emerald-600 font-bold' : titleLength > 65 ? 'text-amber-600' : 'text-outline'
-              }`}>
-                {titleLength} / 60 znakov (priporočeno 50-60)
-              </span>
+            {/* 1. H1 Tag */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="seo-h1" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Glavni naslov strani (H1)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h1&gt; v glavi strani</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(formState.h1 || '').length} znakov</span>
+              </div>
+              <input
+                id="seo-h1"
+                type="text"
+                value={formState.h1 || ''}
+                onChange={(e) => handleChange('h1', e.target.value)}
+                placeholder="Vnesite glavni H1 naslov..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+              <p className="text-[11px] text-on-surface-variant">
+                Glavni naslov, ki se prikaže na vrhu strani za obiskovalce in določa osrednjo temo za spletne iskalnike.
+              </p>
             </div>
-            <input
-              id="seo-title"
-              type="text"
-              value={formState.metaTitle || ''}
-              onChange={(e) => handleChange('metaTitle', e.target.value)}
-              placeholder="Naslov strani | Portalko"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
-              required
-            />
-          </div>
 
-          {/* 4. Meta Description */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="seo-desc" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                <span>Meta opis (Meta Description)</span>
-                <span className="text-[11px] font-normal text-outline">| Izvleček za iskalnike</span>
-              </label>
-              <span className={`text-[11px] font-mono ${
-                descLength >= 120 && descLength <= 160 ? 'text-emerald-600 font-bold' : descLength > 160 ? 'text-error' : 'text-amber-600'
-              }`}>
-                {descLength} / 160 znakov (priporočeno 120-160)
-              </span>
+            {/* 2. H2 Tag */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="seo-h2" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Podnaslov strani (H2)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h2&gt; pod H1</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(formState.h2 || '').length} znakov</span>
+              </div>
+              <textarea
+                id="seo-h2"
+                rows={2}
+                value={formState.h2 || ''}
+                onChange={(e) => handleChange('h2', e.target.value)}
+                placeholder="Vnesite vsebinski H2 podnaslov..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+              <p className="text-[11px] text-on-surface-variant">
+                Opisni podnaslov, ki razširja kontekst kategorije ali strani za iskalnike in bralce.
+              </p>
             </div>
-            <textarea
-              id="seo-desc"
-              rows={3}
-              value={formState.metaDescription || ''}
-              onChange={(e) => handleChange('metaDescription', e.target.value)}
-              placeholder="Privlačen opis vsebine strani med 120 in 160 znaki..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
-              required
-            />
-            {/* Length Indicator Bar */}
-            <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden mt-0.5">
-              <div 
-                className={`h-full transition-all duration-300 ${
-                  descLength >= 120 && descLength <= 160
-                    ? 'bg-emerald-500'
-                    : descLength > 160
-                    ? 'bg-error'
-                    : 'bg-amber-500'
-                }`}
-                style={{ width: `${Math.min(100, (descLength / 160) * 100)}%` }}
+
+            {/* 3. Meta Title */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="seo-title" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta naslov (Title Tag)</span>
+                  <span className="text-[11px] font-normal text-outline">| V zavihku in Googlu</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    titleLength >= 45 && titleLength <= 65
+                      ? 'text-emerald-600 font-bold'
+                      : titleLength > 65
+                        ? 'text-amber-600'
+                        : 'text-outline'
+                  }`}
+                >
+                  {titleLength} / 60 znakov (priporočeno 50-60)
+                </span>
+              </div>
+              <input
+                id="seo-title"
+                type="text"
+                value={formState.metaTitle || ''}
+                onChange={(e) => handleChange('metaTitle', e.target.value)}
+                placeholder="Naslov strani | Portalko"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
               />
             </div>
-          </div>
 
-          {/* 5. Keywords (Optional) */}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="seo-keywords" className="text-xs font-bold text-on-surface">
-              Ključne besede (Keywords)
-            </label>
-            <input
-              id="seo-keywords"
-              type="text"
-              value={formState.metaKeywords || ''}
-              onChange={(e) => handleChange('metaKeywords', e.target.value)}
-              placeholder="novice, oglasi, dogodki, Slovenija..."
-              className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
-            />
-          </div>
+            {/* 4. Meta Description */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="seo-desc" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta opis (Meta Description)</span>
+                  <span className="text-[11px] font-normal text-outline">| Izvleček za iskalnike</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'text-emerald-600 font-bold'
+                      : descLength > 160
+                        ? 'text-error'
+                        : 'text-amber-600'
+                  }`}
+                >
+                  {descLength} / 160 znakov (priporočeno 120-160)
+                </span>
+              </div>
+              <textarea
+                id="seo-desc"
+                rows={3}
+                value={formState.metaDescription || ''}
+                onChange={(e) => handleChange('metaDescription', e.target.value)}
+                placeholder="Privlačen opis vsebine strani med 120 in 160 znaki..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+              <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden mt-0.5">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'bg-emerald-500'
+                      : descLength > 160
+                        ? 'bg-error'
+                        : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${Math.min(100, (descLength / 160) * 100)}%` }}
+                />
+              </div>
+            </div>
 
-          {/* 6. Social Share Image (OG Image) */}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="seo-image" className="text-xs font-bold text-on-surface">
-              Slika za družbena omrežja (OG Image URL)
-            </label>
-            <input
-              id="seo-image"
-              type="text"
-              value={formState.ogImage || ''}
-              onChange={(e) => handleChange('ogImage', e.target.value)}
-              placeholder="/favicon.png ali https://..."
-              className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm font-mono text-xs"
-            />
-          </div>
+            {/* 5. Keywords */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="seo-keywords" className="text-xs font-bold text-on-surface">
+                Ključne besede (Keywords)
+              </label>
+              <input
+                id="seo-keywords"
+                type="text"
+                value={formState.metaKeywords || ''}
+                onChange={(e) => handleChange('metaKeywords', e.target.value)}
+                placeholder="novice, oglasi, dogodki, Slovenija..."
+                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+              />
+            </div>
 
-          {/* Submit Button */}
-          <div className="pt-2 flex items-center justify-between border-t border-surface-container-low">
-            <span className="text-xs text-outline">
-              Spremembe začnejo veljati takoj za vse obiskovalce.
-            </span>
-            <button
-              type="submit"
-              disabled={isSaving || !isAuthorized}
-              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Shranjujem...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  <span>Shrani SEO za {formState.pageName}</span>
-                </>
+            {/* 6. Social Share Image (OG Image) */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="seo-image" className="text-xs font-bold text-on-surface">
+                Slika za družbena omrežja (OG Image URL)
+              </label>
+              <input
+                id="seo-image"
+                type="text"
+                value={formState.ogImage || ''}
+                onChange={(e) => handleChange('ogImage', e.target.value)}
+                placeholder="/favicon.png ali https://..."
+                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+              />
+            </div>
+
+            {/* Submit Button */}
+            <div className="pt-2 flex items-center justify-between border-t border-surface-container-low gap-3">
+              <span className="text-xs text-outline">
+                Spremembe začnejo veljati takoj za vse obiskovalce.
+              </span>
+              <button
+                type="submit"
+                disabled={isSaving || !isAuthorized}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Shranjujem...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Shrani SEO za {formState.pageName}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        ) : !selectedTagSlug ? (
+          <div className="lg:col-span-7 bg-surface-container-lowest p-8 rounded-2xl border border-surface-container/60 flex flex-col items-center justify-center text-center gap-2 text-outline">
+            <Hash className="w-8 h-8 text-primary/60" />
+            <p className="text-sm font-semibold text-on-surface">Izberite oznako zgoraj ali dodajte novo oznako</p>
+            <p className="text-xs">
+              Vsaki oznaki lahko določite unikatne H1, H2, Meta naslov, Meta opis, ključne besede in OG sliko.
+            </p>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSaveTagSeo}
+            className="lg:col-span-7 flex flex-col gap-5 bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs"
+          >
+            <div className="flex items-center justify-between border-b border-surface-container-low pb-3 gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-on-surface text-base">
+                  SEO za oznako: <span className="text-primary">#{tagFormState.tagName || selectedTagSlug}</span>
+                </span>
+                <span className="text-xs font-mono text-outline bg-surface-container px-2 py-0.5 rounded">
+                  {buildTagUrl(selectedTagSlug)}
+                </span>
+                {Boolean(tagSeoMap?.[selectedTagSlug]) ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    Prilagojen SEO
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-outline">
+                    Uporablja globalno predlogo
+                  </span>
+                )}
+              </div>
+
+              {Boolean(tagSeoMap?.[selectedTagSlug]) && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteTagOpen(true)}
+                  disabled={isSaving}
+                  className="text-xs text-outline hover:text-error flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Odstrani prilagoditev in uporabi globalno predlogo oznak"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Odstrani prilagoditev</span>
+                </button>
               )}
-            </button>
-          </div>
-        </form>
+            </div>
+
+            {/* Display Name of Tag */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="tag-seo-name" className="text-xs font-bold text-on-surface">
+                Prikazno ime oznake (brez #)
+              </label>
+              <input
+                id="tag-seo-name"
+                type="text"
+                value={tagFormState.tagName || ''}
+                onChange={(e) => handleTagFieldChange('tagName', e.target.value)}
+                placeholder="npr. Ljubljana"
+                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* Tag H1 */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="tag-seo-h1" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Glavni naslov oznake (H1)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h1&gt; na vrhu strani oznake</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(tagFormState.h1 || '').length} znakov</span>
+              </div>
+              <input
+                id="tag-seo-h1"
+                type="text"
+                value={tagFormState.h1 || ''}
+                onChange={(e) => handleTagFieldChange('h1', e.target.value)}
+                placeholder="#Oznaka ali opisni H1 naslov..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* Tag H2 */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="tag-seo-h2" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Podnaslov oznake (H2)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h2&gt; pod H1</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(tagFormState.h2 || '').length} znakov</span>
+              </div>
+              <textarea
+                id="tag-seo-h2"
+                rows={2}
+                value={tagFormState.h2 || ''}
+                onChange={(e) => handleTagFieldChange('h2', e.target.value)}
+                placeholder="Opisni H2 podnaslov za stran te oznake..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+            </div>
+
+            {/* Tag Meta Title */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="tag-seo-title" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta naslov (Title Tag)</span>
+                  <span className="text-[11px] font-normal text-outline">| V zavihku in Googlu</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    titleLength >= 45 && titleLength <= 65
+                      ? 'text-emerald-600 font-bold'
+                      : titleLength > 65
+                        ? 'text-amber-600'
+                        : 'text-outline'
+                  }`}
+                >
+                  {titleLength} / 60 znakov
+                </span>
+              </div>
+              <input
+                id="tag-seo-title"
+                type="text"
+                value={tagFormState.metaTitle || ''}
+                onChange={(e) => handleTagFieldChange('metaTitle', e.target.value)}
+                placeholder="Naslov oznake | Portalko"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* Tag Meta Description */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="tag-seo-desc" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta opis (Meta Description)</span>
+                  <span className="text-[11px] font-normal text-outline">| Izvleček za iskalnike</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'text-emerald-600 font-bold'
+                      : descLength > 160
+                        ? 'text-error'
+                        : 'text-amber-600'
+                  }`}
+                >
+                  {descLength} / 160 znakov
+                </span>
+              </div>
+              <textarea
+                id="tag-seo-desc"
+                rows={3}
+                value={tagFormState.metaDescription || ''}
+                onChange={(e) => handleTagFieldChange('metaDescription', e.target.value)}
+                placeholder="Opis oznake med 120 in 160 znaki..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+              <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden mt-0.5">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'bg-emerald-500'
+                      : descLength > 160
+                        ? 'bg-error'
+                        : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${Math.min(100, (descLength / 160) * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Tag Keywords */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="tag-seo-keywords" className="text-xs font-bold text-on-surface">
+                Ključne besede (Keywords)
+              </label>
+              <input
+                id="tag-seo-keywords"
+                type="text"
+                value={tagFormState.metaKeywords || ''}
+                onChange={(e) => handleTagFieldChange('metaKeywords', e.target.value)}
+                placeholder="ključna beseda 1, ključna beseda 2..."
+                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+              />
+            </div>
+
+            {/* Tag OG Image & Optional Canonical */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="tag-seo-image" className="text-xs font-bold text-on-surface">
+                  Slika za družbena omrežja (OG Image URL)
+                </label>
+                <input
+                  id="tag-seo-image"
+                  type="text"
+                  value={tagFormState.ogImage || ''}
+                  onChange={(e) => handleTagFieldChange('ogImage', e.target.value)}
+                  placeholder="/favicon.png ali https://..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="tag-seo-canonical" className="text-xs font-bold text-on-surface">
+                  Kanonični URL (neobvezno)
+                </label>
+                <input
+                  id="tag-seo-canonical"
+                  type="text"
+                  value={tagFormState.canonicalUrl || ''}
+                  onChange={(e) => handleTagFieldChange('canonicalUrl', e.target.value)}
+                  placeholder={`https://portalko.net${buildTagUrl(selectedTagSlug)}`}
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-between border-t border-surface-container-low gap-3">
+              <span className="text-xs text-outline">
+                Prilagoditev velja takoj na portalu, v SSR in v predogledih deljenja.
+              </span>
+              <button
+                type="submit"
+                disabled={isSaving || !isAuthorized}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Shranjujem...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Shrani SEO za #{tagFormState.tagName || selectedTagSlug}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Right Column: Live Previews (5 cols) */}
         <div className="lg:col-span-5 flex flex-col gap-6">
-          
           {/* 1. Google SERP Preview Card */}
           <div className="bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs flex flex-col gap-3">
             <div className="flex items-center justify-between border-b border-surface-container-low pb-2">
@@ -463,17 +1149,18 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                 <div className="flex flex-col leading-none">
                   <span className="text-xs font-medium text-on-surface">Portalko.net</span>
                   <span className="text-[11px] text-outline font-mono">
-                    https://portalko.net{formState.path === '/' ? '' : formState.path}
+                    https://portalko.net{activePreviewPath === '/' ? '' : activePreviewPath}
                   </span>
                 </div>
               </div>
 
               <h4 className="text-blue-600 dark:text-blue-400 font-medium text-base hover:underline cursor-pointer line-clamp-1 leading-snug">
-                {formState.metaTitle || 'Portalko – Slovenski portal za novice, male oglase in dogodke'}
+                {activePreviewState.metaTitle || 'Portalko – Slovenski portal za novice, male oglase in dogodke'}
               </h4>
 
               <p className="text-xs text-on-surface-variant line-clamp-2 leading-relaxed">
-                {formState.metaDescription || 'Portalko je osrednji slovenski spletni portal za novice, male oglase in dogodke.'}
+                {activePreviewState.metaDescription ||
+                  'Portalko je osrednji slovenski spletni portal za novice, male oglase in dogodke.'}
               </p>
             </div>
           </div>
@@ -493,7 +1180,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                   H1
                 </span>
                 <span className="font-bold text-sm text-on-surface leading-tight">
-                  {formState.h1 || 'Privzeti H1 naslov'}
+                  {activePreviewState.h1 || 'Privzeti H1 naslov'}
                 </span>
               </div>
 
@@ -502,7 +1189,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                   H2
                 </span>
                 <span className="text-xs text-on-surface-variant leading-snug">
-                  {formState.h2 || 'Privzeti H2 podnaslov'}
+                  {activePreviewState.h2 || 'Privzeti H2 podnaslov'}
                 </span>
               </div>
             </div>
@@ -519,10 +1206,10 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
 
             <div className="rounded-xl overflow-hidden border border-surface-container-low bg-surface flex flex-col">
               <div className="h-28 bg-surface-container-high relative flex items-center justify-center overflow-hidden">
-                {formState.ogImage ? (
-                  <img 
-                    src={formState.ogImage} 
-                    alt={formState.pageName} 
+                {activePreviewState.ogImage ? (
+                  <img
+                    src={activePreviewState.ogImage}
+                    alt={activePreviewLabel}
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).src = '/favicon.png';
@@ -540,20 +1227,18 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
               </div>
               <div className="p-3 flex flex-col gap-1">
                 <span className="font-bold text-xs text-on-surface line-clamp-1">
-                  {formState.metaTitle || 'Portalko'}
+                  {activePreviewState.metaTitle || 'Portalko'}
                 </span>
                 <span className="text-[11px] text-on-surface-variant line-clamp-2">
-                  {formState.metaDescription || 'Portalko portal'}
+                  {activePreviewState.metaDescription || 'Portalko portal'}
                 </span>
               </div>
             </div>
           </div>
-
         </div>
-
       </div>
 
-      {/* Confirmation Modal for Resetting */}
+      {/* Confirmation Modal for Resetting Page SEO */}
       <ConfirmationModal
         isOpen={confirmResetOpen}
         onClose={() => setConfirmResetOpen(false)}
@@ -561,6 +1246,19 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         title={`Ponastavi SEO za ${formState.pageName}?`}
         message={`Ali ste prepričani, da želite povrniti prvotne tovarniške vrednosti H1, H2, Title in Description za stran ${formState.pageName}?`}
         confirmLabel="Ponastavi na privzeto"
+        cancelLabel="Prekliči"
+        variant="warning"
+        isLoading={isSaving}
+      />
+
+      {/* Confirmation Modal for Deleting Per-Tag Override */}
+      <ConfirmationModal
+        isOpen={confirmDeleteTagOpen}
+        onClose={() => setConfirmDeleteTagOpen(false)}
+        onConfirm={handleConfirmDeleteTagSeo}
+        title={`Odstrani prilagoditev za #${tagFormState.tagName || selectedTagSlug}?`}
+        message={`Prilagojene SEO nastavitve za oznako #${tagFormState.tagName || selectedTagSlug} bodo odstranjene in stran oznake bo ponovno uporabljala globalno predlogo oznak.`}
+        confirmLabel="Odstrani prilagoditev"
         cancelLabel="Prekliči"
         variant="warning"
         isLoading={isSaving}

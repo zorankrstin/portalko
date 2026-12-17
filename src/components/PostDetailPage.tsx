@@ -1135,8 +1135,8 @@ export function PostDetailPage({
 
     const currentPathname = typeof window !== 'undefined' ? window.location.pathname : '/';
     const isAlreadyValid = isCurrentPathValidForPost(currentPathname, itemData, resolvedType);
-    const effectivePath = isAlreadyValid ? currentPathname : cleanPath;
-    const fullUrl = `${origin}${effectivePath}`;
+    const effectivePath = cleanPath;
+    const fullUrl = `${origin}${cleanPath}`;
 
     const rawItemTitle = cleanServerHtmlText(itemData.title || 'Objava', 120) || 'Objava';
     const catLabel = cleanServerHtmlText(itemData.categoryName || typeLabel, 40);
@@ -3673,10 +3673,6 @@ export function PostDetailPage({
                         <MapPin className="w-3.5 h-3.5 text-secondary shrink-0" />
                         <span className="truncate">{evt.city || evt.location}</span>
                       </div>
-                      <span className="font-bold text-primary text-xs inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap group-hover:underline">
-                        <span>Odpri</span>
-                        <ArrowRight className="w-3 h-3 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                      </span>
                     </div>
                   </div>
                 </a>
@@ -3867,10 +3863,6 @@ export function PostDetailPage({
                           <span className="text-[11px] text-outline truncate">{authorDisplayName}</span>
                         )}
                       </div>
-                      <span className="font-bold text-primary text-xs inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap group-hover:underline">
-                        <span>{post.type === 'event' || post.type === 'ad' ? 'Odpri' : 'Preberi'}</span>
-                        <ArrowRight className="w-3 h-3 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                      </span>
                     </div>
                   </div>
                 </a>

@@ -6,7 +6,7 @@ const SOCIAL_CRAWLER_UA_REGEX =
   /(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp|viber|telegrambot|discordbot|slackbot|pinterest|skypeuripreview|redditbot|snapchat|applebot|embedly|vkshare)/i;
 
 const SEARCH_ENGINE_CRAWLER_REGEX =
-  /(googlebot|google-inspectiontool|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
+  /(googlebot|google-inspectiontool|googleother|google-read-aloud|storebot-google|google-amphtml|apis-google|feedfetcher-google|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
 
 const PRIVATE_ROUTE_PREFIX_REGEX =
   /^\/(admin|nadzorna-plosca|profil|profile|shranjeno|zaznamki|saved|verify-email|potrdi-racun|potrditev-racuna|confirm-email|reset-password|ponastavi-geslo)(\/|$)/i;
@@ -38,6 +38,12 @@ export default async function handler(
     STATIC_ASSET_EXT_REGEX.test(pathLower)
   ) {
     return context.next();
+  }
+
+  // Canonicalize non-root trailing slashes (e.g. /blog/ -> /blog) with 301 redirect
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    const cleanPath = pathname.replace(/\/+$/, "") || "/";
+    return Response.redirect(`${url.origin}${cleanPath}${url.search || ""}`, 301);
   }
 
   const userAgent = request.headers.get("user-agent") || "";

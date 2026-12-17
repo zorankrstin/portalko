@@ -16,6 +16,7 @@ export interface SeoMetadataOptions {
   url?: string;
   canonicalUrl?: string;
   ampHtmlUrl?: string;
+  robots?: string;
   image?: string;
   imageAlt?: string;
   imageWidth?: number;
@@ -44,8 +45,12 @@ export function updatePageSeo(options: SeoMetadataOptions = {}) {
   const description = options.description || DEFAULT_DESCRIPTION;
   const image = options.image || DEFAULT_IMAGE;
   
-  // Clean URL without hash fragments for canonical and OpenGraph
-  let rawUrl = options.url || (typeof window !== 'undefined' ? window.location.href : 'https://portalko.net');
+  // Clean URL without hash fragments or tracking query params for canonical fallback
+  let rawUrl =
+    options.url ||
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname === '/' ? '/' : window.location.pathname.replace(/\/+$/, '')}`
+      : 'https://portalko.net/');
   if (rawUrl.includes('#')) {
     rawUrl = rawUrl.split('#')[0];
   }
@@ -53,6 +58,19 @@ export function updatePageSeo(options: SeoMetadataOptions = {}) {
   let canonicalUrl = options.canonicalUrl || currentUrl;
   if (canonicalUrl.includes('#')) {
     canonicalUrl = canonicalUrl.split('#')[0];
+  }
+  try {
+    const parsedCanonical = new URL(
+      canonicalUrl,
+      typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net'
+    );
+    const cleanPath =
+      parsedCanonical.pathname === '/' || parsedCanonical.pathname === ''
+        ? '/'
+        : parsedCanonical.pathname.replace(/\/+$/, '');
+    canonicalUrl = `${parsedCanonical.origin}${cleanPath}${parsedCanonical.search}`;
+  } catch {
+    // keep canonicalUrl as-is if non-standard
   }
 
   const ogType: 'website' | 'article' =
@@ -92,7 +110,7 @@ export function updatePageSeo(options: SeoMetadataOptions = {}) {
       'Portalko, mali oglasi, novice Slovenija, dogodki Slovenija, kuponi, popusti, ugodnosti, Ljubljana, Maribor, Celje, Kranj, Koper, Novo mesto, slovenski portal'
   );
   setMetaTag('name', 'author', options.author || 'Portalko Skupnost');
-  setMetaTag('name', 'robots', 'index, follow');
+  setMetaTag('name', 'robots', options.robots || 'index, follow');
 
   // 3. GEO Meta Tags (Slovenia & local city/region targeting)
   setMetaTag('name', 'geo.region', DEFAULT_GEO_REGION);

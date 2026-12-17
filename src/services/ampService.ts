@@ -75,7 +75,7 @@ export function stripAmpFromUrl(rawUrl: string): string {
     u.searchParams.delete('amp');
     u.hash = '';
     if (hasProtocol) {
-      return u.toString().replace(/\/$/, '') || u.toString();
+      return u.pathname === '/' ? `${u.origin}/` : (u.toString().replace(/\/$/, '') || u.toString());
     }
     const qs = u.searchParams.toString();
     return `${u.pathname}${qs ? `?${qs}` : ''}`;

@@ -32,7 +32,7 @@ import { useAuth } from './contexts/AuthContext';
 import { scrollToPageTop, scrollToSidebarsTop } from './utils/scrollUtils';
 import { parseSearchQuery, SearchCategory } from './utils/searchUtils';
 import { updatePageSeo } from './utils/seoUtils';
-import { usePageSeo, DEFAULT_PAGE_SEO } from './services/seoSettingsService';
+import { usePageSeo, useTagSeo, resolveTagSeoConfig, DEFAULT_PAGE_SEO } from './services/seoSettingsService';
 import { initAnalyticsNavigationTracker } from './utils/analyticsUtils';
 import { parseUrlPath, buildPostUrl, buildTagUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
 import { openCookieSettingsModal } from './services/cookieConsentService';
@@ -43,6 +43,7 @@ export { VIEW_HASH_MAP };
 export default function App() {
   const { currentUser, confirmEmailWithToken, users } = useAuth();
   const { seoMap } = usePageSeo();
+  const { tagSeoMap } = useTagSeo();
   const role = currentUser?.role || 'guest';
   const [currentView, setCurrentView] = useState<ViewMode>('main');
   const [selectedPostTarget, setSelectedPostTarget] = useState<PostDetailTarget | null>(null);
@@ -280,13 +281,17 @@ export default function App() {
   useEffect(() => {
     if (currentView === 'profile') {
       const name = selectedAuthorProfile?.name || currentUser?.name || 'Uporabnik';
-      const authorUrl = selectedAuthorProfile ? `${window.location.origin}/avtor/${slugify(name)}` : `${window.location.origin}/profil`;
+      const isPublicAuthor = Boolean(selectedAuthorProfile);
+      const authorUrl = isPublicAuthor
+        ? `${window.location.origin}/avtor/${slugify(name)}`
+        : `${window.location.origin}/profil`;
       updatePageSeo({
         title: `Profil uporabnika: ${name} | Portalko`,
         description: `Oglejte si profil, objave, male oglase, dogodke in aktivnosti uporabnika ${name} na slovenskem portalu Portalko.`,
         url: authorUrl,
         canonicalUrl: authorUrl,
         type: 'profile',
+        robots: isPublicAuthor ? 'index, follow' : 'noindex, nofollow',
       });
       return;
     }
@@ -300,14 +305,24 @@ export default function App() {
       const cleanTag = (selectedTag || '').replace(/^#+/, '').trim();
       const tagPath = cleanTag ? buildTagUrl(cleanTag) : '/oznaka';
       const tagUrl = `${window.location.origin}${tagPath}`;
+      const resolvedTagSeo = resolveTagSeoConfig(cleanTag, seoMap, tagSeoMap);
+      const effectiveCanonical = resolvedTagSeo.canonicalUrl || tagUrl;
       updatePageSeo({
-        title: cleanTag ? `Oznaka #${cleanTag} – Objave | Portalko` : 'Oznake | Portalko',
-        description: cleanTag
-          ? `Vse objave iz kategorij Mali oglasi, Dogodki, Blog in Akcije, označene z oznako #${cleanTag} na portalu Portalko.`
-          : 'Brskajte po označenih objavah na portalu Portalko.',
+        title: resolvedTagSeo.metaTitle,
+        description: resolvedTagSeo.metaDescription,
+        keywords: resolvedTagSeo.metaKeywords,
+        image: resolvedTagSeo.ogImage || '/favicon.png',
         url: tagUrl,
-        canonicalUrl: tagUrl,
+        canonicalUrl: effectiveCanonical,
         type: 'website',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          url: effectiveCanonical,
+          name: resolvedTagSeo.metaTitle,
+          description: resolvedTagSeo.metaDescription,
+          inLanguage: 'sl-SI',
+        },
       });
       return;
     }
@@ -319,6 +334,7 @@ export default function App() {
         url: `${window.location.origin}/admin`,
         canonicalUrl: `${window.location.origin}/admin`,
         type: 'website',
+        robots: 'noindex, nofollow',
       });
       return;
     }
@@ -328,10 +344,26 @@ export default function App() {
       return;
     }
 
+    const staticPathnameMap: Record<string, string> = {
+      '/o-nas': 'about',
+      '/pogoji-uporabe': 'terms',
+      '/zasebnost': 'privacy',
+      '/kontakt': 'contact',
+      '/pravila-objavljanja': 'rules',
+    };
+    const normalizedPath =
+      typeof window !== 'undefined'
+        ? (window.location.pathname === '/' ? '/' : window.location.pathname.replace(/\/+$/, '').toLowerCase())
+        : '/';
+    const effectiveSeoKey =
+      currentView === 'main' && staticPathnameMap[normalizedPath]
+        ? staticPathnameMap[normalizedPath]
+        : currentView;
+
     // Lookup dynamic admin configuration or fallback to defaults
-    const pageConfig = seoMap[currentView] || DEFAULT_PAGE_SEO[currentView];
+    const pageConfig = seoMap[effectiveSeoKey] || DEFAULT_PAGE_SEO[effectiveSeoKey];
     if (pageConfig) {
-      const pageUrl = `${window.location.origin}${pageConfig.path === '/' ? '' : pageConfig.path}`;
+      const pageUrl = `${window.location.origin}${pageConfig.path === '/' ? '/' : pageConfig.path}`;
       updatePageSeo({
         title: pageConfig.metaTitle,
         description: pageConfig.metaDescription,
@@ -340,9 +372,10 @@ export default function App() {
         canonicalUrl: pageConfig.canonicalUrl || pageUrl,
         image: pageConfig.ogImage || '/favicon.png',
         type: 'website',
+        robots: currentView === 'saved' ? 'noindex, nofollow' : 'index, follow',
       });
     }
-  }, [currentView, selectedAuthorProfile, selectedTag, currentUser, seoMap]);
+  }, [currentView, selectedAuthorProfile, selectedTag, currentUser, seoMap, tagSeoMap]);
 
   // Global click handler for internal links across the portal
   useEffect(() => {

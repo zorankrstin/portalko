@@ -54,7 +54,7 @@ function toFirestoreCollectionId(colName: OgCollectionName | string): string {
   return colName === "directory" ? "directory_entries" : colName;
 }
 
-async function fetchCollectionDocsRest(colName: OgCollectionName): Promise<CachedOgDoc[]> {
+async function fetchCollectionDocsRest(colName: OgCollectionName | string): Promise<CachedOgDoc[]> {
   try {
     const firestoreCollection = toFirestoreCollectionId(colName);
     const controller = new AbortController();
@@ -224,11 +224,21 @@ export const handler: Handler = async (event) => {
   const portalFallbackImage = await getPortalFallbackImageRest();
   const seoDoc = await fetchSingleDocRest("settings", "seo");
   const pageSeoMap = seoDoc?.pages && typeof seoDoc.pages === "object" ? seoDoc.pages : undefined;
+  const tagSeoMap = seoDoc?.tags && typeof seoDoc.tags === "object" ? seoDoc.tags : undefined;
+  const needsDirectoryCats = targetUrl.toLowerCase().includes("imenik");
+  const dirCatDocs = needsDirectoryCats ? await fetchCollectionDocsRest("directory_categories") : [];
+  const directoryCategories = dirCatDocs.map((d) => ({
+    id: d.id,
+    name: typeof d.data?.name === "string" ? d.data.name : undefined,
+    slug: typeof d.data?.slug === "string" ? d.data.slug : undefined,
+  }));
 
   const lookupDeps = {
     siteUrl: SITE_URL,
     portalFallbackImage,
     pageSeoMap,
+    tagSeoMap,
+    directoryCategories,
     getCollectionDocs: fetchCollectionDocsRest,
     rehydrateShardedDoc: rehydrateShardedDocRest,
     resolveExternalEmbedImage: async (extUrl: string) => {

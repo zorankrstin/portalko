@@ -17,6 +17,7 @@ import {
   OgCollectionName,
   OgLookupDeps,
   ServerPageSeoEntry,
+  ServerTagSeoEntry,
   injectOgTagsIntoSpaHtml,
 } from '../src/services/ogMetaGeneratorService';
 import {
@@ -125,11 +126,12 @@ async function runStaticPrerender() {
     }
   };
 
-  const [postDocs, adDocs, eventDocs, dirDocs, portalSettingsSnap, seoSettingsSnap] = await Promise.all([
+  const [postDocs, adDocs, eventDocs, dirDocs, dirCatDocs, portalSettingsSnap, seoSettingsSnap] = await Promise.all([
     fetchCollection('posts'),
     fetchCollection('ads'),
     fetchCollection('events'),
     fetchCollection('directory_entries'),
+    fetchCollection('directory_categories'),
     db
       ? withTimeout(getDoc(doc(db, 'settings', 'portal')), 4000, null as any).catch(() => null)
       : Promise.resolve(null),
@@ -137,6 +139,12 @@ async function runStaticPrerender() {
       ? withTimeout(getDoc(doc(db, 'settings', 'seo')), 4000, null as any).catch(() => null)
       : Promise.resolve(null),
   ]);
+
+  const directoryCategories = dirCatDocs.map((d) => ({
+    id: d.id,
+    name: typeof d.data?.name === 'string' ? d.data.name : undefined,
+    slug: typeof d.data?.slug === 'string' ? d.data.slug : undefined,
+  }));
 
   const portalData = portalSettingsSnap?.exists?.() ? (portalSettingsSnap.data() as any) : null;
   const portalFallbackImage =
@@ -147,6 +155,8 @@ async function runStaticPrerender() {
   const seoData = seoSettingsSnap?.exists?.() ? (seoSettingsSnap.data() as any) : null;
   const pageSeoMap: Record<string, ServerPageSeoEntry> | undefined =
     seoData?.pages && typeof seoData.pages === 'object' ? seoData.pages : undefined;
+  const tagSeoMap: Record<string, ServerTagSeoEntry> | undefined =
+    seoData?.tags && typeof seoData.tags === 'object' ? seoData.tags : undefined;
 
   const collectionsMap: Record<OgCollectionName, CachedOgDoc[]> = {
     posts: postDocs,
@@ -190,6 +200,8 @@ async function runStaticPrerender() {
     siteUrl: SITE_URL,
     portalFallbackImage,
     pageSeoMap,
+    tagSeoMap,
+    directoryCategories,
     getCollectionDocs: async (colName) => collectionsMap[colName] || [],
     rehydrateShardedDoc,
   };
@@ -207,6 +219,7 @@ async function runStaticPrerender() {
     '/akcije',
     '/blog',
     '/imenik',
+    '/oznaka',
     '/o-nas',
     '/pogoji-uporabe',
     '/zasebnost',
@@ -291,6 +304,14 @@ async function runStaticPrerender() {
   for (const [tagSlug] of topTags) {
     const tagPath = buildTagUrl(tagSlug);
     if (!tagPath.includes('?')) routeSet.add(tagPath);
+  }
+  if (tagSeoMap) {
+    for (const customTagSlug of Object.keys(tagSeoMap)) {
+      const cleanSlug = slugify(customTagSlug);
+      if (!cleanSlug) continue;
+      const tagPath = buildTagUrl(cleanSlug);
+      if (!tagPath.includes('?')) routeSet.add(tagPath);
+    }
   }
 
   const routesToRender = Array.from(routeSet)

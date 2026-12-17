@@ -243,6 +243,8 @@
         "useFallbackForMissingImages": { "type": "boolean" },
         "useFallbackForBrokenImages": { "type": "boolean" },
         "pageSeo": { "type": "object", "description": "Custom per-page SEO titles, H1, H2, descriptions, and keywords" },
+        "pages": { "type": "object", "description": "Per-page SEO overrides keyed by pageId inside settings/seo" },
+        "tags": { "type": "object", "description": "Per-tag (/oznaka/:slug) SEO overrides keyed by tag slug inside settings/seo" },
         "updatedAt": { "type": "string" },
         "updatedBy": { "type": "string", "maxLength": 128 }
       },

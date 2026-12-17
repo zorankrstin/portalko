@@ -643,13 +643,18 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
   // Update dynamic SEO & Person Schema.org for author profile
   useEffect(() => {
     if (!authorProfile.name) return;
-    const authorUrl = `${window.location.origin}/#author-${encodeURIComponent(authorProfile.name.replace(/\s+/g, '_'))}`;
+    const authorSlug = slugify(authorProfile.name);
+    const authorUrl = authorSlug
+      ? `${window.location.origin}/avtor/${authorSlug}`
+      : `${window.location.origin}/profil`;
     updatePageSeo({
       title: `${authorProfile.name} – Profil avtorja | Portalko.net`,
       description: `Oglejte si profil avtorja ${authorProfile.name} (${authorProfile.username}), objavljene članke, male oglase, dogodke in ugodnosti na slovenskem portalu Portalko.net.`,
+      url: authorUrl,
       canonicalUrl: authorUrl,
       image: authorProfile.avatar,
       type: 'profile',
+      robots: authorSlug ? 'index, follow' : 'noindex, nofollow',
       jsonLd: {
         '@context': 'https://schema.org',
         '@type': 'ProfilePage',
