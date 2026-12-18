@@ -1025,8 +1025,8 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
             id="btn-submit-deal"
             className="flex-shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>Dodaj</span>
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
+            <span>Dodaj akcijo</span>
           </button>
         </div>
       </div>

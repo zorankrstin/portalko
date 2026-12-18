@@ -295,7 +295,7 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             onClick={() => openCompose(currentUser?.role === 'registered' ? 'ad' : 'post')}
             className="flex-1 bg-surface-container-low hover:bg-surface-container rounded-xl px-4 py-2.5 text-outline text-body-md font-body-md cursor-pointer transition-colors flex items-center justify-between text-left"
           >
-            <span>{currentUser ? `Kaj bi želeli deliti danes, ${firstName}?` : 'Kaj bi želeli deliti danes? (Delite novico, oglas ali dogodek)...'}</span>
+            <span>{currentUser ? `Kaj bi želeli deliti danes, ${firstName}?` : 'Objavite mali oglas, dogodek, akcijo ali blog zapis...'}</span>
             <Edit2 className="w-[1em] h-[1em] text-outline text-lg shrink-0" aria-hidden="true" />
           </button>
         </div>
@@ -305,29 +305,29 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             onClick={() => openCompose('ad')}
             className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
           >
-            <Store className="w-[1em] h-[1em] text-primary text-base" />
-            <span>Mali oglasi</span>
+            <Store className="w-[1em] h-[1em] text-primary text-base" aria-hidden="true" />
+            <span>Objavi oglas</span>
           </button>
           <button 
             onClick={() => openCompose('deal')}
             className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
           >
-            <Percent className="w-[1em] h-[1em] text-secondary text-base" />
-            <span>Akcije</span>
+            <Percent className="w-[1em] h-[1em] text-secondary text-base" aria-hidden="true" />
+            <span>Dodaj akcijo</span>
           </button>
           <button 
             onClick={() => openCompose('event')}
             className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
           >
-            <Calendar className="w-[1em] h-[1em] text-tertiary-container text-base" />
-            <span>Dogodek</span>
+            <Calendar className="w-[1em] h-[1em] text-tertiary-container text-base" aria-hidden="true" />
+            <span>Objavi dogodek</span>
           </button>
           <button 
             onClick={() => openCompose('post')}
             className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
           >
-            <FileText className="w-[1em] h-[1em] text-primary text-base" />
-            <span>Blog</span>
+            <FileText className="w-[1em] h-[1em] text-primary text-base" aria-hidden="true" />
+            <span>Napiši blog</span>
           </button>
         </div>
       </div>

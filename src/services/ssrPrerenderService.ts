@@ -970,10 +970,23 @@ export async function resolvePrerenderedPublicPage(
       : {}),
   };
 
+  const heroActionsHtml =
+    activeSection === 'main'
+      ? `<nav aria-label="Rubrike portala" class="flex flex-wrap gap-2 mt-4">
+          <a href="/novice" class="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold">Aktualne novice</a>
+          <a href="/mali-oglasi" class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container">Mali oglasi</a>
+          <a href="/dogodki" class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container">Dogodki</a>
+          <a href="/akcije" class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container">Akcije</a>
+          <a href="/blog" class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container">Blog</a>
+          <a href="/imenik" class="px-3 py-1.5 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container">Imenik</a>
+        </nav>`
+      : '';
+
   const sectionHtml = `<section class="flex flex-col gap-3">
     <div class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6">
       <h1 class="text-2xl sm:text-3xl font-extrabold text-on-surface">${escapeText(feedHeading)}</h1>
       <p class="text-sm text-on-surface-variant mt-2 leading-relaxed">${escapeText(feedLead)}</p>
+      ${heroActionsHtml}
     </div>
     ${renderFeedGridHtml(filteredCards)}
   </section>`;
