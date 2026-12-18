@@ -258,6 +258,7 @@ export function EventsCategoryLocationFilter({
                 onSelectTertiaryCategory('all');
               }}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Filtriraj dogodke po zvrsti ali podkategoriji"
               title="Izberi zvrst ali podkategorijo"
             >
               <option value="all">
@@ -279,6 +280,7 @@ export function EventsCategoryLocationFilter({
               value={selectedTertiaryCategory}
               onChange={(e) => onSelectTertiaryCategory(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label={tertiaryConfig.placeholder}
               title={tertiaryConfig.placeholder}
             >
               <option value="all">{tertiaryConfig.label}</option>
@@ -298,6 +300,7 @@ export function EventsCategoryLocationFilter({
               value={selectedRegion}
               onChange={(e) => onSelectRegion(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Filtriraj dogodke po prizorišču, regiji ali kraju"
               title="Izberi prizorišče, regijo ali kraj"
             >
               <option value="all">📍 Vsa prizorišča (Vsa Slovenija)</option>
@@ -326,6 +329,7 @@ export function EventsCategoryLocationFilter({
               value={sortOption}
               onChange={(e) => onSelectSortOption(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Razvrščanje dogodkov"
               title="Razvrščanje dogodkov"
             >
               <option value="newest">Kmalu na sporedu / Najnovejši</option>
@@ -350,9 +354,10 @@ export function EventsCategoryLocationFilter({
                     type="button" 
                     onClick={onClearDates} 
                     className="hover:text-error cursor-pointer"
+                    aria-label="Odstrani filter datumov"
                     title="Odstrani filter datumov"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                 )}
               </span>
@@ -367,9 +372,10 @@ export function EventsCategoryLocationFilter({
                     type="button"
                     onClick={onClearReminders}
                     className="hover:text-error cursor-pointer"
+                    aria-label="Odstrani filter opomnikov"
                     title="Odstrani filter opomnikov"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                 )}
               </span>
@@ -386,9 +392,10 @@ export function EventsCategoryLocationFilter({
                     onSelectTertiaryCategory('all');
                   }} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter kategorije"
                   title="Odstrani filter kategorije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -403,6 +410,7 @@ export function EventsCategoryLocationFilter({
                     onSelectTertiaryCategory('all');
                   }} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter podkategorije"
                   title="Odstrani filter zvrsti"
                 >
                   <X className="w-3 h-3" />
@@ -417,9 +425,10 @@ export function EventsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectTertiaryCategory('all')} 
                   className="hover:text-amber-200 cursor-pointer"
+                  aria-label="Odstrani filter žanra"
                   title="Odstrani filter žanra"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -431,9 +440,10 @@ export function EventsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectRegion('all')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter prizorišča"
                   title="Odstrani filter prizorišča"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -445,9 +455,10 @@ export function EventsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectSortOption('newest')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Ponastavi razvrščanje"
                   title="Ponastavi razvrščanje"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}

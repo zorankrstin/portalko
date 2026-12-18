@@ -238,6 +238,7 @@ export function AdsCategoryLocationFilter({
                 onSelectTertiaryCategory('all');
               }}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Filtriraj oglase po podkategoriji"
               title="Izberi podkategorijo"
             >
               <option value="all">
@@ -259,6 +260,7 @@ export function AdsCategoryLocationFilter({
               value={selectedTertiaryCategory}
               onChange={(e) => onSelectTertiaryCategory(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label={tertiaryConfig.placeholder}
               title={tertiaryConfig.placeholder}
             >
               <option value="all">{tertiaryConfig.label}</option>
@@ -278,6 +280,7 @@ export function AdsCategoryLocationFilter({
               value={selectedRegion}
               onChange={(e) => onSelectRegion(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Filtriraj oglase po regiji ali kraju"
               title="Izberi regijo ali kraj"
             >
               <option value="all">📍 Vsa Slovenija (Vse regije in kraji)</option>
@@ -306,6 +309,7 @@ export function AdsCategoryLocationFilter({
               value={sortOption}
               onChange={(e) => onSelectSortOption(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Razvrščanje oglasov"
               title="Razvrščanje oglasov"
             >
               <option value="newest">Najnovejši oglasi</option>
@@ -332,9 +336,10 @@ export function AdsCategoryLocationFilter({
                     onSelectTertiaryCategory('all');
                   }} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter kategorije"
                   title="Odstrani filter kategorije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -349,9 +354,10 @@ export function AdsCategoryLocationFilter({
                     onSelectTertiaryCategory('all');
                   }} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter podkategorije"
                   title="Odstrani filter podkategorije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -363,9 +369,10 @@ export function AdsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectTertiaryCategory('all')} 
                   className="hover:text-amber-200 cursor-pointer"
+                  aria-label="Odstrani filter znamke ali tipa"
                   title="Odstrani filter znamke / tipa"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -377,9 +384,10 @@ export function AdsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectRegion('all')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter lokacije"
                   title="Odstrani filter lokacije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -391,9 +399,10 @@ export function AdsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectSortOption('newest')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Ponastavi razvrščanje"
                   title="Ponastavi razvrščanje"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}

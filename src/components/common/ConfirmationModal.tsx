@@ -84,9 +84,9 @@ export function ConfirmationModal({
               )}
             </div>
             <div>
-              <h3 id="confirmation-modal-title" className="font-bold text-base text-on-surface leading-tight">
+              <h2 id="confirmation-modal-title" className="font-bold text-base text-on-surface leading-tight">
                 {title}
-              </h3>
+              </h2>
               {itemTypeLabel && (
                 <span className="inline-block px-2 py-0.5 mt-1 rounded text-[10px] font-bold uppercase tracking-wider bg-surface-container text-on-surface-variant">
                   {itemTypeLabel}
@@ -100,8 +100,9 @@ export function ConfirmationModal({
             disabled={isLoading}
             className="p-1.5 text-outline hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors cursor-pointer disabled:opacity-40"
             title="Zapri"
+            aria-label="Zapri potrditveno okno"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

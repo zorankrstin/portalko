@@ -1028,7 +1028,13 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-post-modal-title"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+      onClick={onClose}
+    >
       <div 
         className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full shadow-2xl p-space-lg flex flex-col gap-4 max-h-[92vh] overflow-y-auto border border-surface-container/60"
         onClick={e => e.stopPropagation()}
@@ -1037,7 +1043,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
         <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
           <div className="flex items-center gap-2.5">
             <div>
-              <h2 className="font-headline-sm text-lg font-bold text-on-surface flex items-center gap-2">
+              <h2 id="edit-post-modal-title" className="font-headline-sm text-lg font-bold text-on-surface flex items-center gap-2">
                 <span>Urejanje objave</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-semibold">
                   {getTypeLabel(item.type)}
@@ -1049,10 +1055,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
             </div>
           </div>
           <button 
+            type="button"
             onClick={onClose}
+            aria-label="Zapri urejanje objave"
             className="p-1.5 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -1172,8 +1180,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
             {status === 'rejected' && (
               <div className="flex flex-col gap-1 mt-1">
-                <label className="text-[11px] text-error font-medium">Razlog za umik/zavrnitev (viden avtorju):</label>
+                <label htmlFor="edit-rejection-reason" className="text-[11px] text-error font-medium">Razlog za umik/zavrnitev (viden avtorju):</label>
                 <input
+                  id="edit-rejection-reason"
                   type="text"
                   value={rejectionReason}
                   onChange={e => setRejectionReason(e.target.value)}
@@ -1231,8 +1240,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
           {/* Title */}
           <div className="flex flex-col gap-1.5">
-            <label className="font-label-caps uppercase font-semibold text-outline">Naslov objave</label>
+            <label htmlFor="edit-post-title" className="font-label-caps uppercase font-semibold text-outline">Naslov objave</label>
             <input
+              id="edit-post-title"
               type="text"
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -1245,10 +1255,11 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           {/* Subtitle (H2) - Optional */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-label-caps uppercase font-semibold text-outline">Podnaslov (H2)</label>
+              <label htmlFor="edit-post-subtitle" className="font-label-caps uppercase font-semibold text-outline">Podnaslov (H2)</label>
               <span className="text-[11px] text-outline font-normal">Izbirno</span>
             </div>
             <input
+              id="edit-post-subtitle"
               type="text"
               value={subtitle}
               onChange={e => setSubtitle(e.target.value)}
@@ -1261,7 +1272,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           <div className="p-3.5 bg-surface-container-low/70 rounded-xl border border-surface-container flex flex-col gap-3">
             <div className="flex items-center justify-between border-b border-surface-container/60 pb-2">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
+                <Sparkles className="w-4 h-4 text-primary" aria-hidden="true" />
                 <span className="text-xs font-bold text-on-surface">
                   3-stopenjska kategorizacija objave
                 </span>
@@ -1274,14 +1285,15 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* 1. stopnja: Category Select */}
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+                <label htmlFor="edit-post-category" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-primary" />
+                    <Layers className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>1. Glavna kategorija *</span>
                   </span>
                   <span className="text-[10px] font-mono bg-primary/10 text-primary px-1.5 py-0.2 rounded font-semibold">Značka</span>
                 </label>
                 <select
+                  id="edit-post-category"
                   value={category}
                   onChange={e => {
                     const newCat = e.target.value;
@@ -1310,14 +1322,15 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
               {/* 2. stopnja: Subcategory Select */}
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+                <label htmlFor="edit-post-subcategory" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-primary" />
+                    <Tag className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>2. Podkategorija</span>
                   </span>
                   <span className="text-[10px] text-outline">1. spustni filter</span>
                 </label>
                 <select
+                  id="edit-post-subcategory"
                   value={subcategory}
                   onChange={e => {
                     setSubcategory(e.target.value);
@@ -1344,9 +1357,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
             {/* 3. stopnja: Znamka / Tip / Trgovec / Žanr / Destinacija (Combobox & Quick Select Chips) */}
             <div className="flex flex-col gap-1.5 pt-2 border-t border-surface-container/60">
-              <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+              <label htmlFor="edit-post-tertiary" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-primary font-bold">
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{tertiaryConfig.label}</span>
                 </span>
                 <span className="text-[10px] text-outline">2. spustni filter</span>
@@ -1354,6 +1367,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
               <div className="relative">
                 <input
+                  id="edit-post-tertiary"
                   type="text"
                   list="edit-tertiary-options-datalist"
                   value={thirdLevelCategory}
@@ -1366,9 +1380,10 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                     type="button"
                     onClick={() => setThirdLevelCategory('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-0.5"
+                    aria-label="Počisti izbiro"
                     title="Počisti"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 )}
                 <datalist id="edit-tertiary-options-datalist">
@@ -1413,8 +1428,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
             <div className="grid grid-cols-1 gap-3">
               {isDeal ? (
                 <div className="flex flex-col gap-1.5">
-                  <label className="font-label-caps uppercase font-semibold text-outline">Glavna cena / Popust</label>
+                  <label htmlFor="edit-deal-main-price" className="font-label-caps uppercase font-semibold text-outline">Glavna cena / Popust</label>
                   <input
+                    id="edit-deal-main-price"
                     type="text"
                     value={newPrice || price}
                     onChange={e => {
@@ -1427,8 +1443,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 </div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  <label className="font-label-caps uppercase font-semibold text-outline">Cena</label>
+                  <label htmlFor="edit-ad-price" className="font-label-caps uppercase font-semibold text-outline">Cena</label>
                   <input
+                    id="edit-ad-price"
                     type="text"
                     value={price}
                     onChange={e => setPrice(e.target.value)}
@@ -1445,7 +1462,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
             <div className="flex flex-col gap-3 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-secondary" />
+                  <Tag className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                   <span>Podrobnosti ugodnosti (Ugodnosti & Popusti)</span>
                 </span>
                 <span className="text-[10px] text-outline font-semibold">Cene in veljavnost</span>
@@ -1453,10 +1470,11 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-outline flex items-center gap-1">
+                  <label htmlFor="edit-old-price" className="text-xs font-semibold text-outline flex items-center gap-1">
                     <span className="line-through">Stara cena</span>
                   </label>
                   <input
+                    id="edit-old-price"
                     type="text"
                     value={oldPrice}
                     onChange={e => setOldPrice(e.target.value)}
@@ -1467,11 +1485,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-secondary flex items-center gap-1">
-                    <TrendingDown className="w-3.5 h-3.5" />
+                  <label htmlFor="edit-new-price" className="text-xs font-semibold text-secondary flex items-center gap-1">
+                    <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Nova cena</span>
                   </label>
                   <input
+                    id="edit-new-price"
                     type="text"
                     value={newPrice}
                     onChange={e => {
@@ -1485,11 +1504,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-primary" />
+                  <label htmlFor="edit-start-date" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>Datum začetka akcije (Start date)</span>
                   </label>
                   <input
+                    id="edit-start-date"
                     type="date"
                     value={startDate}
                     onChange={e => setStartDate(e.target.value)}
@@ -1501,11 +1521,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-primary" />
+                  <label htmlFor="edit-expiration-date" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>Datum poteka akcije (Expiration date)</span>
                   </label>
                   <input
+                    id="edit-expiration-date"
                     type="date"
                     value={expirationDate}
                     onChange={e => setExpirationDate(e.target.value)}
@@ -1519,11 +1540,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-surface-container/60">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-outline flex items-center gap-1">
-                    <Percent className="w-3.5 h-3.5 text-primary" />
+                  <label htmlFor="edit-discount" className="text-xs font-semibold text-outline flex items-center gap-1">
+                    <Percent className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>Popust (% ali opis)</span>
                   </label>
                   <input
+                    id="edit-discount"
                     type="text"
                     value={discount}
                     onChange={e => setDiscount(e.target.value)}
@@ -1533,8 +1555,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-outline">Koda kupona</label>
+                  <label htmlFor="edit-promo-code" className="text-xs font-semibold text-outline">Koda kupona</label>
                   <input
+                    id="edit-promo-code"
                     type="text"
                     value={promoCode}
                     onChange={e => setPromoCode(e.target.value.toUpperCase())}
@@ -1544,8 +1567,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-outline">Povezava do ponudbe</label>
+                  <label htmlFor="edit-deal-link" className="text-xs font-semibold text-outline">Povezava do ponudbe</label>
                   <input
+                    id="edit-deal-link"
                     type="url"
                     value={dealLink}
                     onChange={e => setDealLink(e.target.value)}
@@ -1563,17 +1587,17 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
               <div className="flex items-center justify-between pb-2 border-b border-surface-container/60">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <CalendarDays className="w-4 h-4" />
+                    <CalendarDays className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                       <span>Termini, ure & lokacije dogodka</span>
                       {eventSchedules.length > 1 && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
                           {eventSchedules.length} terminov
                         </span>
                       )}
-                    </h4>
+                    </h3>
                     <p className="text-[11px] text-outline">
                       Vnesite več datumov, različne lokacije/mesta (npr. gledališka predstava v različnih mestih) ali več ur na isti dan.
                     </p>
@@ -1618,11 +1642,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-primary" />
+                        <label htmlFor={`edit-slot-date-${slot.id}`} className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>Datum *</span>
                         </label>
                         <input 
+                          id={`edit-slot-date-${slot.id}`}
                           type="date" 
                           value={slot.date}
                           onChange={e => handleDateChange(slot.id, e.target.value)}
@@ -1631,11 +1656,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-semibold text-outline flex items-center gap-1">
-                          <Tag className="w-3 h-3" />
+                        <label htmlFor={`edit-slot-label-${slot.id}`} className="text-[11px] font-semibold text-outline flex items-center gap-1">
+                          <Tag className="w-3 h-3" aria-hidden="true" />
                           <span>Opis termina (neobvezno)</span>
                         </label>
                         <input 
+                          id={`edit-slot-label-${slot.id}`}
                           type="text" 
                           value={slot.label || ''}
                           onChange={e => handleSlotLabelChange(slot.id, e.target.value)}
@@ -1647,8 +1673,8 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                       {/* Slot Location Input for different towns/venues */}
                       <div className="flex flex-col gap-1 sm:col-span-2">
                         <div className="flex items-center justify-between">
-                          <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-secondary" />
+                          <label htmlFor={`edit-slot-loc-${slot.id}`} className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-secondary" aria-hidden="true" />
                             <span>Lokacija / Mesto za ta datum (neobvezno)</span>
                           </label>
                           {location && (
@@ -1663,6 +1689,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                           )}
                         </div>
                         <input 
+                          id={`edit-slot-loc-${slot.id}`}
                           type="text" 
                           value={slot.location || ''}
                           onChange={e => handleSlotLocationChange(slot.id, e.target.value)}
@@ -1675,16 +1702,16 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                     {/* Hours */}
                     <div className="flex flex-col gap-1.5 pt-1">
                       <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-primary" />
+                        <span className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>Ure na ta dan (24h format):</span>
-                        </label>
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleAddTime(slot.id)}
                           className="text-[11px] font-semibold text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3 h-3" aria-hidden="true" />
                           <span>Dodaj še eno uro</span>
                         </button>
                       </div>
@@ -1695,6 +1722,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                             <input 
                               type="time" 
                               step="60"
+                              aria-label={`Ura ${tIdx + 1} za termin ${sIdx + 1}`}
                               value={t}
                               onChange={e => handleTimeChange(slot.id, tIdx, e.target.value)}
                               placeholder="20:00"
@@ -1705,9 +1733,10 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                                 type="button"
                                 onClick={() => handleRemoveTime(slot.id, tIdx)}
                                 className="p-1 rounded text-outline hover:text-error hover:bg-error/10 transition-colors cursor-pointer"
+                                aria-label="Odstrani to uro"
                                 title="Odstrani to uro"
                               >
-                                <X className="w-3 h-3" />
+                                <X className="w-3 h-3" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -1762,11 +1791,12 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
               {/* Ticket URL */}
               <div className="flex flex-col gap-1.5 pt-2 border-t border-surface-container/60">
-                <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-amber-500" />
+                <label htmlFor="edit-ticket-url" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
                   <span>Povezava za nakup vstopnic (opcijsko)</span>
                 </label>
                 <input
+                  id="edit-ticket-url"
                   type="url"
                   value={ticketUrl}
                   onChange={e => setTicketUrl(e.target.value)}
@@ -1780,7 +1810,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           {/* Location */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-label-caps uppercase font-semibold text-outline">
+              <label htmlFor="edit-post-location" className="font-label-caps uppercase font-semibold text-outline">
                 {isDeal ? 'Lokacija (neobvezno – za spletne ugodnosti pustite prazno)' : 'Lokacija (opcijsko)'}
               </label>
               {isDeal && location.trim() && (
@@ -1794,6 +1824,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
               )}
             </div>
             <input
+              id="edit-post-location"
               type="text"
               value={location}
               onChange={e => setLocation(e.target.value)}
@@ -1805,13 +1836,14 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           {/* Tags (Oznake) */}
           <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
             <div className="flex items-center justify-between">
-              <label className="font-label-caps uppercase font-semibold text-outline flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-primary" />
+              <label htmlFor="edit-post-tags" className="font-label-caps uppercase font-semibold text-outline flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                 <span>Oznake (Tagi) & Ključne besede</span>
               </label>
               <span className="text-[10px] text-outline font-medium">Ločite z vejico (npr. novice, popusti, tehnika)</span>
             </div>
             <input
+              id="edit-post-tags"
               type="text"
               value={tagsString}
               onChange={e => setTagsString(e.target.value)}
@@ -1837,7 +1869,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           {/* Image */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <label className="font-label-caps uppercase font-semibold text-outline">Naslovna slika</label>
+              <span className="font-label-caps uppercase font-semibold text-outline">Naslovna slika</span>
               <div className="flex items-center gap-1 bg-surface-container p-0.5 rounded-lg text-[11px]">
                 <button
                   type="button"
@@ -1869,6 +1901,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                 <input
                   type="file"
                   accept="image/*"
+                  aria-label="Naloži novo naslovno sliko"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
@@ -1905,6 +1938,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
             ) : (
               <input
                 type="url"
+                aria-label="Spletni naslov naslovne slike"
                 value={imageUrl}
                 onChange={e => {
                   if (pendingBlobUrlRef.current) {
@@ -2034,9 +2068,10 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                       type="button"
                       onClick={() => setExistingAttachments(prev => prev.filter((_, i) => i !== idx))}
                       className="p-1 text-outline hover:text-error rounded transition-colors cursor-pointer shrink-0"
+                      aria-label={`Odstrani prilogo ${att.name}`}
                       title="Odstrani prilogo"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -2047,7 +2082,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <FileText className="w-3.5 h-3.5 text-secondary shrink-0" />
+                        <FileText className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
                         <span className="font-medium text-on-surface truncate">{att.name}</span>
                         <span className="text-[10px] text-outline shrink-0">({formatBytesSlovenian(att.size)})</span>
                         {att.uploadStatus === 'uploading' && (
@@ -2068,9 +2103,10 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                         onClick={() => setPendingAttachments(prev => prev.filter((_, i) => i !== idx))}
                         disabled={isSubmitting}
                         className="p-1 text-outline hover:text-error rounded transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                        aria-label={`Odstrani datoteko ${att.name}`}
                         title="Odstrani datoteko"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                     {att.uploadStatus === 'uploading' && (
@@ -2099,11 +2135,11 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
           {/* Vdelana vsebina / Video / Družbena omrežja */}
           <div className="flex flex-col gap-2 pt-2 border-t border-surface-container-low">
-            <label className="font-label-caps uppercase font-semibold text-outline flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Share2 className="w-3.5 h-3.5 text-secondary" />
+            <div className="flex items-center justify-between">
+              <label htmlFor="edit-post-embed" className="font-label-caps uppercase font-semibold text-outline flex items-center gap-1.5">
+                <Share2 className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                 <span>Vdelana vsebina z družbenih omrežij ali video</span>
-              </span>
+              </label>
               <div className="flex items-center gap-2">
                 {embedCode.trim() && (
                   <button
@@ -2112,7 +2148,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                     className="text-[11px] text-error hover:bg-error/15 font-bold flex items-center gap-1 cursor-pointer bg-error/10 px-2.5 py-0.5 rounded-md transition-colors"
                     title="Popolnoma odstrani in izbriši vdelano vsebino (embed)"
                   >
-                    <Trash2 className="w-3 h-3 text-error" />
+                    <Trash2 className="w-3 h-3 text-error" aria-hidden="true" />
                     <span>Izbriši embed</span>
                   </button>
                 )}
@@ -2120,8 +2156,9 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
                   YouTube, Shorts, Reels, TikTok ali &lt;iframe&gt;
                 </span>
               </div>
-            </label>
+            </div>
             <textarea
+              id="edit-post-embed"
               rows={2}
               value={embedCode}
               onChange={(e) => setEmbedCode(e.target.value)}

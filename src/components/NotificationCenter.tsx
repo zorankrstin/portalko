@@ -138,8 +138,9 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
         }`} 
         type="button"
         title="Obvestila v realnem času (odgovori na objave in komentarje)"
-        aria-label="Center obvestil"
+        aria-label={unreadCount > 0 ? `Center obvestil (${unreadCount} neprebranih)` : 'Center obvestil'}
         aria-expanded={isOpen}
+        aria-haspopup="true"
       >
         {/* Subtle radial expanding wave/pulse on new notification */}
         <AnimatePresence>
@@ -197,6 +198,7 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
           {unreadCount > 0 && (
             <motion.span
               key="unread-count-badge"
+              aria-hidden="true"
               initial={{ scale: 0, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0, opacity: 0 }}
@@ -241,21 +243,24 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
               </button>
               {unreadCount > 0 && (
                 <button 
+                  type="button"
                   onClick={markAllAsRead}
                   className="flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-container transition-colors cursor-pointer"
                   title="Označi vsa obvestila kot prebrana"
                 >
-                  <CheckCheck className="w-3.5 h-3.5" />
+                  <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Prebrano</span>
                 </button>
               )}
               {notifications.length > 0 && (
                 <button
+                  type="button"
                   onClick={clearAll}
                   className="p-1 rounded text-outline hover:text-error transition-colors cursor-pointer"
+                  aria-label="Počisti vsa obvestila"
                   title="Počisti vsa obvestila"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -348,45 +353,49 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
               filteredNotifications.map((notif, idx) => (
                 <div 
                   key={`notif-${notif.id}-${idx}`} 
-                  onClick={() => handleNotificationClick(notif)}
-                  className={`flex gap-3 p-3 sm:p-3.5 hover:bg-surface-container-low transition-colors cursor-pointer group relative ${
+                  className={`flex items-start gap-1 hover:bg-surface-container-low transition-colors group relative ${
                     notif.read ? 'opacity-75 bg-transparent' : 'bg-primary/5'
                   }`}
                 >
-                  <div className="mt-0.5 flex-shrink-0 w-8 h-8 rounded-full bg-surface-container flex items-center justify-center">
-                    {getIcon(notif.type)}
-                  </div>
-                  <div className="flex-1 min-w-0 pr-4">
-                    <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <h4 className={`text-xs truncate ${notif.read ? 'text-on-surface-variant font-medium' : 'text-on-surface font-bold'}`}>
-                        {notif.title}
-                      </h4>
-                      <span className="text-[10px] text-outline whitespace-nowrap">{formatRelativeTime(notif.timestamp)}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleNotificationClick(notif)}
+                    className="flex-1 flex gap-3 p-3 sm:p-3.5 pr-1 text-left cursor-pointer min-w-0"
+                  >
+                    <div className="mt-0.5 flex-shrink-0 w-8 h-8 rounded-full bg-surface-container flex items-center justify-center" aria-hidden="true">
+                      {getIcon(notif.type)}
                     </div>
-                    <p className="font-body-sm text-[11px] text-on-surface-variant line-clamp-2 leading-relaxed">
-                      {notif.description}
-                    </p>
-                    {notif.target && (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-primary font-bold mt-1 group-hover:underline">
-                        <span>Poglej objavo</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </span>
-                    )}
-                  </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <span className={`text-xs truncate ${notif.read ? 'text-on-surface-variant font-medium' : 'text-on-surface font-bold'}`}>
+                          {notif.title}
+                        </span>
+                        <span className="text-[10px] text-outline whitespace-nowrap">{formatRelativeTime(notif.timestamp)}</span>
+                      </div>
+                      <p className="font-body-sm text-[11px] text-on-surface-variant line-clamp-2 leading-relaxed">
+                        {notif.description}
+                      </p>
+                      {notif.target && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-primary font-bold mt-1 group-hover:underline">
+                          <span>Poglej objavo</span>
+                          <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
 
-                  {!notif.read && (
-                    <div className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0"></div>
-                  )}
+                    {!notif.read && (
+                      <span className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0" aria-label="Neprebrano" />
+                    )}
+                  </button>
 
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      clearNotification(notif.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-outline hover:text-error transition-opacity absolute right-2 top-2"
+                    type="button"
+                    onClick={() => clearNotification(notif.id)}
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 m-2 text-outline hover:text-error transition-opacity shrink-0 cursor-pointer rounded-lg"
+                    aria-label={`Odstrani obvestilo: ${notif.title}`}
                     title="Odstrani obvestilo"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ))

@@ -251,15 +251,16 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
         className="bg-surface-container-lowest w-full max-w-2xl rounded-2xl shadow-2xl border border-surface-container flex flex-col max-h-[92vh] overflow-hidden animate-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
+        aria-labelledby="promotion-modal-title"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-surface-container flex items-center justify-between bg-gradient-to-r from-amber-500/10 via-surface-container-low to-surface-container-low">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface flex items-center gap-2">
+              <h2 id="promotion-modal-title" className="font-headline-sm text-base sm:text-lg font-bold text-on-surface flex items-center gap-2">
                 <span>Izpostavitev objave na vrhu (PROMO / OGLAS)</span>
               </h2>
               <p className="text-xs text-outline line-clamp-1">
@@ -268,11 +269,12 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
-            aria-label="Zapri"
+            aria-label="Zapri okno za izpostavitev"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -376,16 +378,17 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
           {/* 2. Target Section & Category / Subcategory */}
           <div className="space-y-3 bg-surface-container-low/50 p-3.5 rounded-xl border border-surface-container">
-            <label className="font-bold text-on-surface block text-xs flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-primary" />
+            <span className="font-bold text-on-surface block text-xs flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>2. Ciljanje prikaza (Glavni razdelek, Kategorija, Podkategorija)</span>
-            </label>
+            </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Target Section */}
               <div>
-                <span className="text-[11px] font-semibold text-outline block mb-1">Glavni razdelek:</span>
+                <label htmlFor="promo-target-section" className="text-[11px] font-semibold text-outline block mb-1">Glavni razdelek:</label>
                 <select
+                  id="promo-target-section"
                   value={targetSection}
                   onChange={(e) => {
                     const sec = e.target.value as PromotionTargetSection;
@@ -405,8 +408,9 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
               {/* Target Category */}
               <div>
-                <span className="text-[11px] font-semibold text-outline block mb-1">Ciljna kategorija:</span>
+                <label htmlFor="promo-target-category" className="text-[11px] font-semibold text-outline block mb-1">Ciljna kategorija:</label>
                 <select
+                  id="promo-target-category"
                   value={targetCategory}
                   onChange={(e) => {
                     setTargetCategory(e.target.value);
@@ -425,8 +429,9 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
               {/* Target Subcategory */}
               <div>
-                <span className="text-[11px] font-semibold text-outline block mb-1">Ciljna podkategorija:</span>
+                <label htmlFor="promo-target-subcategory" className="text-[11px] font-semibold text-outline block mb-1">Ciljna podkategorija:</label>
                 <select
+                  id="promo-target-subcategory"
                   value={targetSubcategory}
                   onChange={(e) => setTargetSubcategory(e.target.value)}
                   disabled={!activeCategoryObj || !activeCategoryObj.subcategories || activeCategoryObj.subcategories.length === 0}
@@ -498,10 +503,11 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
             ) : (
               <div className="p-3.5 rounded-xl border border-surface-container bg-surface-container-lowest flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
-                  <span className="font-bold text-xs text-on-surface block">Točen datum izteka izpostavitve:</span>
+                  <label htmlFor="promo-custom-expiry-date" className="font-bold text-xs text-on-surface block">Točen datum izteka izpostavitve:</label>
                   <span className="text-[11px] text-outline">Objava bo izpostavljena na prvem mestu do konca izbranega dneva.</span>
                 </div>
                 <input
+                  id="promo-custom-expiry-date"
                   type="date"
                   min={new Date().toISOString().split('T')[0]}
                   value={customExpiryDate}
@@ -584,10 +590,11 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
                 <div className="space-y-2">
                   <div>
-                    <label className="text-[11px] font-semibold text-outline block mb-1">
+                    <label htmlFor="promo-card-name" className="text-[11px] font-semibold text-outline block mb-1">
                       Ime in priimek na kartici
                     </label>
                     <input
+                      id="promo-card-name"
                       type="text"
                       value={cardName}
                       onChange={(e) => setCardName(e.target.value)}
@@ -597,12 +604,13 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-outline block mb-1">
+                    <label htmlFor="promo-card-number" className="text-[11px] font-semibold text-outline block mb-1">
                       Številka kartice (Visa, Mastercard, Maestro)
                     </label>
                     <div className="relative">
-                      <CreditCard className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <CreditCard className="w-4 h-4 text-outline absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       <input
+                        id="promo-card-number"
                         type="text"
                         value={cardNumber}
                         onChange={(e) => {
@@ -618,10 +626,11 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[11px] font-semibold text-outline block mb-1">
+                      <label htmlFor="promo-card-expiry" className="text-[11px] font-semibold text-outline block mb-1">
                         Veljavnost (MM/LL)
                       </label>
                       <input
+                        id="promo-card-expiry"
                         type="text"
                         value={cardExpiry}
                         onChange={(e) => {
@@ -636,10 +645,11 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-outline block mb-1">
+                      <label htmlFor="promo-card-cvc" className="text-[11px] font-semibold text-outline block mb-1">
                         CVC / CVV
                       </label>
                       <input
+                        id="promo-card-cvc"
                         type="password"
                         maxLength={4}
                         value={cardCvc}

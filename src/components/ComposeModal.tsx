@@ -1295,21 +1295,29 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="compose-modal-title"
+      className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+    >
       <div 
         className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full shadow-2xl p-space-lg flex flex-col gap-space-md max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
-          <h2 className="font-headline-sm text-lg font-bold text-on-surface flex items-center gap-2">
+          <h2 id="compose-modal-title" className="font-headline-sm text-lg font-bold text-on-surface flex items-center gap-2">
             <span>Nova objava</span>
             <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-primary/10 text-primary">Kategorizirano</span>
           </h2>
           <button 
+            type="button"
             onClick={onClose}
+            aria-label="Zapri okno za novo objavo"
             className="p-1 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer"
           >
-            <X className="w-[1em] h-[1em] text-2xl" />
+            <X className="w-[1em] h-[1em] text-2xl" aria-hidden="true" />
           </button>
         </div>
 
@@ -1418,14 +1426,15 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           {/* Section / Post Type selector */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-label-caps text-xs text-outline uppercase tracking-wider">Vrsta objave</label>
+              <label htmlFor="compose-post-type" className="font-label-caps text-xs text-outline uppercase tracking-wider">Vrsta objave</label>
               {!canPostCurrentType && !isGuestOrUnauth && (
                 <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Zahteva status Preverjen uporabnik
+                  <Lock className="w-3 h-3" aria-hidden="true" /> Zahteva status Preverjen uporabnik
                 </span>
               )}
             </div>
             <select 
+              id="compose-post-type"
               value={postType}
               onChange={(e) => setPostType(e.target.value as PostType)}
               className="bg-surface-container-low text-on-surface font-label-md text-sm px-3 py-2.5 rounded-lg border border-transparent focus:outline-none focus:border-primary cursor-pointer"
@@ -1459,6 +1468,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           <div className="flex flex-col gap-1.5">
             <input 
               type="text" 
+              aria-label="Naslov objave"
               value={title}
               onChange={e => setTitle(e.target.value)}
               placeholder="Naslov objave..."
@@ -1469,12 +1479,13 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           {/* Subtitle component (H2) positioned below the title (optional) */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-on-surface-variant">
+              <label htmlFor="compose-subtitle" className="text-xs font-semibold text-on-surface-variant">
                 Podnaslov (H2)
               </label>
               <span className="text-[10px] text-outline">Izbirno</span>
             </div>
             <input 
+              id="compose-subtitle"
               type="text" 
               value={subtitle}
               onChange={e => setSubtitle(e.target.value)}
@@ -1500,14 +1511,15 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* 1. stopnja: Category Select */}
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+                <label htmlFor="compose-category" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-primary" />
+                    <Layers className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>1. Glavna kategorija *</span>
                   </span>
                   <span className="text-[10px] font-mono bg-primary/10 text-primary px-1.5 py-0.2 rounded font-semibold">Značka</span>
                 </label>
                 <select
+                  id="compose-category"
                   value={selectedCategoryId}
                   onChange={e => handleCategoryChange(e.target.value)}
                   className="bg-surface-container-lowest px-3 py-2 rounded-lg text-xs font-semibold text-on-surface border border-surface-container focus:outline-none focus:border-primary cursor-pointer"
@@ -1522,14 +1534,15 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
               {/* 2. stopnja: Subcategory Select */}
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+                <label htmlFor="compose-subcategory" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-primary" />
+                    <Tag className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>2. Podkategorija</span>
                   </span>
                   <span className="text-[10px] text-outline">1. spustni filter</span>
                 </label>
                 <select
+                  id="compose-subcategory"
                   value={selectedSubcategoryId}
                   onChange={e => {
                     setSelectedSubcategoryId(e.target.value);
@@ -1553,9 +1566,9 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
             {/* 3. stopnja: Znamka / Tip / Trgovec / Žanr (Combobox & Quick Select Chips) */}
             <div className="flex flex-col gap-1.5 pt-2 border-t border-surface-container/60">
-              <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+              <label htmlFor="compose-tertiary" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-primary font-bold">
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{tertiaryConfig.label}</span>
                 </span>
                 <span className="text-[10px] text-outline">2. spustni filter</span>
@@ -1563,6 +1576,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
               <div className="relative">
                 <input
+                  id="compose-tertiary"
                   type="text"
                   list="tertiary-options-datalist"
                   value={selectedTertiaryCategory}
@@ -1575,9 +1589,10 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                     type="button"
                     onClick={() => setSelectedTertiaryCategory('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface p-0.5"
+                    aria-label="Počisti izbiro"
                     title="Počisti"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 )}
                 <datalist id="tertiary-options-datalist">
@@ -1659,9 +1674,9 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+                  <label htmlFor="compose-region" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-primary" />
+                      <Globe className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                       <span>Regija (Slovenija)</span>
                     </span>
                     {postType === 'deal' && (
@@ -1669,6 +1684,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                     )}
                   </label>
                   <select
+                    id="compose-region"
                     value={selectedRegion}
                     onChange={e => {
                       setSelectedRegion(e.target.value);
@@ -1690,9 +1706,9 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
+                  <label htmlFor="compose-location" className="text-xs font-semibold text-on-surface-variant flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-primary" />
+                      <MapPin className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                       <span>
                         {postType === 'event' 
                           ? 'Točen kraj / prizorišče' 
@@ -1720,6 +1736,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                   ) : (
                     <>
                       <input
+                        id="compose-location"
                         type="text"
                         list="slovenia-city-datalist"
                         value={location}
@@ -1781,8 +1798,9 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           {/* Type-specific inputs */}
           {postType === 'ad' && (
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-outline">Cena predmeta / nepremičnine</label>
+              <label htmlFor="compose-price" className="text-xs font-semibold text-outline">Cena predmeta / nepremičnine</label>
               <input 
+                id="compose-price"
                 type="text" 
                 value={price}
                 onChange={e => setPrice(e.target.value)}
@@ -1796,7 +1814,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
             <div className="flex flex-col gap-3 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-secondary" />
+                  <Tag className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                   <span>Podrobnosti ugodnosti in popusta</span>
                 </span>
                 <span className="text-[10px] text-outline font-medium">Ugodnosti & Popusti</span>
@@ -1805,11 +1823,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               {/* Old price & New price */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                  <label htmlFor="compose-old-price" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
                     <span className="line-through text-outline">Stara cena</span>
                     <span>Stara cena (redna cena)</span>
                   </label>
                   <input 
+                    id="compose-old-price"
                     type="text" 
                     value={oldPrice}
                     onChange={e => handlePriceChange('old', e.target.value)}
@@ -1820,11 +1839,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-secondary flex items-center gap-1.5">
-                    <TrendingDown className="w-3.5 h-3.5 text-secondary" />
+                  <label htmlFor="compose-new-price" className="text-xs font-semibold text-secondary flex items-center gap-1.5">
+                    <TrendingDown className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                     <span>Nova cena (znižana cena)</span>
                   </label>
                   <input 
+                    id="compose-new-price"
                     type="text" 
                     value={newPrice}
                     onChange={e => handlePriceChange('new', e.target.value)}
@@ -1838,11 +1858,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               {/* Dates: Datum začetka akcije & Datum poteka akcije */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-primary" />
+                  <label htmlFor="compose-start-date" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>Datum začetka akcije (Start date)</span>
                   </label>
                   <input 
+                    id="compose-start-date"
                     type="date" 
                     value={startDate}
                     onChange={e => setStartDate(e.target.value)}
@@ -1854,11 +1875,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-primary" />
+                  <label htmlFor="compose-expiration-date" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>Datum poteka akcije (Expiration date)</span>
                   </label>
                   <input 
+                    id="compose-expiration-date"
                     type="date" 
                     value={expirationDate}
                     onChange={e => setExpirationDate(e.target.value)}
@@ -1873,11 +1895,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               {/* Discount & Promo Code */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                    <Percent className="w-3.5 h-3.5 text-primary" />
+                  <label htmlFor="compose-discount" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                    <Percent className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     <span>Višina popusta (% ali opis)</span>
                   </label>
                   <input 
+                    id="compose-discount"
                     type="text" 
                     value={discount}
                     onChange={e => setDiscount(e.target.value)}
@@ -1888,11 +1911,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-outline" />
+                  <label htmlFor="compose-promo-code" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
                     <span>Koda kupona (če obstaja)</span>
                   </label>
                   <input 
+                    id="compose-promo-code"
                     type="text" 
                     value={promoCode}
                     onChange={e => setPromoCode(e.target.value.toUpperCase())}
@@ -1904,11 +1928,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
               {/* Deal link */}
               <div className="flex flex-col gap-1 pt-1 border-t border-surface-container/60">
-                <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                  <ExternalLink className="w-3.5 h-3.5 text-outline" />
+                <label htmlFor="compose-deal-link" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                  <ExternalLink className="w-3.5 h-3.5 text-outline" aria-hidden="true" />
                   <span>Povezava do ugodnosti / trgovine</span>
                 </label>
                 <input 
+                  id="compose-deal-link"
                   type="url" 
                   value={dealLink}
                   onChange={e => setDealLink(e.target.value)}
@@ -1925,17 +1950,17 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               <div className="flex items-center justify-between pb-2 border-b border-surface-container/60">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <CalendarDays className="w-4 h-4" />
+                    <CalendarDays className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                       <span>Termini, ure & lokacije dogodka</span>
                       {eventSchedules.length > 1 && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
                           {eventSchedules.length} terminov
                         </span>
                       )}
-                    </h4>
+                    </h3>
                     <p className="text-[11px] text-outline">
                       Vnesite več datumov, različne lokacije/mesta (npr. gledališka predstava v različnih mestih) ali več ur na isti dan.
                     </p>
@@ -1983,11 +2008,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {/* Date Input */}
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-primary" />
+                        <label htmlFor={`compose-slot-date-${slot.id}`} className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>Datum *</span>
                         </label>
                         <input 
+                          id={`compose-slot-date-${slot.id}`}
                           type="date" 
                           value={slot.date}
                           onChange={e => handleDateChange(slot.id, e.target.value)}
@@ -1997,11 +2023,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
                       {/* Optional slot note */}
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] font-semibold text-outline flex items-center gap-1">
-                          <Tag className="w-3 h-3" />
+                        <label htmlFor={`compose-slot-label-${slot.id}`} className="text-[11px] font-semibold text-outline flex items-center gap-1">
+                          <Tag className="w-3 h-3" aria-hidden="true" />
                           <span>Opis termina (neobvezno)</span>
                         </label>
                         <input 
+                          id={`compose-slot-label-${slot.id}`}
                           type="text" 
                           value={slot.label || ''}
                           onChange={e => handleSlotLabelChange(slot.id, e.target.value)}
@@ -2013,8 +2040,8 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                       {/* Slot Location Input for different towns/venues */}
                       <div className="flex flex-col gap-1 sm:col-span-2">
                         <div className="flex items-center justify-between">
-                          <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-secondary" />
+                          <label htmlFor={`compose-slot-loc-${slot.id}`} className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-secondary" aria-hidden="true" />
                             <span>Lokacija / Mesto za ta datum (neobvezno)</span>
                           </label>
                           {location && (
@@ -2029,6 +2056,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                           )}
                         </div>
                         <input 
+                          id={`compose-slot-loc-${slot.id}`}
                           type="text" 
                           value={slot.location || ''}
                           onChange={e => handleSlotLocationChange(slot.id, e.target.value)}
@@ -2041,20 +2069,20 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                     {/* Hours during this same day */}
                     <div className="flex flex-col gap-1.5 pt-1">
                       <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-primary" />
+                        <span className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                          <Clock className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>Ure / Čas na ta dan (24h format):</span>
                           {slot.times.length > 1 && (
                             <span className="text-[10px] text-primary font-bold">({slot.times.length} različne ure)</span>
                           )}
-                        </label>
+                        </span>
 
                         <button
                           type="button"
                           onClick={() => handleAddTime(slot.id)}
                           className="text-[11px] font-semibold text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3 h-3" aria-hidden="true" />
                           <span>Dodaj še eno uro na ta dan</span>
                         </button>
                       </div>
@@ -2065,6 +2093,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                             <input 
                               type="time" 
                               step="60"
+                              aria-label={`Ura ${tIdx + 1} za termin ${sIdx + 1}`}
                               value={t}
                               onChange={e => handleTimeChange(slot.id, tIdx, e.target.value)}
                               placeholder="20:00"
@@ -2075,9 +2104,10 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                                 type="button"
                                 onClick={() => handleRemoveTime(slot.id, tIdx)}
                                 className="p-1 rounded text-outline hover:text-error hover:bg-error/10 transition-colors cursor-pointer"
+                                aria-label="Odstrani to uro"
                                 title="Odstrani to uro"
                               >
-                                <X className="w-3 h-3" />
+                                <X className="w-3 h-3" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -2133,11 +2163,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               {/* Ticket URL row */}
               <div className="pt-2 border-t border-surface-container/60">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
-                    <Ticket className="w-3.5 h-3.5 text-amber-500" />
+                  <label htmlFor="compose-ticket-url" className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                    <Ticket className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
                     <span>Povezava za nakup vstopnic (opcijsko)</span>
                   </label>
                   <input 
+                    id="compose-ticket-url"
                     type="url" 
                     value={ticketUrl}
                     onChange={e => setTicketUrl(e.target.value)}
@@ -2162,13 +2193,14 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
           <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-outline flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-primary" />
+              <label htmlFor="compose-tags" className="text-xs font-semibold text-outline flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                 <span>Oznake (Tagi) - ločene z vejico</span>
               </label>
               <span className="text-[10px] text-outline font-medium">npr. avto, prodaja, ugodno</span>
             </div>
             <input 
+              id="compose-tags"
               type="text" 
               value={tagsString}
               onChange={e => setTagsString(e.target.value)}
@@ -2251,6 +2283,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               <div className="flex gap-2">
                 <input 
                   type="url" 
+                  aria-label="Spletni naslov fotografije"
                   value={urlImageInput}
                   onChange={e => setUrlImageInput(e.target.value)}
                   onKeyDown={e => {
@@ -2314,24 +2347,26 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                           </div>
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
                         {idx !== 0 && (
                           <button
                             type="button"
                             onClick={() => handleSetPrimaryImage(idx)}
                             className="p-1 rounded-md bg-surface-container-lowest/90 hover:bg-surface-container-lowest text-primary text-[10px] font-bold cursor-pointer transition-colors shadow-xs"
+                            aria-label={`Nastavi sliko ${idx + 1} kot glavno`}
                             title="Nastavi kot glavno sliko"
                           >
-                            <Star className="w-3.5 h-3.5" />
+                            <Star className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => handleRemoveImage(idx)}
                           className="p-1 rounded-md bg-error/90 hover:bg-error text-white text-[10px] font-bold cursor-pointer transition-colors shadow-xs"
+                          aria-label={`Odstrani sliko ${idx + 1}`}
                           title="Odstrani to sliko"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -2394,9 +2429,10 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                           onClick={() => handleRemoveAttachment(idx)}
                           disabled={isSubmitting}
                           className="p-1 text-outline hover:text-error rounded transition-colors cursor-pointer shrink-0 disabled:opacity-40"
+                          aria-label={`Odstrani datoteko ${att.name}`}
                           title="Odstrani datoteko"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                       {att.uploadStatus === 'uploading' && (
@@ -2480,14 +2516,15 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-outline flex items-center justify-between">
+            <label htmlFor="compose-embed-code" className="text-xs font-semibold text-outline flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Share2 className="w-3.5 h-3.5 text-secondary" />
+                <Share2 className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                 <span>Vdelana vsebina z družbenih omrežij ali video (neobvezno)</span>
               </span>
               <span className="text-[10px] bg-secondary/10 text-secondary font-medium px-1.5 py-0.5 rounded">YouTube, Shorts, Reels, TikTok ali &lt;iframe&gt;</span>
             </label>
             <textarea 
+              id="compose-embed-code"
               value={embedCode}
               onChange={e => setEmbedCode(e.target.value)}
               placeholder="Prilepite povezavo ali kodo (npr. YouTube video/Shorts, Instagram Reel, TikTok, Facebook ali iframe)..."
@@ -2633,17 +2670,19 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                 type="button" 
                 onClick={() => editorRef.current?.addImage()} 
                 className="p-1.5 rounded-lg text-outline hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" 
+                aria-label="Dodaj sliko v opis"
                 title="Dodaj sliko v opis"
               >
-                <ImageIcon className="w-4 h-4" />
+                <ImageIcon className="w-4 h-4" aria-hidden="true" />
               </button>
               <button 
                 type="button" 
                 onClick={() => editorRef.current?.unsetLink()}
                 className="p-1.5 rounded-lg text-outline hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" 
+                aria-label="Odstrani povezavo"
                 title="Odstrani povezavo"
               >
-                <Unlink className="w-4 h-4" />
+                <Unlink className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
             <div className="flex items-center gap-2 ml-auto flex-wrap">

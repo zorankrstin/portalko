@@ -121,17 +121,20 @@ export function DirectoryQrModal({ entry, onClose }: DirectoryQrModalProps) {
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="directory-qr-modal-title"
         className="bg-surface-container-lowest rounded-2xl border border-surface-container shadow-2xl w-full max-w-sm p-5 flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 border-b border-surface-container-low pb-3">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <QrCode className="w-4 h-4" />
+              <QrCode className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1 min-w-0">
-                <h2 className="text-sm font-bold text-on-surface truncate">{entry.name}</h2>
+                <h2 id="directory-qr-modal-title" className="text-sm font-bold text-on-surface truncate">{entry.name}</h2>
                 {entry.isVerified && (
                   <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 )}

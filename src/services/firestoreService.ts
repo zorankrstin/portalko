@@ -25,7 +25,7 @@ import { INITIAL_BLOG_POSTS, INITIAL_ADS, INITIAL_EVENTS } from '../data/mockFee
 import { PromotionConfig, PromotionTargetSection, PromotionBadgeType, EventScheduleSlot } from '../types';
 import { slugify } from '../utils/urlUtils';
 import { isDummyAvatar } from '../utils/avatarUtils';
-import { isLikelyBot } from '../utils/botUtils';
+import { isLikelyBot, isRestrictedScraperBot } from '../utils/botUtils';
 import { estimatePayloadUtf8Bytes } from '../utils/imageUtils';
 import {
   UploadedAttachment,
@@ -543,8 +543,8 @@ function createSharedSubscription<T>(
   let teardownTimeout: any = null;
 
   return (callback: (data: T) => void): (() => void) => {
-    // If visitor is an automated bot/crawler, serve cached/initial data without opening persistent Firestore streams
-    if (isLikelyBot()) {
+    // Only completely block opted-out AI training / aggressive scraper bots
+    if (isRestrictedScraperBot()) {
       if (currentData !== null) {
         callback(currentData);
       } else if (initialFallback) {
@@ -556,6 +556,7 @@ function createSharedSubscription<T>(
       return () => {};
     }
 
+    const isCrawlerRender = isLikelyBot();
     subscribers.add(callback);
 
     if (teardownTimeout) {
@@ -578,6 +579,16 @@ function createSharedSubscription<T>(
         subscribers.forEach(cb => {
           try { cb(data); } catch (e) { console.warn(e); }
         });
+
+        // For search crawlers / headless renderers (e.g. Googlebot WRS), tear down the persistent
+        // real-time listener after delivering fresh live data so quota stays protected without starving SSR/WRS.
+        if (isCrawlerRender && unsubscribeFirestore) {
+          const unsub = unsubscribeFirestore;
+          unsubscribeFirestore = null;
+          setTimeout(() => {
+            try { unsub(); } catch {}
+          }, 0);
+        }
       });
     }
 
@@ -1330,7 +1341,7 @@ function rawSubscribeToUsers(onUsers: (users: User[]) => void): () => void {
 export const subscribeToUsers = createSharedSubscription(rawSubscribeToUsers, getCachedUsers);
 
 export function subscribeToUserProfile(userId: string, onProfile: (profile: User | null) => void): () => void {
-  if (!userId || isLikelyBot()) {
+  if (!userId || isRestrictedScraperBot()) {
     return () => {};
   }
   const path = `users/${userId}`;

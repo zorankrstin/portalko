@@ -635,9 +635,10 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
               type="button"
               onClick={() => setReplyTo(null)}
               className="p-1 rounded-lg hover:bg-primary/20 text-primary transition-colors cursor-pointer"
+              aria-label="Prekliči odgovor"
               title="Prekliči odgovor"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -710,6 +711,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                   value={customGuestName}
                   onChange={(e) => setCustomGuestName(e.target.value)}
                   placeholder="Vaše ime (neobvezno)"
+                  aria-label="Ime gosta (neobvezno)"
                   maxLength={30}
                   className="px-2.5 py-1 rounded-lg bg-surface-container-lowest border border-surface-container text-xs text-on-surface focus:outline-none focus:border-primary w-36 sm:w-44 placeholder:text-outline"
                 />
@@ -823,6 +825,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                     scrollToPageTop();
                   }}
                   className="shrink-0 cursor-pointer hover:opacity-85 transition-opacity"
+                  aria-label={`Profil uporabnika: ${comment.authorName}`}
                   title={`Profil uporabnika: ${comment.authorName}`}
                 >
                   <UserAvatar
@@ -920,10 +923,11 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteComment(comment.id)}
+                          aria-label={`Izbriši komentar uporabnika ${comment.authorName}`}
                           title="Izbriši komentar"
                           className="p-1 rounded text-outline hover:text-error hover:bg-surface-container transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       )}
                     </div>

@@ -11,6 +11,7 @@ import {
   isLiveSitemapDoc,
   toSitemapDateString,
 } from '../utils/sitemapGenerator';
+import { slugify } from '../utils/urlUtils';
 
 export type SitemapCollectionName =
   | 'posts'
@@ -133,17 +134,21 @@ export async function buildDynamicSitemapFromFirestore(
     }
   }
 
-  const discoveredTags = new Map<string, string>();
+  const discoveredTags = new Map<string, { tag: string; lastmod: string }>();
   const collectTags = (data: Record<string, any>) => {
     if (!isLiveSitemapDoc(data) || !Array.isArray(data.tags)) return;
     const itemDate = toSitemapDateString(data.updatedAt || data.createdAt);
     for (const rawTag of data.tags) {
       if (typeof rawTag !== 'string') continue;
       const clean = rawTag.replace(/^#+/, '').trim();
-      if (!clean) continue;
-      const prev = discoveredTags.get(clean.toLowerCase());
-      if (!prev || itemDate > prev) {
-        discoveredTags.set(clean, itemDate);
+      const key = slugify(clean);
+      if (!clean || !key) continue;
+      const prev = discoveredTags.get(key);
+      if (!prev || itemDate > prev.lastmod) {
+        discoveredTags.set(key, {
+          tag: prev?.tag || clean,
+          lastmod: prev && prev.lastmod > itemDate ? prev.lastmod : itemDate,
+        });
       }
     }
   };
@@ -181,11 +186,12 @@ export async function buildDynamicSitemapFromFirestore(
     const entry = formatDirectoryDocToSitemapEntry(docItem.data, docItem.id);
     if (addUniqueEntry(entry)) {
       directoryCount++;
+      collectTags(docItem.data);
     }
   }
 
   let tagsCount = 0;
-  for (const [tag, lastmod] of discoveredTags.entries()) {
+  for (const { tag, lastmod } of discoveredTags.values()) {
     const tagEntry = formatTagToSitemapEntry(tag, lastmod);
     if (addUniqueEntry(tagEntry)) {
       tagsCount++;

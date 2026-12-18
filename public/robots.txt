@@ -3,11 +3,8 @@
 # https://www.robotstxt.org/robotstxt.html
 # ==============================================================================
 
-# Block aggressive AI scrapers and automated content harvesters
+# Intentional AI training & aggressive scraper opt-outs
 User-agent: GPTBot
-Disallow: /
-
-User-agent: ChatGPT-User
 Disallow: /
 
 User-agent: CCBot
@@ -46,13 +43,32 @@ Disallow: /
 User-agent: Amazonbot
 Disallow: /
 
-# General rules for all other crawlers and search engines
-User-agent: *
+# Dedicated Google Search crawlers (independent from other named bots)
+User-agent: Googlebot
+User-agent: Googlebot-Image
+User-agent: Googlebot-News
+User-agent: Googlebot-Video
+User-agent: GoogleOther
+User-agent: Storebot-Google
+User-agent: Google-InspectionTool
+User-agent: APIs-Google
+User-agent: Feedfetcher-Google
+User-agent: Google-Read-Aloud
 Allow: /
-
-# Disallow API endpoints and scanner probe targets
 Disallow: /api/
 Disallow: /admin
+Disallow: /nadzorna-plosca
+Disallow: /profil
+Disallow: /profile
+Disallow: /shranjeno
+Disallow: /zaznamki
+Disallow: /saved
+Disallow: /verify-email
+Disallow: /potrdi-racun
+Disallow: /potrditev-racuna
+Disallow: /confirm-email
+Disallow: /reset-password
+Disallow: /ponastavi-geslo
 Disallow: /.env*
 Disallow: /wp-admin*
 Disallow: /wp-login*
@@ -62,7 +78,75 @@ Disallow: /*.bak
 Disallow: /*.config
 Disallow: /*.ini
 Disallow: /*?*spa_route=
-Crawl-delay: 5
+
+# Explicitly allow other major search engines and live AI search/retrieval agents
+# while protecting private, admin, authenticated, and API paths
+User-agent: Bingbot
+User-agent: msnbot
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: YandexBot
+User-agent: SeznamBot
+User-agent: Baiduspider
+User-agent: Slurp
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: MistralAI-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /nadzorna-plosca
+Disallow: /profil
+Disallow: /profile
+Disallow: /shranjeno
+Disallow: /zaznamki
+Disallow: /saved
+Disallow: /verify-email
+Disallow: /potrdi-racun
+Disallow: /potrditev-racuna
+Disallow: /confirm-email
+Disallow: /reset-password
+Disallow: /ponastavi-geslo
+Disallow: /.env*
+Disallow: /wp-admin*
+Disallow: /wp-login*
+Disallow: /*.php
+Disallow: /*.sql
+Disallow: /*.bak
+Disallow: /*.config
+Disallow: /*.ini
+Disallow: /*?*spa_route=
+
+# General rules for all other crawlers
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /nadzorna-plosca
+Disallow: /profil
+Disallow: /profile
+Disallow: /shranjeno
+Disallow: /zaznamki
+Disallow: /saved
+Disallow: /verify-email
+Disallow: /potrdi-racun
+Disallow: /potrditev-racuna
+Disallow: /confirm-email
+Disallow: /reset-password
+Disallow: /ponastavi-geslo
+Disallow: /.env*
+Disallow: /wp-admin*
+Disallow: /wp-login*
+Disallow: /*.php
+Disallow: /*.sql
+Disallow: /*.bak
+Disallow: /*.config
+Disallow: /*.ini
+Disallow: /*?*spa_route=
 
 # Sitemaps
 Sitemap: https://portalko.net/sitemap.xml

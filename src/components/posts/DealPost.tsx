@@ -626,9 +626,10 @@ export const DealPost: React.FC<DealPostProps> = ({
                   onClick={handleCopy}
                   className="p-1 text-outline hover:text-primary transition-colors cursor-pointer" 
                   title="Kopiraj kodo" 
+                  aria-label="Kopiraj promocijsko kodo"
                   type="button"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-secondary" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-secondary" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                 </button>
                 {copied && <span className="text-[10px] font-bold text-secondary">Kopirano!</span>}
               </div>

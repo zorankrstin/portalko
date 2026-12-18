@@ -108,9 +108,9 @@ export function ReportModal({ target, isOpen, onClose, onSuccess }: ReportModalP
               <Flag className="w-4 h-4" />
             </div>
             <div>
-              <h3 id="report-modal-title" className="font-headline-sm text-base font-bold text-on-surface leading-tight">
+              <h2 id="report-modal-title" className="font-headline-sm text-base font-bold text-on-surface leading-tight">
                 Prijavi neprimerno vsebino
-              </h3>
+              </h2>
               <p className="text-xs text-outline font-body-sm">
                 Pomagajte ohranjati varno in zanesljivo skupnost Portalko
               </p>
@@ -119,10 +119,11 @@ export function ReportModal({ target, isOpen, onClose, onSuccess }: ReportModalP
           <button 
             type="button"
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors"
+            className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
             title="Zapri"
+            aria-label="Zapri okno za prijavo vsebine"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

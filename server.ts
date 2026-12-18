@@ -584,6 +584,8 @@ async function preparePageHtml(rawHtml: string, req: express.Request): Promise<s
 
 async function startServer() {
   const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
   const PORT = Number(process.env.PORT) || 3000;
 
   const PUBLIC_SYNDICATION_PATHS = new Set([
@@ -601,10 +603,95 @@ async function startServer() {
     "/robots.txt",
   ]);
 
-  // 1. ENTRY-LEVEL SECURITY MIDDLEWARE: Reject known malicious scanner paths & bot User-Agents before any route handling
-  // Allow external RSS news aggregators, feed readers & search crawlers on public syndication endpoints (/rss.xml, /sitemap.xml, etc.)
+  const PRIVATE_OR_AUTH_PREFIXES = [
+    "/admin",
+    "/nadzorna-plosca",
+    "/profil",
+    "/profile",
+    "/shranjeno",
+    "/zaznamki",
+    "/saved",
+    "/verify-email",
+    "/potrdi-racun",
+    "/potrditev-racuna",
+    "/confirm-email",
+    "/reset-password",
+    "/ponastavi-geslo",
+  ];
+
+  const isPrivateOrAuthRoutePath = (reqPath: string): boolean => {
+    const clean = (reqPath || "").toLowerCase().replace(/\/+$/, "") || "/";
+    return PRIVATE_OR_AUTH_PREFIXES.some(
+      (prefix) => clean === prefix || clean.startsWith(`${prefix}/`)
+    );
+  };
+
+  // 0. HTTP SECURITY HEADERS MIDDLEWARE (HSTS, CSP, Frame & Resource protections)
+  app.use((req, res, next) => {
+    const xfProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    const isHttps = req.secure || xfProto === "https";
+    const hostLower = String(req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase();
+    const isPreviewHost =
+      hostLower.includes(".run.app") ||
+      hostLower.startsWith("localhost") ||
+      hostLower.startsWith("127.0.0.1");
+    const isAiStudioIframe =
+      req.headers["sec-fetch-dest"] === "iframe" && isPreviewHost;
+
+    if (isHttps) {
+      res.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+    }
+
+    const frameAncestors = isAiStudioIframe
+      ? "frame-ancestors 'self' https://aistudio.google.com https://*.googleusercontent.com"
+      : "frame-ancestors 'self'";
+
+    const cspDirectives = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://pagead2.googlesyndication.com https://partner.googleadservices.com https://adservice.google.com https://tpc.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://accounts.google.com https://apis.google.com https://www.gstatic.com https://cdn.ampproject.org https://cdn.iprom.net https://*.iprom.net https://*.ipromcloud.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https:",
+      "media-src 'self' data: blob: https:",
+      "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://accounts.google.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://csi.gstatic.com https://api.open-meteo.com https://api.bigdatacloud.net https://meteo.arso.gov.si https://cdn.iprom.net https://*.iprom.net https://*.ipromcloud.com https://cdn.ampproject.org",
+      "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.instagram.com https://instagram.com https://www.facebook.com https://web.facebook.com https://www.tiktok.com https://platform.twitter.com https://x.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google https://*.iprom.net https://*.ipromcloud.com",
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "form-action 'self' https://accounts.google.com",
+      "base-uri 'self'",
+      "object-src 'none'",
+      frameAncestors,
+      ...(isHttps ? ["upgrade-insecure-requests"] : []),
+    ];
+
+    res.setHeader("Content-Security-Policy", cspDirectives.join("; "));
+    if (!isAiStudioIframe) {
+      res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    }
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()"
+    );
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    next();
+  });
+
+  // 1. ENTRY-LEVEL SECURITY MIDDLEWARE: Reject known malicious scanner paths & opted-out/exploit bots before route handling
+  // Allow search engines, AI search retrieval agents, synthetic HTTP audits & feed readers on public GET/HEAD routes
   app.use((req, res, next) => {
     const cleanReqPath = (req.path || "").toLowerCase().replace(/\/+$/, "") || "/";
+    const isPrivateOrAuth = isPrivateOrAuthRoutePath(cleanReqPath);
+    const isApiRoute = cleanReqPath.startsWith("/api/") || cleanReqPath === "/api";
+
+    if (isApiRoute) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    } else if (isPrivateOrAuth) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    }
+
     if (
       PUBLIC_SYNDICATION_PATHS.has(cleanReqPath) ||
       cleanReqPath.startsWith("/api/og-image/") ||
@@ -618,10 +705,26 @@ async function startServer() {
     }
 
     const userAgent = req.headers["user-agent"] || "";
-    const check = verifyIncomingRequestSecurity(req.path, req.originalUrl || req.url, userAgent);
+    const isPublicGetPage =
+      (req.method === "GET" || req.method === "HEAD") &&
+      !isPrivateOrAuth &&
+      !isApiRoute &&
+      !cleanReqPath.startsWith("/.netlify/");
+
+    const check = verifyIncomingRequestSecurity(
+      req.path,
+      req.originalUrl || req.url,
+      userAgent,
+      req.headers.cookie,
+      false,
+      isPublicGetPage
+    );
     if (!check.allowed) {
       const status = check.status || 403;
-      return res.status(status).type("text/plain").send(status === 404 ? "Not Found" : "Forbidden: Non-human automated client rejected");
+      return res
+        .status(status)
+        .type("text/plain")
+        .send(status === 404 ? "Not Found" : "Forbidden: Non-human automated client rejected");
     }
     next();
   });
@@ -924,7 +1027,49 @@ async function startServer() {
     if (fs.existsSync(publicRobots)) {
       return res.sendFile(publicRobots);
     }
-    const defaultRobots = `# https://www.robotstxt.org/robotstxt.html\nUser-agent: *\nAllow: /\n\n# Sitemaps\nSitemap: ${SITE_URL}/sitemap.xml\n`;
+    const defaultRobots = [
+      "# https://www.robotstxt.org/robotstxt.html",
+      "User-agent: GPTBot",
+      "Disallow: /",
+      "",
+      "User-agent: CCBot",
+      "Disallow: /",
+      "",
+      "User-agent: anthropic-ai",
+      "Disallow: /",
+      "",
+      "User-agent: Claude-Web",
+      "Disallow: /",
+      "",
+      "User-agent: ClaudeBot",
+      "Disallow: /",
+      "",
+      "User-agent: Bytespider",
+      "Disallow: /",
+      "",
+      "User-agent: Amazonbot",
+      "Disallow: /",
+      "",
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /api/",
+      "Disallow: /admin",
+      "Disallow: /nadzorna-plosca",
+      "Disallow: /profil",
+      "Disallow: /profile",
+      "Disallow: /shranjeno",
+      "Disallow: /zaznamki",
+      "Disallow: /saved",
+      "Disallow: /verify-email",
+      "Disallow: /potrdi-racun",
+      "Disallow: /potrditev-racuna",
+      "Disallow: /confirm-email",
+      "Disallow: /reset-password",
+      "Disallow: /ponastavi-geslo",
+      "",
+      `Sitemap: ${SITE_URL}/sitemap.xml`,
+      "",
+    ].join("\n");
     res.send(defaultRobots);
   });
 
@@ -2648,11 +2793,13 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
         origin,
         result.isPublicRoute ? result.bodyHtml : undefined
       );
+      const isPriv = !result.isPublicRoute || isPrivateOrAuthRoutePath(req.path);
       return res
         .status(200)
         .set({
           "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "public, max-age=300",
+          "Cache-Control": isPriv ? "private, no-store, max-age=0" : "public, max-age=300",
+          "X-Robots-Tag": isPriv ? "noindex, nofollow" : "index, follow",
           "Vary": "User-Agent",
           "X-OG-Prerender": "1",
         })
@@ -2700,11 +2847,13 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
         let template = fs.readFileSync(indexHtmlPath, "utf-8");
         template = await vite.transformIndexHtml(url, template);
         const html = await preparePageHtml(template, req);
+        const isPriv = isPrivateOrAuthRoutePath(pathname);
         res
           .status(200)
           .set({
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Cache-Control": isPriv ? "private, no-store, max-age=0" : "no-store, no-cache, must-revalidate",
+            "X-Robots-Tag": isPriv ? "noindex, nofollow" : "index, follow",
             "Vary": "User-Agent",
           })
           .send(html);
@@ -2735,6 +2884,8 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
         return res.status(404).json({ error: "API endpoint ni bil najden." });
       }
 
+      const isPriv = isPrivateOrAuthRoutePath(req.path);
+
       // Check if dist/index.html exists
       if (fs.existsSync(distIndexPath)) {
         try {
@@ -2744,7 +2895,8 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
             .status(200)
             .set({
               "Content-Type": "text/html; charset=utf-8",
-              "Cache-Control": "no-store, no-cache, must-revalidate",
+              "Cache-Control": isPriv ? "private, no-store, max-age=0" : "no-store, no-cache, must-revalidate",
+              "X-Robots-Tag": isPriv ? "noindex, nofollow" : "index, follow",
               "Vary": "User-Agent",
             })
             .send(html);

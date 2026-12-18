@@ -155,7 +155,7 @@ const SOCIAL_PREVIEW_CRAWLER_REGEX =
   /(facebookexternalhit|facebot|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp|viber|telegrambot|discordbot|slackbot|pinterest|skypeuripreview|redditbot|snapchat|applebot|embedly|vkshare)/i;
 
 const SEARCH_ENGINE_CRAWLER_REGEX =
-  /(googlebot|google-inspectiontool|googleother|google-read-aloud|storebot-google|google-amphtml|apis-google|feedfetcher-google|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot)/i;
+  /(googlebot|google-inspectiontool|googleother|google-read-aloud|storebot-google|google-amphtml|apis-google|feedfetcher-google|adsbot-google|mediapartners-google|bingbot|msnbot|slurp|duckduckbot|yandexbot|seznambot|baiduspider|ia_archiver|sogou|exabot|oai-searchbot|chatgpt-user|perplexitybot|perplexity-user|claude-searchbot|claude-user|mistralai-user|yeti|qwantify|mojeekbot)/i;
 
 /**
  * Detects social media preview scrapers (Facebook, Meta, X, WhatsApp, LinkedIn, etc.)
@@ -629,7 +629,7 @@ export async function resolveOgMetadataFromLookup(
         ? cleanServerHtmlText(d.metaDescription, 180)
         : plainSummary || `Preverite podjetje ${d.name || ''} v slovenskem spletnem imeniku Portalko.`;
       const featuredImg = resolveBestOgImageUrl('directory', matched.id, d, origin);
-      const resolvedDirSlug = (d.slug && String(d.slug).trim()) || slugify(d.name) || matched.id;
+      const resolvedDirSlug = slugify(d.slug || d.name || d.title) || matched.id;
       const dirCanonical = `${origin}/imenik/${encodeURIComponent(resolvedDirSlug)}`;
       const keywordsList = [
         d.focusKeyword?.trim(),
@@ -682,6 +682,7 @@ export async function resolveOgMetadataFromLookup(
         imageType: featuredImg ? guessImageMimeTypeFromUrl(featuredImg) : 'image/png',
         section: d.categoryName || 'Imenik',
         isFeaturedImage: Boolean(featuredImg),
+        robots: 'index, follow',
         jsonLd: dirJsonLd,
       };
     }
@@ -848,6 +849,7 @@ export async function resolveOgMetadataFromLookup(
             modifiedTime: toIso(data.updatedAt),
             section: catLabel || undefined,
             isFeaturedImage: Boolean(featuredImg),
+            robots: 'index, follow',
           };
         }
       }

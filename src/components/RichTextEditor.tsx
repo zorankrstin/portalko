@@ -541,33 +541,43 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
   return (
     <div className={`flex flex-col rounded-xl border border-surface-container/60 focus-within:border-primary bg-surface-container-low transition-colors shadow-xs overflow-hidden relative ${className}`}>
       {/* Editor Toolbar */}
-      <div className="flex items-center gap-1 p-2 bg-surface-container border-b border-surface-container-low flex-wrap">
+      <div
+        role="toolbar"
+        aria-label="Orodna vrstica za oblikovanje besedila"
+        className="flex items-center gap-1 p-2 bg-surface-container border-b border-surface-container-low flex-wrap"
+      >
         <button 
           type="button" 
           onClick={() => editor.chain().focus().toggleBold().run()} 
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${editor.isActive('bold') ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`} 
           title="Krepko (Ctrl+B)"
+          aria-label="Krepko"
+          aria-pressed={editor.isActive('bold')}
         >
-          <Bold className="w-4 h-4" />
+          <Bold className="w-4 h-4" aria-hidden="true" />
         </button>
         <button 
           type="button" 
           onClick={() => editor.chain().focus().toggleItalic().run()} 
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${editor.isActive('italic') ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`} 
           title="Ležeče (Ctrl+I)"
+          aria-label="Ležeče"
+          aria-pressed={editor.isActive('italic')}
         >
-          <Italic className="w-4 h-4" />
+          <Italic className="w-4 h-4" aria-hidden="true" />
         </button>
         <button 
           type="button" 
           onClick={() => editor.chain().focus().toggleUnderline().run()} 
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${editor.isActive('underline') ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`} 
           title="Podčrtano (Ctrl+U)"
+          aria-label="Podčrtano"
+          aria-pressed={editor.isActive('underline')}
         >
-          <UnderlineIcon className="w-4 h-4" />
+          <UnderlineIcon className="w-4 h-4" aria-hidden="true" />
         </button>
         
-        <div className="w-px h-4 bg-surface-container-high mx-1"></div>
+        <div className="w-px h-4 bg-surface-container-high mx-1" aria-hidden="true"></div>
 
         <button
           type="button"
@@ -577,7 +587,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           aria-label="Naslov H1"
           aria-pressed={editor.isActive('heading', { level: 1 })}
         >
-          <Heading1 className="w-4 h-4" />
+          <Heading1 className="w-4 h-4" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -587,7 +597,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           aria-label="Podnaslov H2"
           aria-pressed={editor.isActive('heading', { level: 2 })}
         >
-          <Heading2 className="w-4 h-4" />
+          <Heading2 className="w-4 h-4" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -597,7 +607,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           aria-label="Podnaslov H3"
           aria-pressed={editor.isActive('heading', { level: 3 })}
         >
-          <Heading3 className="w-4 h-4" />
+          <Heading3 className="w-4 h-4" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -607,29 +617,33 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           aria-label="Podnaslov H4"
           aria-pressed={editor.isActive('heading', { level: 4 })}
         >
-          <Heading4 className="w-4 h-4" />
+          <Heading4 className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="w-px h-4 bg-surface-container-high mx-1"></div>
+        <div className="w-px h-4 bg-surface-container-high mx-1" aria-hidden="true"></div>
         
         <button 
           type="button" 
           onClick={() => editor.chain().focus().toggleBulletList().run()} 
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${editor.isActive('bulletList') ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`} 
           title="Označen seznam"
+          aria-label="Označen seznam"
+          aria-pressed={editor.isActive('bulletList')}
         >
-          <List className="w-4 h-4" />
+          <List className="w-4 h-4" aria-hidden="true" />
         </button>
         <button 
           type="button" 
           onClick={() => editor.chain().focus().toggleOrderedList().run()} 
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${editor.isActive('orderedList') ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:bg-surface-container-high'}`} 
           title="Oštevilčen seznam"
+          aria-label="Oštevilčen seznam"
+          aria-pressed={editor.isActive('orderedList')}
         >
-          <ListOrdered className="w-4 h-4" />
+          <ListOrdered className="w-4 h-4" aria-hidden="true" />
         </button>
         
-        <div className="w-px h-4 bg-surface-container-high mx-1"></div>
+        <div className="w-px h-4 bg-surface-container-high mx-1" aria-hidden="true"></div>
         
         {/* URL Link button */}
         <button 
@@ -641,8 +655,9 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
               : 'text-on-surface-variant hover:bg-surface-container-high'
           }`} 
           title={editor.isActive('link') ? "Uredi spletno povezavo (URL link)" : "Vstavi spletno povezavo (URL link)"}
+          aria-pressed={editor.isActive('link')}
         >
-          <LinkIcon className="w-4 h-4 text-primary" />
+          <LinkIcon className="w-4 h-4 text-primary" aria-hidden="true" />
           <span className="text-[11px] font-semibold text-primary">Povezava</span>
         </button>
         
@@ -652,12 +667,13 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
             onClick={() => editor.chain().focus().unsetLink().run()} 
             className="p-1.5 rounded-lg transition-colors text-error hover:bg-error/10 cursor-pointer" 
             title="Odstrani povezavo"
+            aria-label="Odstrani povezavo"
           >
-            <Unlink className="w-4 h-4" />
+            <Unlink className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
 
-        <div className="w-px h-4 bg-surface-container-high mx-1"></div>
+        <div className="w-px h-4 bg-surface-container-high mx-1" aria-hidden="true"></div>
 
         {/* Quick Video Link Button (YouTube, TikTok, Instagram Reels) */}
         <button
@@ -671,7 +687,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           title="Vstavi video povezavo (YouTube, YouTube Shorts, TikTok, Instagram Reels)"
           aria-pressed={isVideoDialogOpen || editor.isActive('iframe')}
         >
-          <Video className="w-3.5 h-3.5" />
+          <Video className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="text-[11px] font-bold">Video</span>
         </button>
 
@@ -681,8 +697,9 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           onClick={openEmbedDialog} 
           className="p-1.5 px-2 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 text-secondary hover:bg-secondary/10 bg-secondary/5 border border-secondary/20" 
           title="Vdelaj objavo z družbenih omrežij (YouTube, X, Instagram, Facebook, TikTok) ali kodo"
+          aria-pressed={isEmbedDialogOpen}
         >
-          <Share2 className="w-3.5 h-3.5 text-secondary" />
+          <Share2 className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
           <span className="text-[11px] font-bold text-secondary">Vdelaj objavo</span>
         </button>
         
@@ -747,9 +764,10 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           type="button" 
           onClick={() => editor.chain().focus().insertContent(' 😊 ').run()} 
           className="p-1.5 rounded-lg transition-colors text-on-surface-variant hover:bg-surface-container-high cursor-pointer" 
+          aria-label="Dodaj smeško"
           title="Dodaj smeško"
         >
-          <Smile className="w-4 h-4" />
+          <Smile className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -944,16 +962,18 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
             <button
               type="button"
               onClick={() => setIsLinkDialogOpen(false)}
+              aria-label="Zapri okno za vstavljanje povezave"
               className="p-1 text-outline hover:text-on-surface rounded-md hover:bg-surface-container transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-semibold text-outline">URL naslov povezave *</label>
+              <label htmlFor="rte-link-url" className="text-[11px] font-semibold text-outline">URL naslov povezave *</label>
               <input
+                id="rte-link-url"
                 ref={linkInputRef}
                 type="text"
                 value={linkUrl}
@@ -972,8 +992,9 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-semibold text-outline">Besedilo povezave (neobvezno)</label>
+              <label htmlFor="rte-link-text" className="text-[11px] font-semibold text-outline">Besedilo povezave (neobvezno)</label>
               <input
+                id="rte-link-text"
                 type="text"
                 value={linkText}
                 onChange={(e) => setLinkText(e.target.value)}
@@ -1043,9 +1064,10 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
             <button
               type="button"
               onClick={() => setIsEmbedDialogOpen(false)}
+              aria-label="Zapri okno za vdelavo objave"
               className="p-1 text-outline hover:text-on-surface rounded-md hover:bg-surface-container transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -1057,14 +1079,15 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
             <span className="px-2 py-0.5 rounded-md bg-pink-500/10 text-pink-600 font-semibold">Instagram</span>
             <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 font-semibold">Facebook</span>
             <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 font-semibold">TikTok</span>
-            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 font-semibold">&lt;iframe&gt; koda</span>
+            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold">&lt;iframe&gt; koda</span>
           </div>
           
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-semibold text-outline">
+            <label htmlFor="rte-embed-input" className="text-[11px] font-semibold text-outline">
               Povezava (URL) do objave ali koda za vdelavo (&lt;iframe...&gt;) *
             </label>
             <textarea
+              id="rte-embed-input"
               ref={embedInputRef}
               rows={2}
               value={embedInput}
@@ -1160,9 +1183,10 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
             <button
               type="button"
               onClick={() => setIsImageDialogOpen(false)}
+              aria-label="Zapri okno za vstavljanje slike"
               className="p-1 text-outline hover:text-on-surface rounded-md hover:bg-surface-container transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -1216,8 +1240,9 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           )}
           
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-semibold text-outline">Ali prilepite URL naslov slike</label>
+            <label htmlFor="rte-image-url" className="text-[11px] font-semibold text-outline">Ali prilepite URL naslov slike</label>
             <input
+              id="rte-image-url"
               ref={imageInputRef}
               type="text"
               value={imageUrl}
@@ -1341,8 +1366,9 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-semibold text-outline">Število vrstic</label>
+                  <label htmlFor="rte-table-rows" className="text-[11px] font-semibold text-outline">Število vrstic</label>
                   <input
+                    id="rte-table-rows"
                     type="number"
                     min={1}
                     max={20}
@@ -1352,8 +1378,9 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-semibold text-outline">Število stolpcev</label>
+                  <label htmlFor="rte-table-cols" className="text-[11px] font-semibold text-outline">Število stolpcev</label>
                   <input
+                    id="rte-table-cols"
                     type="number"
                     min={1}
                     max={10}
@@ -1422,10 +1449,11 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-semibold text-outline">
+            <label htmlFor="rte-video-url" className="text-[11px] font-semibold text-outline">
               URL povezava do videa (YouTube, TikTok, Instagram Reels) *
             </label>
             <input
+              id="rte-video-url"
               ref={videoInputRef}
               type="text"
               value={videoInput}

@@ -1005,7 +1005,7 @@ export function SocialNetworkGraph({
         </div>
 
         {/* Right / Bottom Inspector Panel */}
-        <aside className="lg:w-72 lg:h-[440px] lg:overflow-y-auto no-scrollbar border-t lg:border-t-0 lg:border-l border-surface-container-low bg-surface-container-lowest p-4 flex flex-col justify-between gap-4 shrink-0">
+        <aside aria-label="Podrobnosti izbranega uporabnika v omrežju" className="lg:w-72 lg:h-[440px] lg:overflow-y-auto no-scrollbar border-t lg:border-t-0 lg:border-l border-surface-container-low bg-surface-container-lowest p-4 flex flex-col justify-between gap-4 shrink-0">
           <div className="min-h-[210px] flex flex-col justify-start">
           {inspectedNode ? (
             <div className="flex flex-col gap-3">

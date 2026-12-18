@@ -221,7 +221,12 @@ export function ProfileMenuEditorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-menu-editor-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div 
         className="relative w-full max-w-xl bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container/60 overflow-hidden flex flex-col max-h-[90vh]"
         id="profile-menu-editor-modal"
@@ -230,10 +235,10 @@ export function ProfileMenuEditorModal({
         <div className="px-6 py-4 border-b border-surface-container-low flex items-center justify-between bg-surface-container-low/50">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Sliders className="w-5 h-5" />
+              <Sliders className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="font-headline-sm text-base font-bold text-on-surface">
+              <h2 id="profile-menu-editor-title" className="font-headline-sm text-base font-bold text-on-surface">
                 Prilagodi profilni meni
               </h2>
               <p className="font-body-sm text-xs text-on-surface-variant">
@@ -334,9 +339,10 @@ export function ProfileMenuEditorModal({
                         className={`p-1.5 rounded-lg transition-colors ${
                           isFirst ? 'text-surface-container-highest cursor-not-allowed' : 'text-outline hover:text-on-surface hover:bg-surface-container'
                         }`}
+                        aria-label={`Premakni zavihek ${item.label} navzgor`}
                         title="Premakni navzgor"
                       >
-                        <MoveUp className="w-3.5 h-3.5" />
+                        <MoveUp className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -345,9 +351,10 @@ export function ProfileMenuEditorModal({
                         className={`p-1.5 rounded-lg transition-colors ${
                           isLast ? 'text-surface-container-highest cursor-not-allowed' : 'text-outline hover:text-on-surface hover:bg-surface-container'
                         }`}
+                        aria-label={`Premakni zavihek ${item.label} navzdol`}
                         title="Premakni navzdol"
                       >
-                        <MoveDown className="w-3.5 h-3.5" />
+                        <MoveDown className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
 
                       {/* Visibility toggle */}
@@ -357,9 +364,11 @@ export function ProfileMenuEditorModal({
                         className={`p-1.5 rounded-lg transition-colors ${
                           item.visible ? 'text-outline hover:text-on-surface hover:bg-surface-container' : 'text-error/70 hover:bg-error/10'
                         }`}
+                        aria-label={item.visible ? `Skrij zavihek ${item.label}` : `Pokaži zavihek ${item.label}`}
+                        aria-pressed={item.visible}
                         title={item.visible ? 'Skrij zavihek' : 'Pokaži zavihek'}
                       >
-                        {item.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                        {item.visible ? <Eye className="w-3.5 h-3.5" aria-hidden="true" /> : <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />}
                       </button>
 
                       {/* Edit */}
@@ -367,9 +376,10 @@ export function ProfileMenuEditorModal({
                         type="button"
                         onClick={() => handleStartEdit(item)}
                         className="p-1.5 rounded-lg text-outline hover:text-primary hover:bg-surface-container transition-colors"
+                        aria-label={`Uredi zavihek ${item.label}`}
                         title="Uredi ta zavihek"
                       >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
 
                       {/* Delete (only for custom tabs) */}
@@ -378,9 +388,10 @@ export function ProfileMenuEditorModal({
                           type="button"
                           onClick={() => handleDeleteItem(item.id)}
                           className="p-1.5 rounded-lg text-outline hover:text-error hover:bg-error/10 transition-colors"
+                          aria-label={`Izbriši zavihek ${item.label}`}
                           title="Izbriši zavihek"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -420,8 +431,9 @@ export function ProfileMenuEditorModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface">Naziv zavihka</label>
+                <label htmlFor="menu-item-label" className="text-xs font-semibold text-on-surface">Naziv zavihka</label>
                 <input
+                  id="menu-item-label"
                   type="text"
                   required
                   placeholder="npr. O meni, Storitve, Portfolio..."
@@ -432,8 +444,9 @@ export function ProfileMenuEditorModal({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface">Vrsta zavihka</label>
+                <label htmlFor="menu-item-type" className="text-xs font-semibold text-on-surface">Vrsta zavihka</label>
                 <select
+                  id="menu-item-type"
                   value={itemType}
                   onChange={(e) => setItemType(e.target.value as 'custom' | 'externalLink')}
                   className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-xs text-on-surface outline-none focus:border-primary font-medium"
@@ -446,13 +459,14 @@ export function ProfileMenuEditorModal({
 
             {/* Icon picker */}
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-on-surface">Izberi ikono</label>
+              <span className="text-xs font-semibold text-on-surface">Izberi ikono</span>
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-32 overflow-y-auto p-1.5 rounded-xl bg-surface-container-lowest border border-surface-container">
                 {AVAILABLE_MENU_ICONS.map((ic) => (
                   <button
                     key={ic.name}
                     type="button"
                     onClick={() => setItemIcon(ic.name)}
+                    aria-pressed={itemIcon === ic.name}
                     className={`flex flex-col items-center gap-1 p-2 rounded-lg text-xs transition-all ${
                       itemIcon === ic.name
                         ? 'bg-primary text-on-primary font-bold shadow-2xs'
@@ -470,8 +484,9 @@ export function ProfileMenuEditorModal({
             {/* Conditional input based on type */}
             {itemType === 'externalLink' ? (
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface">Spletni naslov (URL)</label>
+                <label htmlFor="menu-item-url" className="text-xs font-semibold text-on-surface">Spletni naslov (URL)</label>
                 <input
+                  id="menu-item-url"
                   type="text"
                   required
                   placeholder="https://..."
@@ -482,8 +497,9 @@ export function ProfileMenuEditorModal({
               </div>
             ) : (
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface">Vsebina zavihka (besedilo, predstavitev ali opis)</label>
+                <label htmlFor="menu-item-content" className="text-xs font-semibold text-on-surface">Vsebina zavihka (besedilo, predstavitev ali opis)</label>
                 <textarea
+                  id="menu-item-content"
                   rows={3}
                   placeholder="Vnesite vsebino, ki se bo prikazala ob kliku na ta zavihek..."
                   value={itemContent}

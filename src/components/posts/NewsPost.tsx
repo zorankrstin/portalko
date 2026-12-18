@@ -78,11 +78,11 @@ export const NewsPost: React.FC<NewsPostProps> = ({
       </div>
       
       <div className="flex flex-col gap-1">
-        <h4 className="font-headline-sm text-headline-sm text-on-surface">
+        <h3 className="font-headline-sm text-headline-sm text-on-surface">
           <a className="hover:underline" href={link} rel="noopener noreferrer" target="_blank">
             {title}
           </a>
-        </h4>
+        </h3>
         <p className="font-body-sm text-body-sm text-on-surface-variant">
           {summary}
         </p>

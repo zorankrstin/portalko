@@ -186,17 +186,20 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
     return (
       <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5 bg-surface-container-lowest/90 backdrop-blur-md px-2 py-1 rounded-xl shadow-md border border-surface-container">
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             setIsEditModalOpen(true);
           }}
           className="px-2 py-1 rounded-lg text-xs font-semibold bg-primary/10 hover:bg-primary/20 text-primary flex items-center gap-1 transition-colors cursor-pointer"
           title="Uredi objavo (Skrbnik / Avtor)"
+          aria-label="Uredi objavo"
         >
-          <Edit3 className="w-3.5 h-3.5" />
+          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Uredi</span>
         </button>
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             handleDelete();
@@ -204,11 +207,12 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
           disabled={isDeleting}
           className="p-1 rounded-lg text-xs font-semibold hover:bg-error/15 text-outline hover:text-error flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
           title="Izbriši objavo"
+          aria-label="Izbriši objavo"
         >
           {isDeleting ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-error" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-error" aria-hidden="true" />
           ) : (
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
           )}
         </button>
       </div>
@@ -574,23 +578,27 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
           {canEdit && (
             <div className="flex items-center gap-1 mr-0.5">
               <button
+                type="button"
                 onClick={() => setIsEditModalOpen(true)}
                 className="px-2 py-1 rounded-lg text-xs font-semibold bg-surface-container-low hover:bg-surface-container text-on-surface flex items-center gap-1 transition-colors cursor-pointer"
                 title="Uredi objavo"
+                aria-label="Uredi objavo"
               >
-                <Edit3 className="w-3.5 h-3.5 text-primary" />
+                <Edit3 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                 <span className="hidden sm:inline">Uredi</span>
               </button>
               <button
+                type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
                 className="p-1 rounded-lg text-xs font-semibold bg-surface-container-low hover:bg-error/15 text-outline hover:text-error flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                 title="Izbriši objavo"
+                aria-label="Izbriši objavo"
               >
                 {isDeleting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-error" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-error" aria-hidden="true" />
                 ) : (
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
               </button>
             </div>

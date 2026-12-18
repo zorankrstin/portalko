@@ -135,6 +135,7 @@ export const ExternalEmbedFetcherBox: React.FC<ExternalEmbedFetcherBoxProps> = (
                 void handleFetch();
               }
             }}
+            aria-label={modeLabel === 'ad' ? 'Povezava zunanjega malega oglasa' : 'Povezava zunanje ugodnosti'}
             placeholder={
               modeLabel === 'ad'
                 ? 'https://www.bolha.com/... ali https://www.nepremicnine.net/...'

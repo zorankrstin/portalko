@@ -290,6 +290,7 @@ export function DealsCategoryLocationFilter({
                 onSelectTertiaryCategory('all');
               }}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Filtriraj akcije po podkategoriji"
               title="Izberi podkategorijo"
             >
               <option value="all">
@@ -311,6 +312,7 @@ export function DealsCategoryLocationFilter({
               value={selectedTertiaryCategory}
               onChange={(e) => onSelectTertiaryCategory(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label={tertiaryConfig.placeholder}
               title={tertiaryConfig.placeholder}
             >
               <option value="all">{tertiaryConfig.label}</option>
@@ -335,6 +337,7 @@ export function DealsCategoryLocationFilter({
                 value={selectedRegion}
                 onChange={(e) => onSelectRegion(e.target.value)}
                 className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+                aria-label="Filtriraj akcije po regiji ali kraju"
                 title="Izberi regijo ali kraj (za lokalne poslovalnice)"
               >
                 <option value="all">📍 Vsa Slovenija / Splet (vse lokacije)</option>
@@ -373,6 +376,7 @@ export function DealsCategoryLocationFilter({
               value={sortOption}
               onChange={(e) => onSelectSortOption(e.target.value)}
               className="w-full appearance-none bg-transparent pl-2 pr-7 py-2 font-body-sm text-xs text-on-surface focus:outline-none cursor-pointer truncate font-medium"
+              aria-label="Razvrščanje akcij"
               title="Razvrščanje akcij"
             >
               <option value="newest">Najnovejše ugodnosti</option>
@@ -413,9 +417,10 @@ export function DealsCategoryLocationFilter({
                     onSelectTertiaryCategory('all');
                   }} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter kategorije"
                   title="Odstrani filter kategorije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -430,9 +435,10 @@ export function DealsCategoryLocationFilter({
                     onSelectTertiaryCategory('all');
                   }} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter podkategorije"
                   title="Odstrani filter podkategorije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -444,9 +450,10 @@ export function DealsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectTertiaryCategory('all')} 
                   className="hover:text-amber-200 cursor-pointer"
+                  aria-label="Odstrani filter trgovine ali znamke"
                   title="Odstrani filter trgovine / znamke"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -463,9 +470,10 @@ export function DealsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectType && onSelectType('all')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter vrste ponudbe"
                   title="Odstrani filter vrste ponudbe"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -477,9 +485,10 @@ export function DealsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectRegion('all')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Odstrani filter lokacije"
                   title="Odstrani filter lokacije"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -495,9 +504,10 @@ export function DealsCategoryLocationFilter({
                   type="button" 
                   onClick={() => onSelectSortOption('newest')} 
                   className="hover:text-error cursor-pointer"
+                  aria-label="Ponastavi razvrščanje"
                   title="Ponastavi razvrščanje"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}

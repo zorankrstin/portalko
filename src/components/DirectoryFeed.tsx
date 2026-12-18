@@ -1426,13 +1426,16 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
           onClick={() => setIsModalOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="directory-submit-modal-title"
             className="bg-surface-container-lowest rounded-2xl border border-surface-container shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-surface-container-low px-5 py-4 shrink-0">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <h2 className="text-base font-bold text-on-surface">
+                <Sparkles className="w-4 h-4 text-primary" aria-hidden="true" />
+                <h2 id="directory-submit-modal-title" className="text-base font-bold text-on-surface">
                   {canPublish ? 'Dodaj stran v slovenski imenik' : 'Predlagaj vnos v imenik'}
                 </h2>
               </div>
@@ -1442,7 +1445,7 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                 className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-low cursor-pointer"
                 aria-label="Zapri"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -1455,8 +1458,9 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-on-surface">Naziv blagovne znamke ali podjetja *</label>
+                  <label htmlFor="dir-form-name" className="text-xs font-bold text-on-surface">Naziv blagovne znamke ali podjetja *</label>
                   <input
+                    id="dir-form-name"
                     type="text"
                     required
                     maxLength={120}
@@ -1468,8 +1472,9 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-on-surface">Spletni naslov (URL) *</label>
+                  <label htmlFor="dir-form-url" className="text-xs font-bold text-on-surface">Spletni naslov (URL) *</label>
                   <input
+                    id="dir-form-url"
                     type="text"
                     required
                     maxLength={500}
@@ -1481,8 +1486,10 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-on-surface">Kategorija *</label>
+                  <label htmlFor="dir-form-category" className="text-xs font-bold text-on-surface">Kategorija *</label>
                   <select
+                    id="dir-form-category"
+                    aria-label="Kategorija v imeniku"
                     value={formCategoryId}
                     onChange={(e) => setFormCategoryId(e.target.value)}
                     className="px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-sm text-on-surface focus:outline-none focus:border-primary"
@@ -1496,8 +1503,9 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-on-surface">Kraj / Regija</label>
+                  <label htmlFor="dir-form-location" className="text-xs font-bold text-on-surface">Kraj / Regija</label>
                   <input
+                    id="dir-form-location"
                     type="text"
                     value={formLocation}
                     onChange={(e) => setFormLocation(e.target.value)}
@@ -1563,7 +1571,7 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
               {/* Short Excerpt */}
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-on-surface">
+                  <label htmlFor="dir-form-description" className="text-xs font-bold text-on-surface">
                     Kratek povzetek za prikaz na karticah (neobvezno)
                   </label>
                   <span className="text-[10px] text-outline tabular-nums">
@@ -1571,6 +1579,7 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                   </span>
                 </div>
                 <textarea
+                  id="dir-form-description"
                   rows={2}
                   maxLength={950}
                   value={formDescription}
@@ -1583,16 +1592,17 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
               {/* Contact Details */}
               <div className="rounded-xl p-3.5 bg-surface-container-low/60 border border-surface-container/70 flex flex-col gap-3">
                 <div className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-primary" />
+                  <Phone className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                   <span>Kontaktni podatki (neobvezno)</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                      <MapPin className="w-3 h-3" />
+                    <label htmlFor="dir-form-address" className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                      <MapPin className="w-3 h-3" aria-hidden="true" />
                       <span>Naslov</span>
                     </label>
                     <input
+                      id="dir-form-address"
                       type="text"
                       value={formAddress}
                       onChange={(e) => setFormAddress(e.target.value)}
@@ -1601,11 +1611,12 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                      <Phone className="w-3 h-3" />
+                    <label htmlFor="dir-form-phone" className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                      <Phone className="w-3 h-3" aria-hidden="true" />
                       <span>Telefon</span>
                     </label>
                     <input
+                      id="dir-form-phone"
                       type="text"
                       value={formPhone}
                       onChange={(e) => setFormPhone(e.target.value)}
@@ -1614,11 +1625,12 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                      <Mail className="w-3 h-3" />
+                    <label htmlFor="dir-form-email" className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                      <Mail className="w-3 h-3" aria-hidden="true" />
                       <span>E-pošta</span>
                     </label>
                     <input
+                      id="dir-form-email"
                       type="email"
                       value={formEmail}
                       onChange={(e) => setFormEmail(e.target.value)}
@@ -1627,11 +1639,12 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
+                    <label htmlFor="dir-form-hours" className="text-[11px] font-semibold text-on-surface-variant flex items-center gap-1">
+                      <Clock className="w-3 h-3" aria-hidden="true" />
                       <span>Delovni čas</span>
                     </label>
                     <input
+                      id="dir-form-hours"
                       type="text"
                       value={formWorkingHours}
                       onChange={(e) => setFormWorkingHours(e.target.value)}
@@ -1644,11 +1657,12 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
 
               {/* Tags */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-on-surface flex items-center gap-1">
-                  <Tag className="w-3.5 h-3.5 text-primary" />
+                <label htmlFor="dir-form-tags" className="text-xs font-bold text-on-surface flex items-center gap-1">
+                  <Tag className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                   <span>Oznake (ločene z vejico ali Enter)</span>
                 </label>
                 <input
+                  id="dir-form-tags"
                   type="text"
                   value={formTagDraft}
                   onChange={(e) => setFormTagDraft(e.target.value)}

@@ -11,6 +11,7 @@ import { ComposeModal } from './ComposeModal';
 import { scrollToPageTop } from '../utils/scrollUtils';
 import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
+import { buildPostUrl } from '../utils/urlUtils';
 
 interface RightSidebarBlogProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
@@ -56,6 +57,7 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
     <aside 
       id="right-sidebar" 
       data-sidebar="right" 
+      aria-label="Desna stranska vrstica – blog"
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
     >
       {/* Promocijska pasica */}
@@ -74,6 +76,7 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
           Objavi svoj blog članek na Portalko in dosezi več tisoč domačih bralcev.
         </p>
         <button
+          type="button"
           onClick={() => setIsComposeOpen(true)}
           className="mt-1 w-full py-2 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
         >
@@ -97,9 +100,19 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
             <p className="text-xs text-outline py-3 text-center">Trenutno ni objavljenih blog prispevkov.</p>
           ) : (
             blogPosts.map((post, idx) => (
-              <div
+              <a
                 key={`blog-${post.id}-${idx}`}
-                onClick={() => handleOpenPost(post.id)}
+                href={buildPostUrl({
+                  type: 'blog',
+                  id: post.id,
+                  title: post.title,
+                  category: post.category,
+                  categoryName: post.categoryName,
+                })}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleOpenPost(post.id);
+                }}
                 className="group flex gap-2.5 p-2 rounded-xl hover:bg-surface-container-low transition-colors cursor-pointer"
               >
                 {post.imageUrl && (
@@ -110,7 +123,7 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       loading="lazy"
                     />
-                    <span className="absolute top-1 left-1 w-4 h-4 rounded-full bg-black/70 text-white text-[9px] font-black flex items-center justify-center">
+                    <span aria-hidden="true" className="absolute top-1 left-1 w-4 h-4 rounded-full bg-black/70 text-white text-[9px] font-black flex items-center justify-center">
                       {idx + 1}
                     </span>
                   </div>
@@ -121,11 +134,11 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
                   </h4>
                   <div className="flex items-center gap-2 text-[10px] text-outline mt-1">
                     <span className="truncate">{post.authorName || 'Uporabnik'}</span>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <span className="shrink-0">{(post as any).readTime || '5 min branja'}</span>
                   </div>
                 </div>
-              </div>
+              </a>
             ))
           )}
         </div>

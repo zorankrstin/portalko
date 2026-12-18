@@ -436,7 +436,7 @@ export function DirectoryDetailPage({
               <span>{entry.categoryName}</span>
               {entry.isVerified && (
                 <>
-                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span aria-hidden="true" className="text-outline">·</span>
                   <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
                     <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>Uradno preverjeno</span>
@@ -445,7 +445,7 @@ export function DirectoryDetailPage({
               )}
               {entry.isFeatured && (
                 <>
-                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span aria-hidden="true" className="text-outline">·</span>
                   <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
                     <Star className="w-3.5 h-3.5 fill-current shrink-0" />
                     <span>Izbor uredništva</span>
@@ -478,7 +478,7 @@ export function DirectoryDetailPage({
               </a>
               {reviewCount > 0 && (
                 <>
-                  <span aria-hidden="true" className="text-outline-variant">·</span>
+                  <span aria-hidden="true" className="text-outline">·</span>
                   <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold tabular-nums">
                     <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
                     <span>{averageRating.toFixed(1)}</span>
@@ -735,6 +735,7 @@ export function DirectoryDetailPage({
             rows={2}
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
+            aria-label="Vaše mnenje in ocena podjetja"
             placeholder="Delite svojo izkušnjo, kakovost storitev ali priporočilo za druge uporabnike..."
             className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary resize-none"
           />

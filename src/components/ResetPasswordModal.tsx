@@ -74,6 +74,9 @@ export function ResetPasswordModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reset-password-modal-title"
         className="my-auto w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl border border-surface-container/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
@@ -81,10 +84,10 @@ export function ResetPasswordModal({
         <div className="flex items-center justify-between p-4 border-b border-surface-container-low bg-surface-container-lowest">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-              <KeyRound className="w-5 h-5 text-primary" />
+              <KeyRound className="w-5 h-5 text-primary" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="font-headline-sm text-base font-bold text-on-surface">
+              <h2 id="reset-password-modal-title" className="font-headline-sm text-base font-bold text-on-surface">
                 Ponastavitev gesla
               </h2>
               {email && (
@@ -95,11 +98,13 @@ export function ResetPasswordModal({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-surface-container text-on-surface-variant transition-colors"
+            className="p-1.5 rounded-full hover:bg-surface-container text-on-surface-variant transition-colors cursor-pointer"
             title="Zapri"
+            aria-label="Zapri okno"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -131,11 +136,12 @@ export function ResetPasswordModal({
               </p>
 
               <div className="flex flex-col gap-1">
-                <label className="font-label-md text-xs font-semibold text-on-surface">
+                <label htmlFor="reset-new-password" className="font-label-md text-xs font-semibold text-on-surface">
                   Novo geslo
                 </label>
                 <div className="relative">
                   <input
+                    id="reset-new-password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={6}
@@ -147,20 +153,22 @@ export function ResetPasswordModal({
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
-                    tabIndex={-1}
+                    aria-label={showPassword ? 'Skrij novo geslo' : 'Prikaži novo geslo'}
+                    aria-pressed={showPassword}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="font-label-md text-xs font-semibold text-on-surface">
+                <label htmlFor="reset-confirm-password" className="font-label-md text-xs font-semibold text-on-surface">
                   Ponovite novo geslo
                 </label>
                 <div className="relative">
                   <input
+                    id="reset-confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     minLength={6}
@@ -172,10 +180,11 @@ export function ResetPasswordModal({
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
-                    tabIndex={-1}
+                    aria-label={showConfirmPassword ? 'Skrij potrditev gesla' : 'Prikaži potrditev gesla'}
+                    aria-pressed={showConfirmPassword}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
                   >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>

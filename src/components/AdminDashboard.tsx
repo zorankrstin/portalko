@@ -1275,6 +1275,32 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
     </div>
   );
 
+  const isAdminAuthorized = currentUser?.role === 'admin' || currentUser?.role === 'superadmin';
+  if (!isAdminAuthorized) {
+    return (
+      <div className="bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm border border-surface-container/50 flex flex-col items-center justify-center text-center gap-3 min-h-[320px]">
+        <div className="w-12 h-12 rounded-xl bg-error/10 text-error flex items-center justify-center">
+          <Shield className="w-6 h-6" />
+        </div>
+        <h1 className="font-headline-sm text-xl font-bold text-on-surface">
+          Dostop je omejen
+        </h1>
+        <p className="font-body-sm text-sm text-outline max-w-md">
+          Za dostop do nadzorne plošče je potrebna prijava z administratorskim ali superadministratorskim računom.
+        </p>
+        {onViewChange && (
+          <button
+            type="button"
+            onClick={() => onViewChange('main')}
+            className="mt-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary font-label-md text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            Nazaj na vstopno stran
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-space-md">
       <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">

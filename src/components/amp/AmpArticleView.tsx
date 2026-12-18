@@ -108,8 +108,8 @@ export const AmpArticleView: React.FC<AmpArticleViewProps> = ({
               {article.categoryName || (article.type === 'news' ? 'Novice' : 'Blog')}
               {article.subcategoryName ? ` • ${article.subcategoryName}` : ''}
             </span>
-            <span className="flex items-center gap-1 text-slate-400">
-              <Clock className="w-3.5 h-3.5" />
+            <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{readingTime} min branja</span>
             </span>
           </div>
@@ -128,8 +128,9 @@ export const AmpArticleView: React.FC<AmpArticleViewProps> = ({
 
           {/* Author Byline */}
           <div className="flex items-center justify-between py-3 border-y border-slate-100 dark:border-slate-800 mb-5">
-            <div 
-              className="flex items-center gap-2.5 cursor-pointer"
+            <button 
+              type="button"
+              className="flex items-center gap-2.5 cursor-pointer text-left"
               onClick={() => article.authorName && onNavigateAuthor?.(article.authorName)}
             >
               {article.authorAvatar ? (
@@ -148,9 +149,9 @@ export const AmpArticleView: React.FC<AmpArticleViewProps> = ({
                   <span>{article.authorName || 'Uredništvo Portalko.net'}</span>
                   <VerifiedBadge size="xs" />
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-400">
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <span className="flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
+                    <Calendar className="w-3 h-3" aria-hidden="true" />
                     <span>{new Date(isoPublished).toLocaleDateString('sl-SI', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                   </span>
                   {article.location && (
@@ -158,7 +159,7 @@ export const AmpArticleView: React.FC<AmpArticleViewProps> = ({
                   )}
                 </div>
               </div>
-            </div>
+            </button>
 
             <div className="flex items-center gap-1">
               <button
@@ -257,19 +258,24 @@ export const AmpArticleView: React.FC<AmpArticleViewProps> = ({
           onClick={() => setShowHtmlModal(false)}
         >
           <div 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="amp-html-modal-title"
             className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-5 shadow-2xl flex flex-col max-h-[85vh]"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-3">
               <div className="flex items-center gap-2">
-                <Zap className="w-5 h-5 text-amber-500 fill-amber-500" />
-                <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+                <Zap className="w-5 h-5 text-amber-500 fill-amber-500" aria-hidden="true" />
+                <h2 id="amp-html-modal-title" className="font-bold text-base text-slate-900 dark:text-slate-100">
                   Veljavna AMP HTML koda
-                </h3>
+                </h2>
               </div>
               <button
+                type="button"
                 onClick={() => setShowHtmlModal(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold text-lg cursor-pointer"
+                aria-label="Zapri okno"
+                className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-bold text-lg cursor-pointer"
               >
                 ✕
               </button>

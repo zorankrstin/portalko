@@ -2,7 +2,7 @@
 
 @theme {
   --color-on-secondary-fixed: #002114;
-  --color-tertiary-container: #dc2c4f;
+  --color-tertiary-container: #be123c;
   --color-surface-variant: #dae2fd;
   --color-error: #ba1a1a;
   --color-on-surface-variant: #3f4850;
@@ -21,11 +21,11 @@
   --color-secondary-fixed: #85f8c4;
   --color-tertiary-fixed: #ffdadb;
   --color-surface-bright: #faf8ff;
-  --color-outline: #707881;
+  --color-outline: #525a63;
   --color-surface-container-lowest: #ffffff;
   --color-surface-container: #eaedff;
   --color-primary: #006194;
-  --color-primary-container: #007bb9;
+  --color-primary-container: #006ea8;
   --color-on-tertiary-fixed: #40000d;
   --color-on-tertiary: #ffffff;
   --color-on-surface: #131b2e;
@@ -395,6 +395,18 @@
   }
 }
 
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
 html, body {
   max-width: 100%;
   overflow-x: clip;
@@ -414,7 +426,7 @@ html, body {
 
 /* Tiptap Placeholder Extension */
 .is-editor-empty:first-child::before {
-  color: #88939e; /* outline color */
+  color: #525a63; /* WCAG AA accessible outline color */
   content: attr(data-placeholder);
   float: left;
   height: 0;

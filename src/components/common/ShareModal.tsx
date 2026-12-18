@@ -768,6 +768,7 @@ export function ShareModal({
                 <textarea
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
+                  aria-label="Osebna opomba k deljenemu sporočilu"
                   placeholder="Vpišite poljubno sporočilo ali komentar, ki bo dodan povezavi..."
                   rows={2}
                   className="w-full bg-surface-container-lowest p-2.5 rounded-xl text-xs text-on-surface border border-surface-container outline-none focus:border-primary resize-none"

@@ -13,6 +13,7 @@ export function RightSidebar({ onNavigatePost }: RightSidebarProps = {}) {
     <aside 
       id="right-sidebar" 
       data-sidebar="right" 
+      aria-label="Desna stranska vrstica"
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
     >
       {/* Promocijska pasica */}
@@ -31,7 +32,7 @@ export function RightSidebar({ onNavigatePost }: RightSidebarProps = {}) {
             <Globe className="w-[1em] h-[1em] text-primary text-lg" />
             <h3 className="font-headline-sm text-sm font-bold text-on-surface">Koristne spletne povezave</h3>
           </div>
-          <a className="font-label-caps text-label-caps text-primary hover:underline" href="#">Vse ↗</a>
+          <a className="font-label-caps text-label-caps text-primary hover:underline" href="/imenik" aria-label="Odpri vse koristne povezave v imeniku">Vse ↗</a>
         </div>
         
         <div className="flex flex-col gap-2.5">

@@ -238,6 +238,7 @@ export function BlogCategoryLocationFilter({
             value={selectedSubcategory}
             onChange={(e) => onSelectSubcategory(e.target.value)}
             disabled={availableSubcategories.length === 0}
+            aria-label="Filtriraj blog po podtemi"
             className={`w-full appearance-none pl-8 pr-7 py-2 rounded-xl text-xs font-semibold transition-all focus:outline-none focus:border-primary border cursor-pointer ${
               selectedSubcategory !== 'all'
                 ? 'bg-primary/5 text-primary border-primary/40 font-bold'
@@ -264,6 +265,7 @@ export function BlogCategoryLocationFilter({
           <select
             value={selectedTertiaryCategory}
             onChange={(e) => onSelectTertiaryCategory(e.target.value)}
+            aria-label={tertiaryConfig.label}
             className={`w-full appearance-none pl-8 pr-7 py-2 rounded-xl text-xs font-semibold transition-all focus:outline-none focus:border-primary border cursor-pointer ${
               selectedTertiaryCategory !== 'all'
                 ? 'bg-primary/5 text-primary border-primary/40 font-bold'
@@ -288,6 +290,7 @@ export function BlogCategoryLocationFilter({
           <select
             value={selectedRegion}
             onChange={(e) => onSelectRegion(e.target.value)}
+            aria-label="Filtriraj blog po regiji ali mestu"
             className={`w-full appearance-none pl-8 pr-7 py-2 rounded-xl text-xs font-semibold transition-all focus:outline-none focus:border-primary border cursor-pointer ${
               selectedRegion !== 'all'
                 ? 'bg-primary/5 text-primary border-primary/40 font-bold'
@@ -321,6 +324,7 @@ export function BlogCategoryLocationFilter({
           <select
             value={sortOption}
             onChange={(e) => onSelectSortOption(e.target.value)}
+            aria-label="Razvrščanje blog člankov"
             className="w-full appearance-none pl-8 pr-7 py-2 rounded-xl text-xs font-semibold bg-surface-container-low text-on-surface border border-surface-container/60 hover:bg-surface-container focus:outline-none focus:border-primary cursor-pointer"
           >
             <option value="newest">Najnovejši članki najprej</option>
@@ -345,9 +349,10 @@ export function BlogCategoryLocationFilter({
                   type="button"
                   onClick={() => onSelectCategory('all')}
                   className="hover:text-primary-container p-0.5 cursor-pointer"
+                  aria-label="Odstrani filter kategorije"
                   title="Odstrani kategorijo"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -361,9 +366,10 @@ export function BlogCategoryLocationFilter({
                   type="button"
                   onClick={() => onSelectSubcategory('all')}
                   className="hover:text-primary-container p-0.5 cursor-pointer"
+                  aria-label="Odstrani filter podkategorije"
                   title="Odstrani podkategorijo"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -377,9 +383,10 @@ export function BlogCategoryLocationFilter({
                   type="button"
                   onClick={() => onSelectTertiaryCategory('all')}
                   className="hover:text-primary-container p-0.5 cursor-pointer"
+                  aria-label="Odstrani filter 3. nivoja"
                   title="Odstrani filter 3. nivoja"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -393,9 +400,10 @@ export function BlogCategoryLocationFilter({
                   type="button"
                   onClick={() => onSelectRegion('all')}
                   className="hover:text-primary-container p-0.5 cursor-pointer"
+                  aria-label="Odstrani filter lokacije"
                   title="Odstrani lokacijo"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </span>
             )}

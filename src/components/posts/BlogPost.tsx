@@ -394,8 +394,8 @@ export const BlogPost: React.FC<BlogPostProps> = ({
             targetTitle={title || ''} 
             targetAuthor={author} 
           />
-          <button className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container" type="button">
-            <MoreHorizontal className="w-[1em] h-[1em] text-lg" />
+          <button className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container" type="button" aria-label="Dodatne možnosti objave">
+            <MoreHorizontal className="w-[1em] h-[1em] text-lg" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -488,10 +488,12 @@ export const BlogPost: React.FC<BlogPostProps> = ({
             authorId={effectiveAuthorId}
           />
           <button 
+            type="button"
             onClick={handleOpenDetail}
+            aria-label={`Odpri komentarje (${commentsCount})`}
             className="flex items-center gap-1.5 hover:text-primary transition-colors cursor-pointer"
           >
-            <MessageCircle className="w-[1em] h-[1em] text-base" />
+            <MessageCircle className="w-[1em] h-[1em] text-base" aria-hidden="true" />
             <span>{commentsCount}</span>
           </button>
           <span className="flex items-center gap-1 text-outline">

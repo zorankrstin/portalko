@@ -362,6 +362,7 @@ export function Header({
                   }
                 }}
                 className="w-full bg-transparent pl-2.5 pr-8 py-2 font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none" 
+                aria-label="Iskalni niz po portalu"
                 placeholder={
                   category === 'news' ? 'Išči po novicah in virih...' :
                   category === 'ads' ? 'Išči po malih oglasih...' :
@@ -482,11 +483,12 @@ export function Header({
             onClick={onSavedClick}
             className="hidden sm:flex relative p-1.5 sm:p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"
             type="button"
+            aria-label={savedCount > 0 ? `Shranjene objave (${savedCount})` : 'Shranjene objave'}
             title="Shranjeno"
           >
-            <Bookmark className="w-5 h-5" />
+            <Bookmark className="w-5 h-5" aria-hidden="true" />
             {savedCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 flex items-center justify-center w-4 h-4 text-[9px] font-bold text-white bg-primary rounded-full border-2 border-white">
+              <span aria-hidden="true" className="absolute top-0.5 right-0.5 flex items-center justify-center w-4 h-4 text-[9px] font-bold text-white bg-primary rounded-full border-2 border-white">
                 {savedCount > 9 ? '9+' : savedCount}
               </span>
             )}
@@ -500,9 +502,11 @@ export function Header({
           {currentUser ? (
             <div className="relative" ref={userMenuRef}>
               <button 
+                type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                 className="flex items-center gap-1 sm:gap-2 p-1 rounded-xl hover:bg-surface-container-low transition-colors cursor-pointer"
                 aria-expanded={isUserMenuOpen}
+                aria-haspopup="menu"
                 aria-label={hasUnreadAlerts ? `Profil: ${currentUser.name} (${unreadSummaryTitle})` : `Profil: ${currentUser.name}`}
                 title={hasUnreadAlerts ? `Profil: ${currentUser.name} • ${unreadSummaryTitle}` : `Profil: ${currentUser.name}`}
               >
@@ -709,6 +713,7 @@ export function Header({
                   }
                 }}
                 className="w-full bg-transparent pl-2 pr-8 py-2.5 font-body-sm text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none" 
+                aria-label="Iskalni niz po portalu"
                 placeholder={
                   category === 'news' ? 'Išči novice...' :
                   category === 'ads' ? 'Išči male oglase...' :

@@ -405,9 +405,9 @@ export function UserProfile({
         <div className="bg-surface-container-lowest rounded-2xl p-8 shadow-sm border border-surface-container/50 text-center flex flex-col items-center gap-4">
           <img src="https://raw.githubusercontent.com/zorankrstin/portalko/refs/heads/main/src/assets/images/Portalko.jpg" alt="Portalko.net" className="w-16 h-16 rounded-2xl object-contain shadow-xs border border-surface-container/60" />
           <div className="max-w-md">
-            <h2 className="font-headline-sm text-xl font-bold text-on-surface mb-2">
+            <h1 className="font-headline-sm text-xl font-bold text-on-surface mb-2">
               Niste prijavljeni v Portalko
-            </h2>
+            </h1>
             <p className="font-body-md text-sm text-on-surface-variant leading-relaxed">
               Za ogled vašega profila, shranjenih vsebin ter urejanje osebnih nastavitev se prijavite ali ustvarite nov račun.
             </p>
@@ -1131,18 +1131,20 @@ export function UserProfile({
                   )}
                 </div>
                 <button 
+                  type="button"
                   onClick={() => { logout(); onViewChange('main'); }} 
                   className="px-3.5 py-1.5 rounded-xl bg-error/10 hover:bg-error/20 text-error font-label-md text-xs font-bold flex items-center gap-1.5 transition-colors border border-error/20 self-start sm:self-auto"
                   title="Odjava iz računa"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Odjava iz računa</span>
                 </button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">Ime in priimek</label>
+                  <label htmlFor="profile-name-input" className="font-label-md text-xs font-semibold text-on-surface">Ime in priimek</label>
                   <input 
+                    id="profile-name-input"
                     type="text" 
                     value={nameInput} 
                     onChange={e => setNameInput(e.target.value)}
@@ -1150,8 +1152,9 @@ export function UserProfile({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">Uporabniško ime</label>
+                  <label htmlFor="profile-username-input" className="font-label-md text-xs font-semibold text-on-surface">Uporabniško ime</label>
                   <input 
+                    id="profile-username-input"
                     type="text" 
                     value={usernameInput} 
                     onChange={e => setUsernameInput(e.target.value)}
@@ -1159,8 +1162,9 @@ export function UserProfile({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5 md:col-span-2">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">Kratek opis (Bio)</label>
+                  <label htmlFor="profile-bio-input" className="font-label-md text-xs font-semibold text-on-surface">Kratek opis (Bio)</label>
                   <textarea 
+                    id="profile-bio-input"
                     rows={3} 
                     value={bioInput} 
                     onChange={e => setBioInput(e.target.value)}
@@ -1170,6 +1174,7 @@ export function UserProfile({
               </div>
               <div className="flex justify-end pt-2">
                 <button 
+                  type="button"
                   onClick={handleSaveProfile}
                   className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-sm font-semibold transition-colors shadow-sm"
                 >
@@ -1238,17 +1243,19 @@ export function UserProfile({
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors"
+                            aria-label={`Odpri povezavo ${link.label || getPlatformLabel(link.platform)}`}
                             title="Odpri povezavo"
                           >
-                            <ExternalLink className="w-3.5 h-3.5" />
+                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                           </a>
                           <button
                             type="button"
                             onClick={() => handleQuickDeleteSocialLink(link.id)}
                             className="p-1.5 rounded-lg text-outline hover:text-error hover:bg-error/10 transition-colors"
+                            aria-label={`Odstrani povezavo ${link.label || getPlatformLabel(link.platform)}`}
                             title="Odstrani"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -1424,9 +1431,10 @@ export function UserProfile({
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="flex flex-col gap-1">
-                          <label className="text-xs font-semibold text-on-surface">Trenutno geslo</label>
+                          <label htmlFor="profile-old-password" className="text-xs font-semibold text-on-surface">Trenutno geslo</label>
                           <div className="relative">
                             <input
+                              id="profile-old-password"
                               type={showOldPassword ? 'text' : 'password'}
                               required
                               placeholder="Trenutno geslo"
@@ -1437,17 +1445,19 @@ export function UserProfile({
                             <button
                               type="button"
                               onClick={() => setShowOldPassword(!showOldPassword)}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
-                              tabIndex={-1}
+                              aria-label={showOldPassword ? 'Skrij trenutno geslo' : 'Prikaži trenutno geslo'}
+                              aria-pressed={showOldPassword}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
                             >
-                              {showOldPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              {showOldPassword ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
                             </button>
                           </div>
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-xs font-semibold text-on-surface">Novo geslo</label>
+                          <label htmlFor="profile-new-password" className="text-xs font-semibold text-on-surface">Novo geslo</label>
                           <div className="relative">
                             <input
+                              id="profile-new-password"
                               type={showNewPassword ? 'text' : 'password'}
                               required
                               minLength={6}
@@ -1459,16 +1469,18 @@ export function UserProfile({
                             <button
                               type="button"
                               onClick={() => setShowNewPassword(!showNewPassword)}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
-                              tabIndex={-1}
+                              aria-label={showNewPassword ? 'Skrij novo geslo' : 'Prikaži novo geslo'}
+                              aria-pressed={showNewPassword}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
                             >
-                              {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              {showNewPassword ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
                             </button>
                           </div>
                         </div>
                         <div className="flex flex-col gap-1">
-                          <label className="text-xs font-semibold text-on-surface">Ponovite novo geslo</label>
+                          <label htmlFor="profile-confirm-password" className="text-xs font-semibold text-on-surface">Ponovite novo geslo</label>
                           <input
+                            id="profile-confirm-password"
                             type="password"
                             required
                             minLength={6}
@@ -1571,18 +1583,21 @@ export function UserProfile({
       {isVerificationModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
           <div 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="verification-modal-title"
             className="w-full max-w-md bg-surface-container-lowest border border-surface-container rounded-2xl shadow-2xl p-6 flex flex-col gap-4 animate-scaleUp"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="p-2.5 rounded-xl bg-secondary/15 text-secondary">
-                  <UserCheck className="w-5 h-5" />
+                  <UserCheck className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="font-headline-sm text-base font-bold text-on-surface">
+                  <h2 id="verification-modal-title" className="font-headline-sm text-base font-bold text-on-surface">
                     Zahteva za preverjanje računa
-                  </h3>
+                  </h2>
                   <p className="font-body-sm text-xs text-on-surface-variant">
                     Status: Preverjeni uporabnik (Verified)
                   </p>
@@ -1591,7 +1606,8 @@ export function UserProfile({
               <button
                 type="button"
                 onClick={() => setIsVerificationModalOpen(false)}
-                className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors"
+                aria-label="Zapri okno za preverjanje računa"
+                className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
               >
                 ✕
               </button>
@@ -1599,7 +1615,7 @@ export function UserProfile({
 
             {verificationSuccessMsg ? (
               <div className="p-4 rounded-xl bg-secondary/10 border border-secondary/20 text-secondary text-sm flex items-center gap-2">
-                <CheckCircle className="w-5 h-5 shrink-0" />
+                <CheckCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <span>{verificationSuccessMsg}</span>
               </div>
             ) : (
@@ -1614,10 +1630,11 @@ export function UserProfile({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">
+                  <label htmlFor="verification-note-input" className="font-label-md text-xs font-semibold text-on-surface">
                     Razlog ali opis dejavnosti (neobvezno)
                   </label>
                   <textarea
+                    id="verification-note-input"
                     rows={3}
                     placeholder="Npr. podjetje, spletna stran, dejavnost ali zakaj želite status preverjenega uporabnika..."
                     value={verificationNoteInput}

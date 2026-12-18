@@ -2464,6 +2464,11 @@ export function PostDetailPage({
                 type="text"
                 value={inPageSearchText}
                 onChange={(e) => setInPageSearchText(e.target.value)}
+                aria-label={
+                  target.type === 'ad' ? 'Išči med malimi oglasi' :
+                  target.type === 'deal' ? 'Išči med ugodnostmi in popusti' :
+                  'Išči med novicami in vsebinami'
+                }
                 placeholder={
                   target.type === 'ad' ? 'Išči med malimi oglasi (znamka, model, cena, kraj)...' :
                   target.type === 'deal' ? 'Išči med ugodnostmi in popusti...' :
@@ -2529,6 +2534,7 @@ export function PostDetailPage({
                     id="btn-post-detail-author-avatar"
                     onClick={handleAuthorClick}
                     className="cursor-pointer group/avatar shrink-0 focus:outline-none"
+                    aria-label={`Ogled profila avtorja: ${authorDisplayName}`}
                     title={`Ogled profila avtorja: ${authorDisplayName}`}
                   >
                     <UserAvatar
@@ -2668,13 +2674,11 @@ export function PostDetailPage({
           <div className="relative flex flex-col bg-surface-container-low overflow-hidden">
             {/* Pristine Clean Hero Image Box (Full uncropped photo visible) */}
             <div 
-              className={`w-full relative overflow-hidden select-none flex items-center justify-center cursor-zoom-in group transition-all duration-300 ${
+              className={`w-full relative overflow-hidden select-none flex items-center justify-center group transition-all duration-300 ${
                 imageFitMode === 'contain'
                   ? 'min-h-[220px] sm:min-h-[300px] max-h-[85vh] bg-surface-container-low dark:bg-black/40'
                   : 'h-72 sm:h-96 md:h-[500px] bg-surface-container'
               }`}
-              onClick={() => { if (postImages.length > 0) setIsLightboxOpen(true); }}
-              title="Kliknite za celozaslonski ogled fotografije"
             >
               {/* Subtle ambient blurred background glow when in contain mode so full photo is comfortably framed */}
               {imageFitMode === 'contain' && postImages[activeImageIndex] && (
@@ -2685,32 +2689,40 @@ export function PostDetailPage({
                 />
               )}
 
-              {/* Main Photo - Full uncropped photo visible, falls back cleanly to EmbedThumbnailPlaceholder on 404/MIME error */}
-              <ResilientEmbedImage
-                key={`${postImages[activeImageIndex] || activeImageIndex}-${imageFitMode}`}
-                src={postImages[activeImageIndex]}
-                alt={`${itemData.title} – fotografija ${activeImageIndex + 1}`}
-                loading="eager"
-                showLoadingShimmer={true}
-                isMetadataLoading={isExternalMetaLoading && postImages.length === 0}
-                className={`transition-all duration-300 select-none ${
-                  imageFitMode === 'contain'
-                    ? 'relative z-10 w-full h-auto max-h-[75vh] sm:max-h-[85vh] object-contain mx-auto block drop-shadow-xs group-hover:scale-[1.008]'
-                    : 'w-full h-full object-cover group-hover:scale-[1.01]'
-                }`}
-                placeholderClassName={
-                  imageFitMode === 'contain' ? 'min-h-[220px] sm:min-h-[300px]' : ''
-                }
-                placeholderProps={{
-                  postType: target.type === 'ad' ? 'ad' : target.type === 'deal' ? 'deal' : target.type === 'event' ? 'event' : 'blog',
-                  title: itemData.title,
-                  sourceDomain: (itemData as any).sourceDomain,
-                  sourceName: (itemData as any).sourceName,
-                  sourceFavicon: (itemData as any).sourceFavicon,
-                  externalUrl: (itemData as any).externalUrl,
-                  variant: 'hero',
-                }}
-              />
+              {/* Main Photo - Keyboard accessible button triggering lightbox, zero nested interactives */}
+              <button
+                type="button"
+                onClick={() => { if (postImages.length > 0) setIsLightboxOpen(true); }}
+                title="Kliknite za celozaslonski ogled fotografije"
+                aria-label="Odpri celozaslonski ogled fotografije"
+                className="w-full h-full flex items-center justify-center cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ResilientEmbedImage
+                  key={`${postImages[activeImageIndex] || activeImageIndex}-${imageFitMode}`}
+                  src={postImages[activeImageIndex]}
+                  alt={`${itemData.title} – fotografija ${activeImageIndex + 1}`}
+                  loading="eager"
+                  showLoadingShimmer={true}
+                  isMetadataLoading={isExternalMetaLoading && postImages.length === 0}
+                  className={`transition-all duration-300 select-none ${
+                    imageFitMode === 'contain'
+                      ? 'relative z-10 w-full h-auto max-h-[75vh] sm:max-h-[85vh] object-contain mx-auto block drop-shadow-xs group-hover:scale-[1.008]'
+                      : 'w-full h-full object-cover group-hover:scale-[1.01]'
+                  }`}
+                  placeholderClassName={
+                    imageFitMode === 'contain' ? 'min-h-[220px] sm:min-h-[300px]' : ''
+                  }
+                  placeholderProps={{
+                    postType: target.type === 'ad' ? 'ad' : target.type === 'deal' ? 'deal' : target.type === 'event' ? 'event' : 'blog',
+                    title: itemData.title,
+                    sourceDomain: (itemData as any).sourceDomain,
+                    sourceName: (itemData as any).sourceName,
+                    sourceFavicon: (itemData as any).sourceFavicon,
+                    externalUrl: (itemData as any).externalUrl,
+                    variant: 'hero',
+                  }}
+                />
+              </button>
 
               {/* Direct Prev / Next arrows over image when multiple photos exist */}
               {postImages.length > 1 && (
@@ -2994,8 +3006,9 @@ export function PostDetailPage({
                 disabled={isDeleting}
                 className="p-2 rounded-xl text-outline hover:text-error hover:bg-error/10 transition-colors cursor-pointer border border-surface-container/60"
                 title="Izbriši objavo"
+                aria-label="Izbriši objavo"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -3022,11 +3035,13 @@ export function PostDetailPage({
                       {itemData.code.trim()}
                     </span>
                     <button
+                      type="button"
                       onClick={() => handleCopyCode(itemData.code!.trim())}
                       className="p-1.5 rounded-lg text-outline hover:text-primary transition-colors cursor-pointer"
                       title="Kopiraj kodo za popust"
+                      aria-label="Kopiraj kodo za popust"
                     >
-                      {copiedCode ? <Check className="w-4 h-4 text-secondary" /> : <Copy className="w-4 h-4" />}
+                      {copiedCode ? <Check className="w-4 h-4 text-secondary" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
                     </button>
                     {copiedCode && <span className="text-xs font-bold text-secondary">Kopirano!</span>}
                   </div>
@@ -3062,7 +3077,7 @@ export function PostDetailPage({
                         <CalendarDays className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-on-surface">Razpored terminov, ur & lokacij dogodka</h4>
+                        <h3 className="text-xs font-bold text-on-surface">Razpored terminov, ur &amp; lokacij dogodka</h3>
                         <p className="text-[11px] text-outline">
                           {itemData.eventSchedule.length > 1 
                             ? `Ta dogodek ima ${itemData.eventSchedule.length} razpisanih terminov/ponovitev` 
@@ -3876,6 +3891,9 @@ export function PostDetailPage({
       {isLightboxOpen && postImages.length > 0 && (
         <div 
           id="post-carousel-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Celozaslonski pregledovalnik fotografij"
           className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 select-none animate-in fade-in duration-200"
           onClick={() => setIsLightboxOpen(false)}
         >
@@ -3888,9 +3906,9 @@ export function PostDetailPage({
               <span className="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-bold font-label-caps border border-white/15 shadow-xs">
                 {activeImageIndex + 1} / {postImages.length}
               </span>
-              <h3 className="text-sm sm:text-base font-semibold truncate text-white/90">
+              <h2 className="text-sm sm:text-base font-semibold truncate text-white/90">
                 {itemData.title}
-              </h3>
+              </h2>
             </div>
             <div className="flex items-center gap-2">
               <a
@@ -4022,30 +4040,35 @@ export function PostDetailPage({
           onClick={() => setIsAmpModalOpen(false)}
         >
           <div 
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="amp-info-modal-title"
             className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-surface-container flex flex-col gap-4"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-surface-container">
               <div className="flex items-center gap-2">
                 <span className="p-2 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/30">
-                  <Zap className="w-5 h-5 fill-amber-500" />
+                  <Zap className="w-5 h-5 fill-amber-500" aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-bold text-base text-on-surface">Accelerated Mobile Pages (AMP)</h3>
+                  <h2 id="amp-info-modal-title" className="font-bold text-base text-on-surface">Accelerated Mobile Pages (AMP)</h2>
                   <p className="text-xs text-outline">Optimizacija za hitro nalaganje med Googlovimi mobilnimi zadetki</p>
                 </div>
               </div>
               <button 
+                type="button"
                 onClick={() => setIsAmpModalOpen(false)}
+                aria-label="Zapri okno"
                 className="p-1 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
             <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-on-surface flex flex-col gap-2">
               <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
                 <span>AMP oznaka je aktivna v HTML glavi (&lt;link rel="amphtml"&gt;)</span>
               </div>
               <p className="text-on-surface-variant text-[11px] leading-relaxed">
@@ -4054,9 +4077,10 @@ export function PostDetailPage({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-on-surface">Neposredna AMP povezava:</label>
+              <label htmlFor="amp-direct-url-input" className="text-xs font-semibold text-on-surface">Neposredna AMP povezava:</label>
               <div className="flex items-center gap-2">
                 <input 
+                  id="amp-direct-url-input"
                   type="text" 
                   readOnly 
                   value={buildAmpUrl({

@@ -156,7 +156,12 @@ export function SocialLinksEditorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="social-links-editor-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div 
         className="relative w-full max-w-lg bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container/60 overflow-hidden flex flex-col max-h-[90vh]"
         id="social-links-editor-modal"
@@ -165,10 +170,10 @@ export function SocialLinksEditorModal({
         <div className="px-6 py-4 border-b border-surface-container-low flex items-center justify-between bg-surface-container-low/50">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Share2 className="w-5 h-5" />
+              <Share2 className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="font-headline-sm text-base font-bold text-on-surface">
+              <h2 id="social-links-editor-title" className="font-headline-sm text-base font-bold text-on-surface">
                 Družbena omrežja in povezave
               </h2>
               <p className="font-body-sm text-xs text-on-surface-variant">
@@ -241,25 +246,28 @@ export function SocialLinksEditorModal({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors"
+                          aria-label={`Preizkusi povezavo ${link.label || getPlatformLabel(link.platform)}`}
                           title="Preizkusi povezavo"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                         </a>
                         <button
                           type="button"
                           onClick={() => handleStartEdit(link)}
                           className="p-1.5 rounded-lg text-outline hover:text-primary hover:bg-surface-container transition-colors"
+                          aria-label={`Uredi povezavo ${link.label || getPlatformLabel(link.platform)}`}
                           title="Uredi to povezavo"
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteLink(link.id)}
                           className="p-1.5 rounded-lg text-outline hover:text-error hover:bg-error/10 transition-colors"
+                          aria-label={`Odstrani povezavo ${link.label || getPlatformLabel(link.platform)}`}
                           title="Odstrani povezavo"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -299,8 +307,9 @@ export function SocialLinksEditorModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface">Platforma / Omrežje</label>
+                <label htmlFor="social-link-platform" className="text-xs font-semibold text-on-surface">Platforma / Omrežje</label>
                 <select
+                  id="social-link-platform"
                   value={selectedPlatform}
                   onChange={(e) => {
                     const newPlat = e.target.value as SocialPlatform;
@@ -318,8 +327,9 @@ export function SocialLinksEditorModal({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-on-surface">Oznaka (poljubno)</label>
+                <label htmlFor="social-link-label" className="text-xs font-semibold text-on-surface">Oznaka (poljubno)</label>
                 <input
+                  id="social-link-label"
                   type="text"
                   placeholder={getPlatformLabel(selectedPlatform)}
                   value={labelInput}
@@ -330,9 +340,10 @@ export function SocialLinksEditorModal({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold text-on-surface">Spletni naslov (URL) ali uporabniško ime</label>
+              <label htmlFor="social-link-url" className="text-xs font-semibold text-on-surface">Spletni naslov (URL) ali uporabniško ime</label>
               <div className="relative flex items-center">
                 <input
+                  id="social-link-url"
                   type="text"
                   required
                   placeholder={currentPlatformInfo.placeholder}

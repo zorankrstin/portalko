@@ -424,7 +424,7 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center border border-surface-container/50 flex flex-col items-center justify-center gap-3">
             <Calendar className="w-10 h-10 text-outline/50" />
             <div>
-              <h4 className="font-headline-sm text-base font-bold text-on-surface">Ni najdenih dogodkov</h4>
+              <h3 className="font-headline-sm text-base font-bold text-on-surface">Ni najdenih dogodkov</h3>
               <p className="text-xs text-outline mt-1 max-w-md mx-auto">
                 {onlyWithReminders
                   ? 'Trenutno nimate nastavljenega opomnika za noben dogodek, ki ustreza izbranim filtrom.'

@@ -278,9 +278,10 @@ export function SocialShareWidget({
           <button 
             type="button" 
             onClick={() => setActionFeedback(null)} 
+            aria-label="Zapri obvestilo"
             className="text-primary hover:opacity-70 text-xs font-bold px-1"
           >
-            ×
+            <span aria-hidden="true">×</span>
           </button>
         </div>
       )}

@@ -17,9 +17,11 @@ export function BookmarkButton({ id, className = '', data, showLabel = false }: 
       onClick={() => toggleBookmark(id, data)}
       className={className || `p-1.5 rounded-lg transition-colors ${active ? 'text-primary hover:bg-surface-container' : 'text-outline hover:text-on-surface hover:bg-surface-container'}`}
       type="button"
+      aria-pressed={active}
+      aria-label={active ? 'Odstrani iz shranjenih' : 'Shrani objavo'}
       title={active ? 'Odstrani iz shranjenih' : 'Shrani'}
     >
-      <Bookmark className={`w-4 h-4 ${active ? 'fill-current text-primary' : 'text-outline'}`} />
+      <Bookmark className={`w-4 h-4 ${active ? 'fill-current text-primary' : 'text-outline'}`} aria-hidden="true" />
       {showLabel && (
         <span className={active ? 'text-primary font-bold' : 'text-on-surface-variant'}>
           {active ? 'Shranjeno' : 'Shrani'}

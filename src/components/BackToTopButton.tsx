@@ -29,6 +29,7 @@ export function BackToTopButton() {
 
   return (
     <button
+      type="button"
       onClick={scrollToTop}
       className={`fixed bottom-24 lg:bottom-8 right-4 lg:right-8 p-3.5 rounded-full bg-primary text-on-primary shadow-md hover:shadow-lg hover:bg-primary-container hover:text-on-primary-container transition-all duration-300 z-40 flex items-center justify-center ${
         isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8 pointer-events-none'
@@ -36,7 +37,7 @@ export function BackToTopButton() {
       aria-label="Nazaj na vrh"
       title="Nazaj na vrh"
     >
-      <ArrowUp className="w-[1.25em] h-[1.25em] text-xl" />
+      <ArrowUp className="w-[1.25em] h-[1.25em] text-xl" aria-hidden="true" />
     </button>
   );
 }

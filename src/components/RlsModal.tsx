@@ -9,20 +9,25 @@ export function RlsModal({ isOpen, onClose }: RlsModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rls-modal-title"
+    >
       <div className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full shadow-2xl p-space-lg flex flex-col gap-space-md max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-primary-fixed text-primary rounded-xl">
-              <ShieldAlert className="w-[1em] h-[1em] text-xl" />
+              <ShieldAlert className="w-[1em] h-[1em] text-xl" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-headline-sm text-headline-sm font-bold text-on-surface">Supabase Row-Level Security (RLS)</h3>
+              <h2 id="rls-modal-title" className="font-headline-sm text-headline-sm font-bold text-on-surface">Supabase Row-Level Security (RLS)</h2>
               <p className="font-body-sm text-xs text-outline">Arhitektura 4-stopenjskih vlog in pravil objavljanja na Portalko</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface">
-            <X className="w-[1em] h-[1em] text-2xl" />
+          <button type="button" onClick={onClose} aria-label="Zapri okno" className="p-1 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface">
+            <X className="w-[1em] h-[1em] text-2xl" aria-hidden="true" />
           </button>
         </div>
         
@@ -73,9 +78,9 @@ export function RlsModal({ isOpen, onClose }: RlsModalProps) {
         </div>
         
         <div className="bg-inverse-surface rounded-xl p-3.5 text-inverse-on-surface flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs text-outline-variant font-mono">
+          <div className="flex items-center justify-between text-xs text-inverse-on-surface/80 font-mono">
             <span>SUPABASE RLS POLITIKA PRIMER (deals tabela)</span>
-            <span className="text-secondary">AKTIVNO</span>
+            <span className="text-secondary-fixed">AKTIVNO</span>
           </div>
           <pre className="font-mono text-xs text-secondary-container overflow-x-auto whitespace-pre-wrap leading-relaxed">
 {`create policy "Ugodnosti lahko objavijo le preverjeni uporabniki"

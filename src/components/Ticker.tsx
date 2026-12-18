@@ -15,11 +15,11 @@ export function Ticker({ onOpenRls }: TickerProps) {
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             <Car className="w-[1em] h-[1em] text-sm text-primary" /> DARS A1: Brez večjih zastojev (Šentilj - Koper)
           </span>
-          <span className="text-outline-variant">•</span>
+          <span aria-hidden="true" className="text-outline">•</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Sun className="w-[1em] h-[1em] text-sm text-secondary" /> Ljubljana 16°C • Kredarica -2°C (Sončno)
+            <Sun className="w-[1em] h-[1em] text-sm text-secondary" aria-hidden="true" /> Ljubljana 16°C • Kredarica -2°C (Sončno)
           </span>
-          <span className="text-outline-variant">•</span>
+          <span aria-hidden="true" className="text-outline">•</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             <Mountain className="w-[1em] h-[1em] text-sm text-tertiary-container" /> Triglav plazovna nevarnost: 2. stopnja
           </span>

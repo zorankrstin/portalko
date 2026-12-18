@@ -180,8 +180,10 @@ export const EventCalendarWidget: React.FC<EventCalendarWidgetProps> = ({
         <div className="flex items-center gap-1">
           {!isCurrentMonthView && (
             <button
+              type="button"
               onClick={handleResetToCurrentMonth}
               title="Skoči na trenutni mesec"
+              aria-label="Skoči na trenutni mesec"
               className="text-[10px] px-2 py-0.5 rounded-md bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-bold transition-colors cursor-pointer"
             >
               Danes
@@ -190,18 +192,20 @@ export const EventCalendarWidget: React.FC<EventCalendarWidgetProps> = ({
           <button
             onClick={handlePrevMonth}
             title="Prejšnji mesec"
+            aria-label="Prejšnji mesec"
             className="w-7 h-7 rounded-lg hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors cursor-pointer"
             type="button"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
             onClick={handleNextMonth}
             title="Naslednji mesec"
+            aria-label="Naslednji mesec"
             className="w-7 h-7 rounded-lg hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors cursor-pointer"
             type="button"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -226,6 +230,8 @@ export const EventCalendarWidget: React.FC<EventCalendarWidgetProps> = ({
             <button
               key={`${d.dateStr}-${idx}`}
               type="button"
+              aria-pressed={d.isSelected}
+              aria-label={`${d.dateStr}${d.hasEvents ? `, ${d.eventCount} ${d.eventCount === 1 ? 'dogodek' : d.eventCount === 2 ? 'dogodka' : 'dogodkov'}` : ''}${d.isSelected ? ', izbrano' : ''}`}
               onClick={() => handleDayClick(d.dateStr)}
               title={`${d.dateStr}${d.hasEvents ? ` • ${d.eventCount} ${d.eventCount === 1 ? 'dogodek' : d.eventCount === 2 ? 'dogodka' : 'dogodkov'}` : ''}${d.isSelected ? ' (izbrano - klikni za preklic)' : ' (klikni za filter)'}`}
               className={`relative h-8 rounded-lg flex flex-col items-center justify-center font-medium transition-all cursor-pointer ${
@@ -234,7 +240,7 @@ export const EventCalendarWidget: React.FC<EventCalendarWidgetProps> = ({
                   : d.isToday
                   ? 'border border-primary font-bold text-primary bg-primary/10 hover:bg-primary/20'
                   : !d.isCurrentMonth
-                  ? 'text-outline-variant hover:bg-surface-container-low hover:text-on-surface'
+                  ? 'text-outline hover:bg-surface-container-low hover:text-on-surface'
                   : isWeekend
                   ? 'bg-surface-container-low/70 text-on-surface hover:bg-surface-container'
                   : 'bg-surface-container-low/40 text-on-surface hover:bg-surface-container'
@@ -281,9 +287,10 @@ export const EventCalendarWidget: React.FC<EventCalendarWidgetProps> = ({
             onClick={clearDates}
             className="p-1 rounded-lg hover:bg-primary/20 text-primary transition-colors cursor-pointer shrink-0"
             title="Počisti filter datumov"
+            aria-label="Počisti izbrane datume"
             type="button"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}

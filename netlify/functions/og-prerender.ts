@@ -268,13 +268,26 @@ export const handler: Handler = async (event) => {
     }
   }
 
+  const baseHtmlSecurityHeaders: Record<string, string> = {
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  };
+
   if (isAmpRequest && !pathLower.includes("/api/meta/og")) {
     const ampHtml = await resolveAmpPageHtmlFromLookup(targetUrl, origin, lookupDeps);
     return {
       statusCode: 200,
       headers: {
+        ...baseHtmlSecurityHeaders,
+        "Content-Security-Policy":
+          "default-src 'self'; script-src https://cdn.ampproject.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests",
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "public, max-age=300",
+        "X-Robots-Tag": "index, follow",
         "X-AMP-Page": "1",
       },
       body: isHead ? "" : ampHtml,
@@ -288,6 +301,8 @@ export const handler: Handler = async (event) => {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex, nofollow",
         "Access-Control-Allow-Origin": "*",
       },
       body: isHead ? "" : JSON.stringify({ ok: true, meta }),
@@ -300,11 +315,16 @@ export const handler: Handler = async (event) => {
     origin,
     prerendered.isPublicRoute ? prerendered.bodyHtml : undefined
   );
+  const isPrivate = !prerendered.isPublicRoute;
   return {
     statusCode: 200,
     headers: {
+      ...baseHtmlSecurityHeaders,
+      "Content-Security-Policy":
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; upgrade-insecure-requests",
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": isPrivate ? "private, no-store, max-age=0" : "public, max-age=300",
+      "X-Robots-Tag": isPrivate ? "noindex, nofollow" : "index, follow",
       "Vary": "User-Agent",
       "X-OG-Prerender": "1",
     },

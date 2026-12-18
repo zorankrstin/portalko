@@ -51,7 +51,7 @@ async function fetchCollectionDocsRest(colName: SitemapCollectionName): Promise<
       body: JSON.stringify({
         structuredQuery: {
           from: [{ collectionId: colName }],
-          limit: 500,
+          limit: 1000,
         },
       }),
       signal: controller.signal,

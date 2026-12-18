@@ -1158,18 +1158,24 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
       {/* 5. MODAL: PREDLAGAJ ALI OBJAVI UGODNOST */}
       {isSubmitModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface-container-lowest p-5 sm:p-6 shadow-2xl space-y-4 border border-surface-container animate-in fade-in zoom-in-95 duration-200">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deals-submit-modal-title"
+            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-surface-container-lowest p-5 sm:p-6 shadow-2xl space-y-4 border border-surface-container animate-in fade-in zoom-in-95 duration-200"
+          >
             <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
-              <h3 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface flex items-center gap-2">
-                <PlusCircle className="w-5 h-5 text-primary" />
+              <h2 id="deals-submit-modal-title" className="font-headline-sm text-base sm:text-lg font-bold text-on-surface flex items-center gap-2">
+                <PlusCircle className="w-5 h-5 text-primary" aria-hidden="true" />
                 <span>Predlagaj ali objavi ugodnost</span>
-              </h3>
+              </h2>
               <button 
                 onClick={() => setIsSubmitModalOpen(false)}
                 className="p-1.5 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer"
                 type="button"
+                aria-label="Zapri okno"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -1213,10 +1219,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                 />
 
                 <div>
-                  <label className="block font-label-md text-on-surface font-semibold mb-1">
+                  <label htmlFor="deal-modal-store" className="block font-label-md text-on-surface font-semibold mb-1">
                     Naziv trgovca ali spletne strani *
                   </label>
                   <input 
+                    id="deal-modal-store"
                     type="text" 
                     value={modalForm.store}
                     onChange={(e) => setModalForm({ ...modalForm, store: e.target.value })}
@@ -1227,10 +1234,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                 </div>
 
                 <div>
-                  <label className="block font-label-md text-on-surface font-semibold mb-1">
+                  <label htmlFor="deal-modal-title" className="block font-label-md text-on-surface font-semibold mb-1">
                     Naslov ponudbe ali opis ugodnosti *
                   </label>
                   <input 
+                    id="deal-modal-title"
                     type="text" 
                     value={modalForm.title}
                     onChange={(e) => setModalForm({ ...modalForm, title: e.target.value })}
@@ -1242,12 +1250,13 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-label-md text-on-surface font-semibold">
+                    <label htmlFor="deal-modal-subtitle" className="block font-label-md text-on-surface font-semibold">
                       Podnaslov (H2)
                     </label>
                     <span className="text-[11px] text-outline font-normal">Izbirno</span>
                   </div>
                   <input 
+                    id="deal-modal-subtitle"
                     type="text" 
                     value={modalForm.subtitle}
                     onChange={(e) => setModalForm({ ...modalForm, subtitle: e.target.value })}
@@ -1258,8 +1267,10 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block font-label-md text-on-surface font-semibold mb-1">Kategorija</label>
+                    <label htmlFor="deal-modal-category" className="block font-label-md text-on-surface font-semibold mb-1">Kategorija</label>
                     <select 
+                      id="deal-modal-category"
+                      aria-label="Kategorija ugodnosti"
                       value={modalForm.category}
                       onChange={(e) => setModalForm({ ...modalForm, category: e.target.value as any })}
                       className="w-full bg-surface-container-low px-3 py-2 rounded-xl font-body-sm text-on-surface focus:outline-none focus:bg-surface-container border border-surface-container"
@@ -1273,8 +1284,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                     </select>
                   </div>
                   <div>
-                    <label className="block font-label-md text-on-surface font-semibold mb-1">Višina popusta / Opis</label>
+                    <label htmlFor="deal-modal-discount" className="block font-label-md text-on-surface font-semibold mb-1">Višina popusta / Opis</label>
                     <input 
+                      id="deal-modal-discount"
                       type="text" 
                       value={modalForm.discount}
                       onChange={(e) => setModalForm({ ...modalForm, discount: e.target.value })}
@@ -1287,10 +1299,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                 {/* Old Price & New Price */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-surface-container-low/70 border border-surface-container">
                   <div>
-                    <label className="block font-label-md text-outline font-semibold mb-1">
+                    <label htmlFor="deal-modal-old-price" className="block font-label-md text-outline font-semibold mb-1">
                       <span className="line-through">Stara cena</span> (redna)
                     </label>
                     <input 
+                      id="deal-modal-old-price"
                       type="text" 
                       value={modalForm.oldPrice}
                       onChange={(e) => {
@@ -1309,10 +1322,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                     />
                   </div>
                   <div>
-                    <label className="block font-label-md text-secondary font-semibold mb-1">
+                    <label htmlFor="deal-modal-new-price" className="block font-label-md text-secondary font-semibold mb-1">
                       Nova cena (akcijska)
                     </label>
                     <input 
+                      id="deal-modal-new-price"
                       type="text" 
                       value={modalForm.newPrice}
                       onChange={(e) => {
@@ -1335,10 +1349,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                 {/* Dates: Datum začetka akcije & Datum poteka akcije */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-surface-container-low/70 border border-surface-container">
                   <div>
-                    <label className="block font-label-md text-on-surface-variant font-semibold mb-1">
+                    <label htmlFor="deal-modal-start-date" className="block font-label-md text-on-surface-variant font-semibold mb-1">
                       Datum začetka akcije (Start date)
                     </label>
                     <input 
+                      id="deal-modal-start-date"
                       type="date" 
                       value={modalForm.startDate}
                       onChange={(e) => setModalForm({ 
@@ -1349,10 +1364,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                     />
                   </div>
                   <div>
-                    <label className="block font-label-md text-on-surface-variant font-semibold mb-1">
+                    <label htmlFor="deal-modal-expiration-date" className="block font-label-md text-on-surface-variant font-semibold mb-1">
                       Datum poteka akcije (Expiration date)
                     </label>
                     <input 
+                      id="deal-modal-expiration-date"
                       type="date" 
                       value={modalForm.expirationDate}
                       onChange={(e) => setModalForm({ 
@@ -1367,10 +1383,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block font-label-md text-on-surface font-semibold mb-1">
+                    <label htmlFor="deal-modal-code" className="block font-label-md text-on-surface font-semibold mb-1">
                       Koda za popust (če obstaja)
                     </label>
                     <input 
+                      id="deal-modal-code"
                       type="text" 
                       value={modalForm.code}
                       onChange={(e) => setModalForm({ ...modalForm, code: e.target.value.toUpperCase() })}
@@ -1379,10 +1396,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                     />
                   </div>
                   <div>
-                    <label className="block font-label-md text-on-surface font-semibold mb-1">
+                    <label htmlFor="deal-modal-link" className="block font-label-md text-on-surface font-semibold mb-1">
                       Povezava do trgovine
                     </label>
                     <input 
+                      id="deal-modal-link"
                       type="url" 
                       value={modalForm.link}
                       onChange={(e) => setModalForm({ ...modalForm, link: e.target.value })}
@@ -1444,10 +1462,12 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                     <div className="space-y-2 pt-1">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label className="block font-label-md text-on-surface-variant font-semibold mb-1">
+                          <label htmlFor="deal-modal-region" className="block font-label-md text-on-surface-variant font-semibold mb-1">
                             Regija (neobvezno)
                           </label>
                           <select
+                            id="deal-modal-region"
+                            aria-label="Regija ugodnosti"
                             value={modalForm.region}
                             onChange={(e) => setModalForm(prev => ({ ...prev, region: e.target.value }))}
                             className="w-full bg-surface-container-lowest px-3 py-2 rounded-xl font-body-sm text-xs text-on-surface focus:outline-none focus:bg-surface-container border border-surface-container"
@@ -1462,10 +1482,11 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                         </div>
 
                         <div>
-                          <label className="block font-label-md text-on-surface-variant font-semibold mb-1">
+                          <label htmlFor="deal-modal-location" className="block font-label-md text-on-surface-variant font-semibold mb-1">
                             Kraj / Poslovalnica (neobvezno)
                           </label>
                           <input
+                            id="deal-modal-location"
                             type="text"
                             list="deal-cities-datalist"
                             value={modalForm.location}
@@ -1618,6 +1639,7 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                             handleAddPhotoUrl();
                           }
                         }}
+                        aria-label="Spletni naslov slike"
                         placeholder="https://... prilepite spletni naslov slike"
                         className="flex-1 bg-surface-container-lowest px-3 py-2 rounded-xl font-body-sm text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary border border-surface-container"
                       />
@@ -1653,7 +1675,7 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                             <img src={imgUrl} alt={`Fotografija ${idx + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                             {idx === 0 && (
                               <span className="absolute top-1 left-1 bg-primary text-on-primary text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs flex items-center gap-0.5">
-                                <Star className="w-2.5 h-2.5 fill-current" />
+                                <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                                 <span>Glavna</span>
                               </span>
                             )}
@@ -1675,15 +1697,16 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                                 </div>
                               </div>
                             )}
-                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
                               {idx !== 0 && (
                                 <button
                                   type="button"
                                   onClick={() => handleSetPrimaryPhoto(idx)}
                                   className="p-1 rounded-md bg-surface-container-lowest/90 hover:bg-surface-container-lowest text-primary text-[10px] font-bold cursor-pointer transition-colors shadow-xs"
                                   title="Nastavi kot glavno naslovno sliko"
+                                  aria-label={`Nastavi fotografijo ${idx + 1} kot glavno naslovno sliko`}
                                 >
-                                  <Star className="w-3.5 h-3.5" />
+                                  <Star className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                               )}
                               <button
@@ -1691,8 +1714,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                                 onClick={() => handleRemovePhoto(idx)}
                                 className="p-1 rounded-md bg-error/90 hover:bg-error text-white text-[10px] font-bold cursor-pointer transition-colors shadow-xs"
                                 title="Odstrani to fotografijo"
+                                aria-label={`Odstrani fotografijo ${idx + 1}`}
                               >
-                                <X className="w-3.5 h-3.5" />
+                                <X className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
@@ -1743,13 +1767,14 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                 {/* Oznake (Tagi) */}
                 <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-outline flex items-center gap-1.5">
-                      <Tag className="w-3.5 h-3.5 text-primary" />
+                    <label htmlFor="deal-modal-tags" className="text-xs font-semibold text-outline flex items-center gap-1.5">
+                      <Tag className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                       <span>Oznake (Tagi) - ločene z vejico</span>
                     </label>
                     <span className="text-[10px] text-outline font-medium">npr. kupon, popust, tehnika, akcija</span>
                   </div>
                   <input 
+                    id="deal-modal-tags"
                     type="text" 
                     value={modalForm.tagsString}
                     onChange={(e) => setModalForm({ ...modalForm, tagsString: e.target.value })}
@@ -1774,14 +1799,15 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
 
                 {/* Vdelana vsebina (Embed koda / povezava z omrežij) */}
                 <div className="flex flex-col gap-1.5 p-3 rounded-xl bg-surface-container-low/50 border border-surface-container">
-                  <label className="flex items-center justify-between font-label-md text-outline font-semibold">
+                  <label htmlFor="deal-modal-embed" className="flex items-center justify-between font-label-md text-outline font-semibold">
                     <span className="flex items-center gap-1.5 text-on-surface">
-                      <Share2 className="w-3.5 h-3.5 text-secondary" />
+                      <Share2 className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
                       <span>Vdelana objava z družbenih omrežij ali video (neobvezno)</span>
                     </span>
                     <span className="text-[10px] text-outline font-normal">YouTube, Shorts, Reels, TikTok ali &lt;iframe&gt;</span>
                   </label>
                   <input 
+                    id="deal-modal-embed"
                     type="text" 
                     value={modalForm.embedCode}
                     onChange={(e) => setModalForm({ ...modalForm, embedCode: e.target.value })}
@@ -1893,15 +1919,20 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
       {/* Role permission notice modal for guests / registered users */}
       {showAuthWarning && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-2xl border border-surface-container space-y-4 animate-in fade-in zoom-in-95 duration-200">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deals-auth-warning-title"
+            className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-2xl border border-surface-container space-y-4 animate-in fade-in zoom-in-95 duration-200"
+          >
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 shrink-0">
-                <AlertTriangle className="w-6 h-6" />
+                <AlertTriangle className="w-6 h-6" aria-hidden="true" />
               </div>
               <div className="space-y-1">
-                <h3 className="font-headline-sm text-base font-bold text-on-surface">
+                <h2 id="deals-auth-warning-title" className="font-headline-sm text-base font-bold text-on-surface">
                   {showAuthWarning === 'guest' ? 'Prijava je obvezna' : 'Zahteva preverjen profil'}
-                </h3>
+                </h2>
                 <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
                   {showAuthWarning === 'guest' ? (
                     'Za objavljanje akcij in ugodnosti morate biti prijavljeni s preverjenim uporabniškim računom ali skrbniško vlogo.'

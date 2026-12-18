@@ -202,10 +202,10 @@ export function CookieConsentBanner() {
                       <Lock className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className="font-title-sm text-sm font-bold text-on-surface">
+                      <h3 className="font-title-sm text-sm font-bold text-on-surface">
                         Nujno potrebni piškotki
-                      </h4>
-                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      </h3>
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                         Vedno aktivni
                       </span>
                     </div>
@@ -229,20 +229,21 @@ export function CookieConsentBanner() {
                       <BarChart3 className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className="font-title-sm text-sm font-bold text-on-surface">
+                      <h3 className="font-title-sm text-sm font-bold text-on-surface">
                         Analitični piškotki
-                      </h4>
+                      </h3>
                       <p className="text-[11px] text-outline">Statistika obiska in delovanja portala</p>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0 pt-1">
                     <input
                       type="checkbox"
+                      aria-label="Dovoli analitične piškotke"
                       checked={analyticsEnabled}
                       onChange={(e) => setAnalyticsEnabled(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-11 h-6 bg-surface-container-highest peer-focus-visible:outline-2 peer-focus-visible:outline-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
                 <p className="text-xs text-on-surface-variant mt-2.5 leading-relaxed">
@@ -254,24 +255,25 @@ export function CookieConsentBanner() {
               <div className="border border-surface-container/80 rounded-2xl p-4 bg-surface-container-lowest">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                       <Megaphone className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className="font-title-sm text-sm font-bold text-on-surface">
+                      <h3 className="font-title-sm text-sm font-bold text-on-surface">
                         Trženjski in oglaševalski piškotki
-                      </h4>
+                      </h3>
                       <p className="text-[11px] text-outline">Prilagojene promocije in oglasi</p>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0 pt-1">
                     <input
                       type="checkbox"
+                      aria-label="Dovoli trženjske in oglaševalške piškotke"
                       checked={marketingEnabled}
                       onChange={(e) => setMarketingEnabled(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-11 h-6 bg-surface-container-highest peer-focus-visible:outline-2 peer-focus-visible:outline-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[6px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
                 <p className="text-xs text-on-surface-variant mt-2.5 leading-relaxed">

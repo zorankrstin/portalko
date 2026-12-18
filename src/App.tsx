@@ -315,6 +315,7 @@ export default function App() {
         url: tagUrl,
         canonicalUrl: effectiveCanonical,
         type: 'website',
+        robots: 'index, follow',
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
@@ -793,6 +794,12 @@ export default function App() {
 
   return (
     <div className="pb-20 lg:pb-0 min-h-screen w-full max-w-full overflow-x-clip flex flex-col">
+      <a
+        href="#main-content-area"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[120] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-primary focus:text-on-primary focus:font-bold focus:shadow-lg"
+      >
+        Preskoči na glavno vsebino
+      </a>
       <Header 
         onProfileClick={() => {
           setSelectedAuthorProfile(null);
@@ -809,7 +816,7 @@ export default function App() {
       />
 
       {verificationBanner && (
-        <div className="max-w-7xl w-full mx-auto px-4 lg:px-margin-desktop pt-3">
+        <div role="region" aria-label="Statusno obvestilo" className="max-w-7xl w-full mx-auto px-4 lg:px-margin-desktop pt-3">
           <div className={`p-4 rounded-2xl flex items-center justify-between gap-3 shadow-md border animate-in fade-in duration-200 ${
             verificationBanner.type === 'success'
               ? 'bg-secondary/15 border-secondary/30 text-on-surface'
@@ -826,8 +833,10 @@ export default function App() {
               </p>
             </div>
             <button
+              type="button"
               onClick={() => setVerificationBanner(null)}
               className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-on-surface-variant transition-colors"
+              aria-label="Zapri obvestilo"
               title="Zapri"
             >
               <X className="w-4 h-4" />
@@ -849,7 +858,9 @@ export default function App() {
           {/* Main central content with unified Breadcrumbs */}
           <main 
             id="main-content-area"
-            className="flex flex-col gap-space-md min-w-0 w-full"
+            aria-label="Glavna vsebina"
+            tabIndex={-1}
+            className="flex flex-col gap-space-md min-w-0 w-full focus:outline-none"
           >
             <Breadcrumbs 
               currentView={currentView}
@@ -1050,12 +1061,12 @@ export default function App() {
         </div>
       </div>
 
-      <footer className="w-full border-t border-surface-container/60 bg-surface-container-lowest/80 mt-6">
+      <footer aria-label="Noga strani" className="w-full border-t border-surface-container/60 bg-surface-container-lowest/80 mt-6">
         <div className="max-w-7xl 2xl:max-w-[1400px] w-full mx-auto px-4 lg:px-6 xl:px-margin-desktop py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col items-center sm:items-start gap-1.5 text-center sm:text-left">
             <div className="text-outline font-label-md text-xs flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
               <a className="hover:text-primary transition-colors" href="/pogoji-uporabe">Pogoji uporabe</a>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <button
                 type="button"
                 onClick={(e) => {
@@ -1066,12 +1077,12 @@ export default function App() {
               >
                 Piškotki
               </button>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <a className="hover:text-primary transition-colors" href="/novice">RSS viri</a>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <a className="hover:text-primary transition-colors" href="/o-nas">O nas</a>
             </div>
-            <p className="text-outline-variant font-label-caps text-label-caps">
+            <p className="text-outline font-label-caps text-label-caps">
               © 2026 Portalko • Vse pravice pridržane
             </p>
           </div>

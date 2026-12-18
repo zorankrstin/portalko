@@ -146,11 +146,11 @@ export const RssPost: React.FC<RssPostProps> = ({
       
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-space-md items-center">
         <div className={`flex flex-col gap-2 ${resolvedThumbnail ? 'sm:col-span-8' : 'sm:col-span-12'}`}>
-          <h4 className="font-headline-sm text-headline-sm text-on-surface leading-tight hover:text-primary transition-colors">
+          <h3 className="font-headline-sm text-headline-sm text-on-surface leading-tight hover:text-primary transition-colors">
             <a className="hover:underline" href={link} rel="noopener noreferrer" target="_blank">
               {title}
             </a>
-          </h4>
+          </h3>
           <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
             {cleanDescription}
           </p>

@@ -60,6 +60,7 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
     <aside 
       id="right-sidebar" 
       data-sidebar="right" 
+      aria-label="Desna stranska vrstica – akcije in ugodnosti"
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
     >
       {/* Promocijska pasica */}
@@ -163,7 +164,7 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
       <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-primary/10 via-surface-container-lowest to-secondary/10 border border-primary/20 shadow-sm space-y-3">
         <div className="flex items-center gap-2">
           <Bell className="w-4 h-4 text-primary" />
-          <h4 className="font-headline-sm text-sm font-bold text-on-surface">Opozorila na popuste</h4>
+          <h3 className="font-headline-sm text-sm font-bold text-on-surface">Opozorila na popuste</h3>
         </div>
         <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
           Ne zamudite vikend akcij in omejenih kuponov za slovenske trgovine.
@@ -181,6 +182,7 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
               required
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
+              aria-label="E-poštni naslov za opozorila na popuste"
               placeholder="vas@email.si"
               className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest font-body-sm text-xs text-on-surface border border-surface-container focus:outline-none focus:border-primary"
             />

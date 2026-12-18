@@ -72,6 +72,7 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
     <aside 
       id="right-sidebar" 
       data-sidebar="right" 
+      aria-label="Desna stranska vrstica – dogodki"
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
     >
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
@@ -123,7 +124,7 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
                     ) : (
                       <span className="font-bold text-primary">{dateInfo.fullDate || 'Kmalu'}</span>
                     )}
-                    <Bookmark className="w-[1em] h-[1em] text-sm group-hover:text-primary shrink-0" />
+                    <Bookmark className="w-[1em] h-[1em] text-sm group-hover:text-primary shrink-0" aria-hidden="true" />
                   </div>
                   <p className="font-label-md text-xs text-on-surface group-hover:text-primary transition-colors leading-snug line-clamp-2">
                     {ev.title}
@@ -157,6 +158,7 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
               <button
                 key={venue}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => handleVenueClick(venue)}
                 title={`Filtriraj dogodke za prizorišče: ${venue}`}
                 className={`px-2.5 py-1 rounded-lg font-label-md text-xs transition-colors cursor-pointer text-left ${

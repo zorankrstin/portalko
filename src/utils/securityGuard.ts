@@ -63,10 +63,9 @@ const MALICIOUS_PATH_PATTERNS: (string | RegExp)[] = [
 ];
 
 /**
- * Known bot, crawler, scanner, and headless automation User-Agent patterns.
+ * Exploit vulnerability scanner signatures (always rejected).
  */
-const SUSPICIOUS_BOT_UA_PATTERNS: (string | RegExp)[] = [
-  // 1. Security vulnerability scanners & exploit engines
+const EXPLOIT_SCANNER_UA_PATTERNS: (string | RegExp)[] = [
   /sqlmap/i,
   /nikto/i,
   /dirbuster/i,
@@ -83,40 +82,13 @@ const SUSPICIOUS_BOT_UA_PATTERNS: (string | RegExp)[] = [
   /censys/i,
   /burpcollaborator/i,
   /openvas/i,
+];
 
-  // 2. Automated HTTP clients & scripting libraries (rarely legit human browsers)
-  /python-requests/i,
-  /python-urllib/i,
-  /aiohttp/i,
-  /httpx/i,
-  /go-http-client/i,
-  /libwww-perl/i,
-  /okhttp/i,
-  /apache-httpclient/i,
-  /curl\//i,
-  /wget\//i,
-  /scrapy/i,
-  /postmanruntime/i,
-  /insomnia\//i,
-  /restsharp/i,
-  /guzzlehttp/i,
-  /java\/\d/i,
-  /node-fetch/i,
-  /axios\//i,
-
-  // 3. Headless automation & test browsers
-  /headlesschrome/i,
-  /phantomjs/i,
-  /selenium/i,
-  /puppeteer/i,
-  /playwright/i,
-  /nightmare/i,
-  /cypress/i,
-  /webdriver/i,
-
-  // 4. Aggressive AI scrapers & commercial data harvesters
+/**
+ * Intentional AI training opt-outs & aggressive commercial content harvesters.
+ */
+const OPTED_OUT_TRAINING_SCRAPER_UA_PATTERNS: (string | RegExp)[] = [
   /gptbot/i,
-  /chatgpt-user/i,
   /ccbot/i,
   /anthropic-ai/i,
   /claude-web/i,
@@ -133,8 +105,38 @@ const SUSPICIOUS_BOT_UA_PATTERNS: (string | RegExp)[] = [
   /seekport/i,
   /dataforseo/i,
   /zoominfobot/i,
+  /scrapy/i,
+];
 
-  // 5. Generic bot / spider tokens
+/**
+ * Automated HTTP / headless clients restricted on protected/mutating endpoints.
+ */
+const AUTOMATED_HTTP_CLIENT_UA_PATTERNS: (string | RegExp)[] = [
+  /python-requests/i,
+  /python-urllib/i,
+  /aiohttp/i,
+  /httpx/i,
+  /go-http-client/i,
+  /libwww-perl/i,
+  /okhttp/i,
+  /apache-httpclient/i,
+  /curl\//i,
+  /wget\//i,
+  /postmanruntime/i,
+  /insomnia\//i,
+  /restsharp/i,
+  /guzzlehttp/i,
+  /java\/\d/i,
+  /node-fetch/i,
+  /axios\//i,
+  /headlesschrome/i,
+  /phantomjs/i,
+  /selenium/i,
+  /puppeteer/i,
+  /playwright/i,
+  /nightmare/i,
+  /cypress/i,
+  /webdriver/i,
   /bot\//i,
   /bot[\s;,\)]/i,
   /spider[\s;,\)]/i,
@@ -142,10 +144,15 @@ const SUSPICIOUS_BOT_UA_PATTERNS: (string | RegExp)[] = [
   /crawling/i,
 ];
 
+const SUSPICIOUS_BOT_UA_PATTERNS: (string | RegExp)[] = [
+  ...EXPLOIT_SCANNER_UA_PATTERNS,
+  ...OPTED_OUT_TRAINING_SCRAPER_UA_PATTERNS,
+  ...AUTOMATED_HTTP_CLIENT_UA_PATTERNS,
+];
+
 /**
- * Legitimate social media link-preview scrapers and major search engine crawlers.
- * Must NEVER be blocked so shared links on Facebook, WhatsApp, X, Viber, etc.
- * always fetch OpenGraph metadata and preview images cleanly.
+ * Legitimate social media link-preview scrapers, traditional search engines,
+ * live AI search/retrieval agents, and synthetic performance/SEO auditors.
  */
 const ALLOWED_CRAWLER_UA_PATTERNS: (string | RegExp)[] = [
   /facebookexternalhit/i,
@@ -176,9 +183,32 @@ const ALLOWED_CRAWLER_UA_PATTERNS: (string | RegExp)[] = [
   /googleother/i,
   /google-read-aloud/i,
   /storebot-google/i,
+  /apis-google/i,
   /bingbot/i,
   /msnbot/i,
   /duckduckbot/i,
+  /yandexbot/i,
+  /seznambot/i,
+  /baiduspider/i,
+  /slurp/i,
+  /sogou/i,
+  /exabot/i,
+  /ia_archiver/i,
+  /yeti/i,
+  /qwantify/i,
+  /mojeekbot/i,
+  /oai-searchbot/i,
+  /chatgpt-user/i,
+  /perplexitybot/i,
+  /perplexity-user/i,
+  /claude-searchbot/i,
+  /claude-user/i,
+  /mistralai-user/i,
+  /chrome-lighthouse/i,
+  /lighthouse/i,
+  /pagespeed/i,
+  /ptst/i,
+  /gtmetrix/i,
 ];
 
 /**
@@ -201,44 +231,60 @@ export function isMaliciousSecurityPath(pathname?: string, queryOrUrl?: string):
   return false;
 }
 
+function matchesAnyPattern(value: string, patterns: (string | RegExp)[]): boolean {
+  for (const pattern of patterns) {
+    if (typeof pattern === 'string') {
+      if (value.toLowerCase().includes(pattern.toLowerCase())) {
+        return true;
+      }
+    } else if (pattern.test(value)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether a User-Agent is explicitly allowed as a search, social, or audit agent.
+ */
+export function isAllowedCrawlerUserAgent(userAgent?: string | null): boolean {
+  if (!userAgent || typeof userAgent !== 'string') return false;
+  return matchesAnyPattern(userAgent.trim(), ALLOWED_CRAWLER_UA_PATTERNS);
+}
+
+/**
+ * Checks whether a User-Agent is an exploit scanner or opted-out AI training/content harvester.
+ */
+export function isBlockedHardBotUserAgent(userAgent?: string | null): boolean {
+  if (!userAgent || typeof userAgent !== 'string') return false;
+  const cleanUa = userAgent.trim();
+  if (isAllowedCrawlerUserAgent(cleanUa)) return false;
+  return (
+    matchesAnyPattern(cleanUa, EXPLOIT_SCANNER_UA_PATTERNS) ||
+    matchesAnyPattern(cleanUa, OPTED_OUT_TRAINING_SCRAPER_UA_PATTERNS)
+  );
+}
+
 /**
  * Checks whether a given User-Agent string matches known bot signatures,
  * automated scrapers, exploit tools, or suspicious non-human patterns.
  */
 export function isSuspiciousBotUserAgent(userAgent?: string | null): boolean {
   if (!userAgent || typeof userAgent !== 'string') {
-    // Missing User-Agent is inherently suspicious in HTTP requests
+    // Missing User-Agent is inherently suspicious on protected/mutating endpoints
     return true;
   }
 
   const cleanUa = userAgent.trim();
-  // Excessively short or placeholder UA strings
   if (cleanUa.length < 5 || cleanUa.toLowerCase() === 'user' || cleanUa.toLowerCase() === 'test') {
     return true;
   }
 
-  // Always allow trusted social preview bots (Facebook, WhatsApp, X, etc.) and search crawlers
-  for (const allowedPattern of ALLOWED_CRAWLER_UA_PATTERNS) {
-    if (typeof allowedPattern === 'string') {
-      if (cleanUa.toLowerCase().includes(allowedPattern.toLowerCase())) {
-        return false;
-      }
-    } else if (allowedPattern.test(cleanUa)) {
-      return false;
-    }
+  if (isAllowedCrawlerUserAgent(cleanUa)) {
+    return false;
   }
 
-  for (const pattern of SUSPICIOUS_BOT_UA_PATTERNS) {
-    if (typeof pattern === 'string') {
-      if (cleanUa.toLowerCase().includes(pattern.toLowerCase())) {
-        return true;
-      }
-    } else if (pattern.test(cleanUa)) {
-      return true;
-    }
-  }
-
-  return false;
+  return matchesAnyPattern(cleanUa, SUSPICIOUS_BOT_UA_PATTERNS);
 }
 
 /**
@@ -396,13 +442,16 @@ export function runBrowserJsChallenge(): JsChallengeResult {
 
 /**
  * Unified verification function for incoming HTTP requests (Express & Serverless).
+ * Public GET/HEAD pages allow search engines, AI search agents, and synthetic audits,
+ * while always dropping malicious paths (404) and exploit scanners / opted-out AI training bots (403).
  */
 export function verifyIncomingRequestSecurity(
   targetPath?: string,
   urlOrQuery?: string,
   userAgent?: string | null,
   cookieHeader?: string | null,
-  requireJsProof = false
+  requireJsProof = false,
+  isPublicGetPage = false
 ): { allowed: boolean; status?: number; reason?: string } {
   // 1. Check path for scanner probes & secret credentials
   if (isMaliciousSecurityPath(targetPath, urlOrQuery)) {
@@ -413,24 +462,34 @@ export function verifyIncomingRequestSecurity(
     };
   }
 
-  // 2. Check User-Agent header for bot signatures or non-human patterns
-  if (isSuspiciousBotUserAgent(userAgent)) {
+  // 2. Always block explicit exploit scanners and opted-out AI training/content harvesters
+  if (isBlockedHardBotUserAgent(userAgent)) {
     return {
       allowed: false,
       status: 403,
-      reason: 'Suspicious bot User-Agent signature detected',
+      reason: 'Blocked scanner or opted-out scraper User-Agent detected',
     };
   }
 
-  // 3. For protected endpoints: check if JS challenge cookie proof is present
-  if (requireJsProof) {
-    const hasJsCookie = cookieHeader && cookieHeader.includes(`${JS_CHALLENGE_COOKIE_NAME}=`);
-    if (!hasJsCookie) {
+  // 3. On non-public / mutating / private / API endpoints, also reject automated HTTP clients & missing UA
+  if (!isPublicGetPage) {
+    if (isSuspiciousBotUserAgent(userAgent)) {
       return {
         allowed: false,
         status: 403,
-        reason: 'Missing browser JS-challenge execution proof (raw HTTP client)',
+        reason: 'Suspicious bot User-Agent signature detected',
       };
+    }
+
+    if (requireJsProof) {
+      const hasJsCookie = cookieHeader && cookieHeader.includes(`${JS_CHALLENGE_COOKIE_NAME}=`);
+      if (!hasJsCookie) {
+        return {
+          allowed: false,
+          status: 403,
+          reason: 'Missing browser JS-challenge execution proof (raw HTTP client)',
+        };
+      }
     }
   }
 

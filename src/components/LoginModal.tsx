@@ -258,6 +258,9 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
       onClick={onClose}
     >
       <div 
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-modal-title"
         className="my-auto w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl flex flex-col max-h-[calc(100vh-2rem)] border border-surface-container/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150" 
         onClick={e => e.stopPropagation()}
       >
@@ -266,7 +269,7 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
           <div className="flex items-center gap-2.5">
             <img src="https://raw.githubusercontent.com/zorankrstin/portalko/refs/heads/main/src/assets/images/Portalko.jpg" alt="Portalko.net" className="w-8 h-8 rounded-lg object-contain shadow-2xs" />
             <div>
-              <h2 className="font-headline-sm text-base font-bold text-on-surface flex items-center gap-1.5">
+              <h2 id="login-modal-title" className="font-headline-sm text-base font-bold text-on-surface flex items-center gap-1.5">
                 <span className="text-primary font-black">Portalko</span>
                 <span className="text-outline font-normal text-xs">•</span>
                 <span className="text-xs font-semibold text-on-surface-variant">
@@ -280,11 +283,13 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
             </div>
           </div>
           <button 
+            type="button"
             onClick={onClose} 
-            className="p-1.5 rounded-full hover:bg-surface-container text-on-surface-variant transition-colors"
+            className="p-1.5 rounded-full hover:bg-surface-container text-on-surface-variant transition-colors cursor-pointer"
             title="Zapri"
+            aria-label="Zapri okno za prijavo"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -540,10 +545,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
               {/* Real Email & Password Login Form */}
               <form onSubmit={handleLoginSubmit} className="flex flex-col gap-3.5">
                 <div className="flex flex-col gap-1">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">
+                  <label htmlFor="login-email-input" className="font-label-md text-xs font-semibold text-on-surface">
                     E-poštni naslov
                   </label>
                   <input
+                    id="login-email-input"
                     type="email"
                     required
                     placeholder="Vnesite vaš e-poštni naslov"
@@ -555,7 +561,7 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
 
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
-                    <label className="font-label-md text-xs font-semibold text-on-surface">
+                    <label htmlFor="login-password-input" className="font-label-md text-xs font-semibold text-on-surface">
                       Geslo
                     </label>
                     <button
@@ -576,6 +582,7 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
                   </div>
                   <div className="relative">
                     <input
+                      id="login-password-input"
                       type={showLoginPassword ? 'text' : 'password'}
                       required
                       placeholder="Vnesite vaše geslo"
@@ -586,10 +593,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
                     <button
                       type="button"
                       onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
-                      tabIndex={-1}
+                      aria-label={showLoginPassword ? 'Skrij geslo' : 'Prikaži geslo'}
+                      aria-pressed={showLoginPassword}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
                     >
-                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showLoginPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                     </button>
                   </div>
                 </div>
@@ -724,11 +732,12 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
 
                   <form onSubmit={handleForgotPasswordSubmit} className="flex flex-col gap-3.5">
                     <div className="flex flex-col gap-1">
-                      <label className="font-label-md text-xs font-semibold text-on-surface">
+                      <label htmlFor="forgot-email-input" className="font-label-md text-xs font-semibold text-on-surface">
                         Vaš registrirani e-poštni naslov
                       </label>
                       <div className="relative">
                         <input
+                          id="forgot-email-input"
                           type="email"
                           required
                           placeholder="npr. janez.novak@example.com"
@@ -736,7 +745,7 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
                           onChange={e => setForgotEmail(e.target.value)}
                           className="w-full px-3.5 py-2.5 pl-10 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:bg-surface-container-lowest outline-none text-sm text-on-surface transition-all"
                         />
-                        <Mail className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <Mail className="w-4 h-4 text-outline absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                       </div>
                       <p className="text-[11px] text-outline mt-0.5">
                         Zahtevek deluje za vse registrirane in verificirane uporabnike portala.
@@ -821,10 +830,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
 
               <form onSubmit={handleRegisterSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label className="font-label-md text-xs font-semibold text-on-surface">
+                <label htmlFor="reg-name-input" className="font-label-md text-xs font-semibold text-on-surface">
                   Ime in priimek <span className="text-error">*</span>
                 </label>
                 <input
+                  id="reg-name-input"
                   type="text"
                   required
                   placeholder="npr. Ana Novak"
@@ -835,10 +845,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="font-label-md text-xs font-semibold text-on-surface">
+                <label htmlFor="reg-email-input" className="font-label-md text-xs font-semibold text-on-surface">
                   E-poštni naslov <span className="text-error">*</span>
                 </label>
                 <input
+                  id="reg-email-input"
                   type="email"
                   required
                   placeholder="npr. ana.novak@example.com"
@@ -850,13 +861,14 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
 
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">
+                  <label htmlFor="reg-password-input" className="font-label-md text-xs font-semibold text-on-surface">
                     Geslo <span className="text-error">*</span>
                   </label>
                   <span className="text-[10px] text-outline">Vsaj 6 znakov</span>
                 </div>
                 <div className="relative">
                   <input
+                    id="reg-password-input"
                     type={showRegPassword ? 'text' : 'password'}
                     required
                     minLength={6}
@@ -868,10 +880,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
                   <button
                     type="button"
                     onClick={() => setShowRegPassword(!showRegPassword)}
+                    aria-label={showRegPassword ? 'Skrij geslo' : 'Prikaži geslo'}
+                    aria-pressed={showRegPassword}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
-                    tabIndex={-1}
                   >
-                    {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showRegPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -879,18 +892,18 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
               {/* Second Password Field for Confirmation */}
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
-                  <label className="font-label-md text-xs font-semibold text-on-surface">
+                  <label htmlFor="reg-confirm-password-input" className="font-label-md text-xs font-semibold text-on-surface">
                     Ponovite geslo <span className="text-error">*</span>
                   </label>
                   {regConfirmPassword.length > 0 && (
                     regPassword === regConfirmPassword ? (
-                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                         <span>Gesli se ujemata</span>
                       </span>
                     ) : (
                       <span className="text-[11px] font-semibold text-error flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5 text-error" />
+                        <AlertCircle className="w-3.5 h-3.5 text-error" aria-hidden="true" />
                         <span>Gesli se ne ujemata</span>
                       </span>
                     )
@@ -898,6 +911,7 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
                 </div>
                 <div className="relative">
                   <input
+                    id="reg-confirm-password-input"
                     type={showRegConfirmPassword ? 'text' : 'password'}
                     required
                     minLength={6}
@@ -915,10 +929,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
                   <button
                     type="button"
                     onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+                    aria-label={showRegConfirmPassword ? 'Skrij potrditev gesla' : 'Prikaži potrditev gesla'}
+                    aria-pressed={showRegConfirmPassword}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface cursor-pointer"
-                    tabIndex={-1}
                   >
-                    {showRegConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showRegConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
                 {regConfirmPassword.length > 0 && regPassword !== regConfirmPassword && (

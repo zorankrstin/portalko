@@ -229,13 +229,14 @@ export function Weather() {
         </div>
 
         <button
+          type="button"
           onClick={() => fetchWeather(selectedCity)}
           disabled={isLoading}
           className="p-1.5 rounded-lg text-outline hover:text-primary hover:bg-surface-container-low transition-colors disabled:opacity-50"
           title="Osveži vremenske podatke"
           aria-label="Osveži vreme"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-primary' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-primary' : ''}`} aria-hidden="true" />
         </button>
       </div>
 
@@ -266,7 +267,7 @@ export function Weather() {
                 {weather.humidity}% vlage
               </span>
               <span className="flex items-center gap-1" title="Hitrost vetra">
-                <Wind className="w-3 h-3 text-slate-400" />
+                <Wind className="w-3 h-3 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                 {weather.windSpeed} km/h
               </span>
             </div>

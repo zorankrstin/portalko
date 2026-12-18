@@ -89,35 +89,18 @@ export function SecurityBlockedView({ reason, detail }: { reason: BlockReason; d
 }
 
 function evaluateSecurityState(): BlockedState {
-  // 1. Path check
+  // Only block explicit malicious scanner probe paths (.env, wp-admin, etc.)
   if (isCurrentLocationMalicious()) {
     return { isBlocked: true, reason: 'malicious_path' };
-  }
-
-  // 2. User-Agent / Browser bot signature check
-  if (isCurrentClientSuspiciousOrBot()) {
-    return { isBlocked: true, reason: 'bot_user_agent' };
-  }
-
-  // 3. Lightweight JS-challenge verification
-  const challenge = runBrowserJsChallenge();
-  if (!challenge.passed) {
-    return { 
-      isBlocked: true, 
-      reason: 'js_challenge_failed', 
-      detail: challenge.reason 
-    };
   }
 
   return { isBlocked: false, reason: null };
 }
 
 /**
- * Route-guard component that verifies incoming requests, User-Agent signatures,
- * and executes a lightweight JS-challenge at the entry level.
- * 
- * Drops raw curl, headless scrapers, and malicious scanner requests immediately
- * before any component logic, context providers, or database listeners are mounted.
+ * Route-guard component that verifies incoming paths against malicious scanner targets
+ * and silently mints browser JS-challenge proof cookies for protected API calls without
+ * blocking search engines, headless renderers, or synthetic crawler audits on public pages.
  */
 export function SecurityRouteGuard({ children }: SecurityRouteGuardProps) {
   const [state, setState] = useState<BlockedState>(() => evaluateSecurityState());
@@ -126,6 +109,13 @@ export function SecurityRouteGuard({ children }: SecurityRouteGuardProps) {
     const checkSecurity = () => {
       setState(evaluateSecurityState());
     };
+
+    // Silently verify and cache browser JS proof cookie for API requests without blocking UI rendering
+    if (!isCurrentClientSuspiciousOrBot()) {
+      try {
+        runBrowserJsChallenge();
+      } catch {}
+    }
 
     window.addEventListener('popstate', checkSecurity);
     window.addEventListener('hashchange', checkSecurity);

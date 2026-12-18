@@ -13,6 +13,7 @@
 /api/meta/*                         /.netlify/functions/og-prerender          200!
 /api/og-image/*                     /.netlify/functions/og-prerender          200!
 /sitemap.xml                        /.netlify/functions/sitemap               200!
+/sitemap_index.xml                  /.netlify/functions/sitemap               200!
 /api/sitemap/*                      /.netlify/functions/sitemap               200!
 /api/*                              /.netlify/functions/api                   200!
 

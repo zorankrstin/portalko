@@ -328,10 +328,11 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
             <button
               type="button"
               onClick={clearDates}
+              aria-label={`Počisti izbrane datume (${datesSummary})`}
               className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>{datesSummary}</span>
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
           <button
@@ -489,6 +490,10 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                     <button
                       key={`${d.dateStr}-${idx}`}
                       type="button"
+                      aria-pressed={d.isSelected}
+                      aria-label={`${formatSingleDateSlovenian(d.dateStr, true)}${
+                        d.eventCount > 0 ? `, ${d.eventCount} dogodkov` : ''
+                      }${d.reminderCount > 0 ? `, ${d.reminderCount} opomnikov` : ''}${d.isSelected ? ', izbrano' : ''}`}
                       onClick={() => {
                         setOnlyWithReminders(false);
                         toggleDate(d.dateStr, false);
@@ -502,7 +507,7 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                           : d.isToday
                           ? 'border-primary/70 bg-primary/10 text-primary font-bold hover:bg-primary/15'
                           : !d.isCurrentMonth
-                          ? 'border-transparent text-outline-variant hover:bg-surface-container-low/60'
+                          ? 'border-transparent text-outline hover:bg-surface-container-low/60'
                           : isWeekend
                           ? 'border-surface-container/60 bg-surface-container-low/80 text-on-surface hover:bg-surface-container'
                           : 'border-surface-container/50 bg-surface-container-low/40 text-on-surface hover:bg-surface-container'

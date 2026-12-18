@@ -23,7 +23,7 @@ import {
 import { INITIAL_BLOG_POSTS, INITIAL_ADS, INITIAL_EVENTS } from '../../data/mockFeedData';
 import { INITIAL_DEALS, HERO_BENTO_DEALS } from '../../data/mockDealsData';
 import { updatePageSeo } from '../../utils/seoUtils';
-import { slugify } from '../../utils/urlUtils';
+import { buildPostUrl, slugify } from '../../utils/urlUtils';
 import { getPlainTextSnippet } from '../../utils/textUtils';
 import { UserAvatar } from '../common/UserAvatar';
 import { isDummyAvatar, isUserUploadedAvatar, isCustomUploadedAvatar, resolveUserUploadedAvatar } from '../../utils/avatarUtils';
@@ -957,17 +957,34 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {filteredItems.map((item, idx) => (
+            {filteredItems.map((item, idx) => {
+              const postType = item.type === 'ad' ? 'ad' : item.type === 'event' ? 'event' : item.type === 'deal' ? 'deal' : 'blog';
+              const itemUrl = buildPostUrl({
+                type: postType,
+                id: item.id,
+                title: item.title,
+                category: item.category,
+              });
+              return (
               <div
                 key={`author-item-${item.type}-${item.id}-${idx}`}
                 className={getFeedCardAnimationClass(idx)}
               >
                 <article
-                  onClick={() => handleCardClick(item)}
-                  className="bg-surface-container-lowest rounded-2xl p-4 border border-surface-container/60 shadow-2xs hover:shadow-md hover:scale-[1.01] hover:border-primary/40 transition-all duration-300 ease-out cursor-pointer flex flex-col sm:flex-row gap-4 justify-between group"
+                  className="bg-surface-container-lowest rounded-2xl p-4 border border-surface-container/60 shadow-2xs hover:shadow-md hover:scale-[1.01] hover:border-primary/40 transition-all duration-300 ease-out flex flex-col sm:flex-row gap-4 justify-between group"
                 >
                 <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                  <AuthorItemThumbnail item={item} />
+                  <a
+                    href={itemUrl}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleCardClick(item);
+                    }}
+                    aria-label={getPlainTextSnippet(item.title)}
+                    className="shrink-0"
+                  >
+                    <AuthorItemThumbnail item={item} />
+                  </a>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -996,7 +1013,16 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                     </div>
 
                     <h3 className="font-headline-sm text-sm sm:text-base font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-1">
-                      {getPlainTextSnippet(item.title)}
+                      <a
+                        href={itemUrl}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleCardClick(item);
+                        }}
+                        className="hover:underline focus:outline-none focus-visible:underline"
+                      >
+                        {getPlainTextSnippet(item.title)}
+                      </a>
                     </h3>
 
                     <p className="text-xs text-on-surface-variant line-clamp-2 mt-1 leading-relaxed">
@@ -1006,37 +1032,37 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-outline mt-2.5">
                       {item.location && (
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-primary" />
+                          <MapPin className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>{item.location}</span>
                         </span>
                       )}
                       {item.date && (
                         <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-primary" />
+                          <Clock className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>{item.date}</span>
                         </span>
                       )}
                       {item.readTime && (
                         <span className="flex items-center gap-1">
-                          <BookOpen className="w-3 h-3 text-primary" />
+                          <BookOpen className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>{item.readTime}</span>
                         </span>
                       )}
                       {typeof item.viewsCount === 'number' && (
                         <span className="flex items-center gap-1 text-on-surface-variant font-medium" title="Število ogledov objave">
-                          <Eye className="w-3 h-3 text-secondary" />
+                          <Eye className="w-3 h-3 text-secondary" aria-hidden="true" />
                           <span>{item.viewsCount} {item.viewsCount === 1 ? 'ogled' : item.viewsCount === 2 ? 'ogleda' : 'ogledov'}</span>
                         </span>
                       )}
                       {item.likesCount !== undefined && (
                         <span className="flex items-center gap-1 text-on-surface-variant font-medium" title="Število všečkov objave">
-                          <ThumbsUp className="w-3 h-3 text-primary" />
+                          <ThumbsUp className="w-3 h-3 text-primary" aria-hidden="true" />
                           <span>{(Number(item.likesCount) || 0) + (Number(item.lovesCount) || 0)}</span>
                         </span>
                       )}
                       {item.type === 'event' && item.interestedCount !== undefined && item.interestedCount !== null && (
                         <span className="flex items-center gap-1 text-sky-600 dark:text-sky-400 font-medium" title="Zainteresirani obiskovalci">
-                          <Users className="w-3 h-3" />
+                          <Users className="w-3 h-3" aria-hidden="true" />
                           <span>{item.interestedCount} zainteresiranih</span>
                         </span>
                       )}
@@ -1045,13 +1071,21 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                 </div>
 
                 <div className="self-end sm:self-center shrink-0">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform">
+                  <a
+                    href={itemUrl}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleCardClick(item);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform hover:underline"
+                  >
                     Odpri objavo →
-                  </span>
+                  </a>
                 </div>
               </article>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

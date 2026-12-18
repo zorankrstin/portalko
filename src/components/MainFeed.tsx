@@ -290,13 +290,14 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
               className="w-10 h-10 ring-1 ring-black/5 shrink-0"
             />
           )}
-          <div 
+          <button
+            type="button"
             onClick={() => openCompose(currentUser?.role === 'registered' ? 'ad' : 'post')}
-            className="flex-1 bg-surface-container-low hover:bg-surface-container rounded-xl px-4 py-2.5 text-outline text-body-md font-body-md cursor-pointer transition-colors flex items-center justify-between"
+            className="flex-1 bg-surface-container-low hover:bg-surface-container rounded-xl px-4 py-2.5 text-outline text-body-md font-body-md cursor-pointer transition-colors flex items-center justify-between text-left"
           >
             <span>{currentUser ? `Kaj bi želeli deliti danes, ${firstName}?` : 'Kaj bi želeli deliti danes? (Delite novico, oglas ali dogodek)...'}</span>
-            <Edit2 className="w-[1em] h-[1em] text-outline text-lg" />
-          </div>
+            <Edit2 className="w-[1em] h-[1em] text-outline text-lg shrink-0" aria-hidden="true" />
+          </button>
         </div>
         
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -333,8 +334,10 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
       
       {/* Filter vrstica za vrsto vsebine & sortiranje */}
       <div className="bg-surface-container-lowest rounded-2xl p-1.5 sm:p-2 shadow-sm border border-surface-container/50 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 py-0.5">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 py-0.5" role="group" aria-label="Filtriraj vsebino po vrsti">
           <button 
+            type="button"
+            aria-pressed={filterType === 'all'}
             onClick={() => { setFilterType('all'); setPage(1); }} 
             className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap shadow-xs transition-colors cursor-pointer ${filterType === 'all' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
             id="main-filter-tab-all"
@@ -342,6 +345,8 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             Vse objave
           </button>
           <button 
+            type="button"
+            aria-pressed={filterType === 'news'}
             onClick={() => { 
               if (onViewChange) {
                 onViewChange('news');
@@ -353,10 +358,12 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'news' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
             id="main-filter-tab-news"
           >
-            <Rss className={`w-3.5 h-3.5 shrink-0 ${filterType === 'news' ? 'text-on-primary' : 'text-primary'}`} />
+            <Rss className={`w-3.5 h-3.5 shrink-0 ${filterType === 'news' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
             <span>Novice</span>
           </button>
           <button 
+            type="button"
+            aria-pressed={filterType === 'ad'}
             onClick={() => { 
               if (onViewChange) {
                 onViewChange('ads');
@@ -368,10 +375,12 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'ad' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
             id="main-filter-tab-ads"
           >
-            <Store className={`w-3.5 h-3.5 shrink-0 ${filterType === 'ad' ? 'text-on-primary' : 'text-primary'}`} />
+            <Store className={`w-3.5 h-3.5 shrink-0 ${filterType === 'ad' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
             <span>Mali oglasi</span>
           </button>
           <button 
+            type="button"
+            aria-pressed={filterType === 'deal'}
             onClick={() => { 
               if (onViewChange) {
                 onViewChange('deals');
@@ -383,10 +392,12 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'deal' ? 'bg-secondary text-on-secondary font-bold shadow-xs' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
             id="main-filter-tab-deals"
           >
-            <Percent className={`w-3.5 h-3.5 shrink-0 ${filterType === 'deal' ? 'text-on-secondary' : 'text-secondary'}`} />
+            <Percent className={`w-3.5 h-3.5 shrink-0 ${filterType === 'deal' ? 'text-on-secondary' : 'text-secondary'}`} aria-hidden="true" />
             <span>Akcije</span>
           </button>
           <button 
+            type="button"
+            aria-pressed={filterType === 'event'}
             onClick={() => { 
               if (onViewChange) {
                 onViewChange('events');
@@ -398,10 +409,12 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'event' ? 'bg-tertiary-container text-on-tertiary-container font-bold shadow-xs' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
             id="main-filter-tab-events"
           >
-            <CalendarDays className={`w-3.5 h-3.5 shrink-0 ${filterType === 'event' ? 'text-on-tertiary-container' : 'text-tertiary-container'}`} />
+            <CalendarDays className={`w-3.5 h-3.5 shrink-0 ${filterType === 'event' ? 'text-on-tertiary-container' : 'text-tertiary-container'}`} aria-hidden="true" />
             <span>Dogodki</span>
           </button>
           <button 
+            type="button"
+            aria-pressed={filterType === 'blog'}
             onClick={() => { 
               if (onViewChange) {
                 onViewChange('blog');
@@ -413,7 +426,7 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'blog' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
             id="main-filter-tab-blog"
           >
-            <FileText className={`w-3.5 h-3.5 shrink-0 ${filterType === 'blog' ? 'text-on-primary' : 'text-primary'}`} />
+            <FileText className={`w-3.5 h-3.5 shrink-0 ${filterType === 'blog' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
             <span>Blog</span>
           </button>
         </div>

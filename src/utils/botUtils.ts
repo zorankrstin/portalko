@@ -1,70 +1,147 @@
 /**
- * Utility to identify automated web scrapers, vulnerability scanners, and bots.
- * Used to avoid opening expensive Firestore real-time listeners and to keep analytics clean.
+ * Utility to distinguish search/AI-search renderers, automated browsers, and
+ * opted-out aggressive web scrapers.
+ *
+ * Googlebot and allowed search/AI-search agents must NEVER inherit opted-out
+ * scraper restrictions or be starved of rendered content.
  */
 
-const KNOWN_BOT_SIGNATURES = [
-  'bot',
-  'spider',
-  'crawler',
-  'crawling',
-  'headlesschrome',
-  'lighthouse',
+const ALLOWED_SEARCH_OR_RENDER_BOT_SIGNATURES = [
   'googlebot',
-  'bingbot',
-  'yandex',
-  'baiduspider',
-  'semrush',
-  'ahrefs',
-  'mj12bot',
-  'dotbot',
-  'petalbot',
-  'bytespider',
-  'mediapartners-google',
+  'google-inspectiontool',
+  'googleother',
+  'google-read-aloud',
+  'storebot-google',
+  'google-amphtml',
+  'apis-google',
   'feedfetcher-google',
+  'adsbot-google',
+  'mediapartners-google',
+  'bingbot',
+  'msnbot',
+  'duckduckbot',
+  'applebot',
+  'yandexbot',
+  'yandex',
+  'seznambot',
+  'baiduspider',
   'slurp',
+  'oai-searchbot',
+  'chatgpt-user',
+  'perplexitybot',
+  'perplexity-user',
+  'claude-searchbot',
+  'claude-user',
+  'mistralai-user',
   'facebookexternalhit',
+  'facebot',
   'twitterbot',
   'linkedinbot',
   'whatsapp',
   'telegrambot',
   'discordbot',
-  'applebot',
-  'duckduckbot',
+  'slackbot',
+  'pinterest',
+  'redditbot',
+  'lighthouse',
+  'chrome-lighthouse',
+  'headlesschrome',
+];
+
+const RESTRICTED_SCRAPER_BOT_SIGNATURES = [
+  'gptbot',
+  'ccbot',
+  'anthropic-ai',
+  'claude-web',
+  'claudebot',
+  'bytespider',
+  'petalbot',
+  'amazonbot',
+  'semrush',
+  'ahrefs',
+  'mj12bot',
+  'dotbot',
+  'scrapy',
+  'screaming frog',
+  'megaindex',
+  'blexbot',
+  'seekport',
+  'dataforseo',
+  'zoominfobot',
+];
+
+const GENERIC_AUTOMATION_SIGNATURES = [
+  'bot',
+  'spider',
+  'crawler',
+  'crawling',
   'phantomjs',
   'selenium',
   'puppeteer',
   'playwright',
-  'screaming frog',
   'uptimerobot',
   'archive.org_bot',
-  'gptbot',
-  'chatgpt',
-  'ccbot',
-  'anthropic-ai',
-  'claudebot',
 ];
 
+/**
+ * Returns true ONLY for intentionally opted-out AI training bots and aggressive
+ * SEO/scraping harvesters. Never returns true for Googlebot or live search agents.
+ */
+export function isRestrictedScraperBot(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return false;
+  }
+
+  try {
+    const ua = (navigator.userAgent || '').toLowerCase();
+    for (const allowed of ALLOWED_SEARCH_OR_RENDER_BOT_SIGNATURES) {
+      if (ua.includes(allowed)) {
+        return false;
+      }
+    }
+    for (const blocked of RESTRICTED_SCRAPER_BOT_SIGNATURES) {
+      if (ua.includes(blocked)) {
+        return true;
+      }
+    }
+  } catch {
+    // Fall back safely
+  }
+
+  return false;
+}
+
+/**
+ * Returns true for crawlers, headless renderers, and automated tools so GA4
+ * analytics stay clean and Firestore listeners can avoid long-lived streams.
+ */
 export function isLikelyBot(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return false;
   }
 
   try {
-    // 1. Standard automated browser indicator
     if (navigator.webdriver) {
       return true;
     }
 
-    // 2. Legacy headless automation properties
     const win = window as any;
     if (win._phantom || win.__nightmare || win.callPhantom || win.__selenium_unwrapped) {
       return true;
     }
 
-    // 3. User-Agent inspection
     const ua = (navigator.userAgent || '').toLowerCase();
-    for (const sig of KNOWN_BOT_SIGNATURES) {
+    for (const sig of ALLOWED_SEARCH_OR_RENDER_BOT_SIGNATURES) {
+      if (ua.includes(sig)) {
+        return true;
+      }
+    }
+    for (const sig of RESTRICTED_SCRAPER_BOT_SIGNATURES) {
+      if (ua.includes(sig)) {
+        return true;
+      }
+    }
+    for (const sig of GENERIC_AUTOMATION_SIGNATURES) {
       if (ua.includes(sig)) {
         return true;
       }
