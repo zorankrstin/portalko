@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Check, AlertCircle, X } from 'lucide-react';
 import { Header } from './components/Header';
 import { LeftSidebar } from './components/LeftSidebar';
@@ -9,24 +9,25 @@ import { RightSidebarDeals } from './components/RightSidebarDeals';
 import { RightSidebarBlog } from './components/RightSidebarBlog';
 import { RightSidebarNews } from './components/RightSidebarNews';
 import { MainFeed } from './components/MainFeed';
-import { MaliOglasiFeed } from './components/MaliOglasiFeed';
-import { DogodkiFeed } from './components/DogodkiFeed';
-import { NewsFeed } from './components/NewsFeed';
-import { BlogFeed } from './components/BlogFeed';
-import { DealsFeed } from './components/DealsFeed';
-import { DirectoryFeed } from './components/DirectoryFeed';
-import { TagFeed } from './components/TagFeed';
-import { UserProfile } from './components/UserProfile';
-import { RlsModal } from './components/RlsModal';
 import { BottomNav } from './components/BottomNav';
-import { AdminDashboard } from './components/AdminDashboard';
-import { SavedView } from './components/SavedView';
 import { BackToTopButton } from './components/BackToTopButton';
-import { PostDetailPage } from './components/PostDetailPage';
 import { Breadcrumbs } from './components/Breadcrumbs';
-import { ResetPasswordModal } from './components/ResetPasswordModal';
 import { PromotionBannerZone } from './components/common/PromotionBannerZone';
-import { CookieConsentBanner } from './components/common/CookieConsentBanner';
+
+const MaliOglasiFeed = lazy(() => import('./components/MaliOglasiFeed').then(m => ({ default: m.MaliOglasiFeed })));
+const DogodkiFeed = lazy(() => import('./components/DogodkiFeed').then(m => ({ default: m.DogodkiFeed })));
+const NewsFeed = lazy(() => import('./components/NewsFeed').then(m => ({ default: m.NewsFeed })));
+const BlogFeed = lazy(() => import('./components/BlogFeed').then(m => ({ default: m.BlogFeed })));
+const DealsFeed = lazy(() => import('./components/DealsFeed').then(m => ({ default: m.DealsFeed })));
+const DirectoryFeed = lazy(() => import('./components/DirectoryFeed').then(m => ({ default: m.DirectoryFeed })));
+const TagFeed = lazy(() => import('./components/TagFeed').then(m => ({ default: m.TagFeed })));
+const UserProfile = lazy(() => import('./components/UserProfile').then(m => ({ default: m.UserProfile })));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const SavedView = lazy(() => import('./components/SavedView').then(m => ({ default: m.SavedView })));
+const PostDetailPage = lazy(() => import('./components/PostDetailPage').then(m => ({ default: m.PostDetailPage })));
+const RlsModal = lazy(() => import('./components/RlsModal').then(m => ({ default: m.RlsModal })));
+const ResetPasswordModal = lazy(() => import('./components/ResetPasswordModal').then(m => ({ default: m.ResetPasswordModal })));
+const CookieConsentBanner = lazy(() => import('./components/common/CookieConsentBanner').then(m => ({ default: m.CookieConsentBanner })));
 import type { ViewMode, PostDetailTarget, PostDetailType, AuthorProfileTarget } from './types';
 import { useAuth } from './contexts/AuthContext';
 import { scrollToPageTop, scrollToSidebarsTop } from './utils/scrollUtils';
@@ -893,6 +894,26 @@ export default function App() {
               />
             )}
 
+            {currentView === 'main' && (
+              <MainFeed 
+                searchQuery={searchQuery} 
+                onViewChange={handleViewChange} 
+                onNavigatePost={handleNavigatePost}
+                onTagClick={handleTagClick}
+                onAuthorClick={handleAuthorClick}
+              />
+            )}
+            <Suspense
+              fallback={
+                currentView !== 'main' ? (
+                  <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xs border border-surface-container/50 animate-pulse space-y-4" aria-busy="true">
+                    <div className="h-6 w-2/5 rounded-lg bg-surface-container" />
+                    <div className="h-4 w-4/5 rounded bg-surface-container-low" />
+                    <div className="h-40 w-full rounded-xl bg-surface-container-low" />
+                  </div>
+                ) : null
+              }
+            >
             {currentView === 'post-detail' && selectedPostTarget && (
               <PostDetailPage 
                 key={`${selectedPostTarget.type}-${selectedPostTarget.id}`}
@@ -910,15 +931,6 @@ export default function App() {
                     setPostDetailMeta(meta);
                   }
                 }}
-              />
-            )}
-            {currentView === 'main' && (
-              <MainFeed 
-                searchQuery={searchQuery} 
-                onViewChange={handleViewChange} 
-                onNavigatePost={handleNavigatePost}
-                onTagClick={handleTagClick}
-                onAuthorClick={handleAuthorClick}
               />
             )}
             {currentView === 'news' && (
@@ -1006,6 +1018,7 @@ export default function App() {
                 onAuthorClick={handleAuthorClick}
               />
             )}
+            </Suspense>
           </main>
 
           {/* Right sidebar column (hidden in admin view) */}
@@ -1091,23 +1104,27 @@ export default function App() {
 
       <BottomNav currentView={activeNavView} onViewChange={handleViewChange} />
       <BackToTopButton />
-      <CookieConsentBanner />
-      <RlsModal isOpen={isRlsModalOpen} onClose={() => setIsRlsModalOpen(false)} />
-      {resetPasswordState.isOpen && (
-        <ResetPasswordModal
-          isOpen={resetPasswordState.isOpen}
-          token={resetPasswordState.token}
-          email={resetPasswordState.email}
-          onClose={() => setResetPasswordState({ isOpen: false, token: '', email: '' })}
-          onSuccess={() => {
-            setResetPasswordState({ isOpen: false, token: '', email: '' });
-            setVerificationBanner({
-              type: 'success',
-              message: '🎉 Vaše geslo je bilo uspešno posodobljeno! Zdaj se lahko prijavite z novim geslom.',
-            });
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        <CookieConsentBanner />
+        {isRlsModalOpen && (
+          <RlsModal isOpen={isRlsModalOpen} onClose={() => setIsRlsModalOpen(false)} />
+        )}
+        {resetPasswordState.isOpen && (
+          <ResetPasswordModal
+            isOpen={resetPasswordState.isOpen}
+            token={resetPasswordState.token}
+            email={resetPasswordState.email}
+            onClose={() => setResetPasswordState({ isOpen: false, token: '', email: '' })}
+            onSuccess={() => {
+              setResetPasswordState({ isOpen: false, token: '', email: '' });
+              setVerificationBanner({
+                type: 'success',
+                message: '🎉 Vaše geslo je bilo uspešno posodobljeno! Zdaj se lahko prijavite z novim geslom.',
+              });
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

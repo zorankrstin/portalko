@@ -196,6 +196,7 @@ export function PromotionBannerZone({
                   alt={banner.altText || banner.title}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     // Graceful fallback to styled background if broken
                     (e.target as HTMLElement).style.display = 'none';

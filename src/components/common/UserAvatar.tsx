@@ -75,6 +75,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
       className={`w-full h-full rounded-full object-cover shadow-xs ring-1 ring-black/5 ${imgClassName}`}
       onError={() => setImgError(true)}
       loading="lazy"
+      decoding="async"
     />
   ) : (
     <div

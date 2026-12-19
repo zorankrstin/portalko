@@ -357,6 +357,7 @@ export const ResilientEmbedImage: React.FC<ResilientEmbedImageProps> = ({
       alt={alt}
       referrerPolicy="no-referrer"
       loading={loading}
+      decoding="async"
       className={`${className} ${shimmerClasses}`}
       onLoad={(e) => {
         const img = e.currentTarget;

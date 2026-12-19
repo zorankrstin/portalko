@@ -58,15 +58,30 @@ export default async function handler(
     return context.next();
   }
 
+  const isHttps = url.protocol === "https:";
+  const isPrivateRoute = PRIVATE_ROUTE_PREFIX_REGEX.test(pathLower);
+
+  // Allow internal directory index.html fetches to pass straight through without redirect/recursion
+  if (pathLower.endsWith("/index.html") && !isPrivateRoute) {
+    return context.next();
+  }
+
   // Canonicalize non-root trailing slashes (e.g. /blog/ -> /blog) with 301 redirect
+  // and preserve full HSTS & security headers on the redirect response.
   if (pathname.length > 1 && pathname.endsWith("/")) {
     const cleanPath = pathname.replace(/\/+$/, "") || "/";
-    return Response.redirect(`${url.origin}${cleanPath}${url.search || ""}`, 301);
+    const redirectHeaders = new Headers();
+    applySecurityHeaders(redirectHeaders, isHttps);
+    redirectHeaders.set("Location", `${url.origin}${cleanPath}${url.search || ""}`);
+    redirectHeaders.set("Cache-Control", "public, max-age=300");
+    return new Response(null, {
+      status: 301,
+      headers: redirectHeaders,
+    });
   }
 
   const userAgent = request.headers.get("user-agent") || "";
   const forcePrerender = url.searchParams.get("_prerender") === "1";
-  const isPrivateRoute = PRIVATE_ROUTE_PREFIX_REGEX.test(pathLower);
   const ampParam = (url.searchParams.get("amp") || "").toLowerCase();
   const isAmpRequest =
     ampParam === "1" ||
@@ -80,10 +95,41 @@ export default async function handler(
 
   const isDeployPreviewStaging = url.hostname.toLowerCase().startsWith("deploy-preview-");
 
-  const isHttps = url.protocol === "https:";
-
   if (!isAmpRequest && !forcePrerender && !isCrawler) {
-    const response = await context.next();
+    let response = await context.next();
+
+    // Prevent infinite 301 loop between Netlify's static directory trailing-slash redirect
+    // (e.g. /mali-oglasi -> /mali-oglasi/) and our canonical trailing-slash strip (/mali-oglasi/ -> /mali-oglasi).
+    if (response.status >= 300 && response.status < 400 && pathname !== "/") {
+      const locationHeader = response.headers.get("location");
+      if (locationHeader) {
+        try {
+          const resolvedLoc = new URL(locationHeader, url.origin);
+          if (
+            resolvedLoc.origin === url.origin &&
+            resolvedLoc.pathname === `${pathname}/`
+          ) {
+            const indexFetchUrl = `${url.origin}${pathname}/index.html${url.search || ""}`;
+            const indexResp = await fetch(indexFetchUrl, {
+              method: "GET",
+              headers: {
+                accept: "text/html,application/xhtml+xml",
+                "user-agent": userAgent,
+              },
+            });
+            if (
+              indexResp.ok &&
+              (indexResp.headers.get("content-type") || "").includes("text/html")
+            ) {
+              response = indexResp;
+            }
+          }
+        } catch {
+          // Fall through to original response if URL parsing or internal fetch fails
+        }
+      }
+    }
+
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("text/html")) {
       const headers = new Headers(response.headers);

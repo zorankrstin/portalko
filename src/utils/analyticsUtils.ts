@@ -20,7 +20,7 @@ declare global {
  * Ensures the Google Analytics script tags are at the very beginning of the <head> tag.
  * Reorders them to the very top if any other element precedes them.
  */
-export function ensureGoogleAnalyticsTag(): void {
+export function ensureGoogleAnalyticsTag(loadImmediately = false): void {
   if (typeof document === 'undefined') return;
 
   // Initialize dataLayer and gtag function if missing
@@ -33,43 +33,46 @@ export function ensureGoogleAnalyticsTag(): void {
     window.gtag('config', GA_MEASUREMENT_ID);
   }
 
-  // Find existing gtag external script
-  let externalScript = document.querySelector<HTMLScriptElement>(
+  // If external script is already present, nothing else to do
+  const existingExternal = document.querySelector<HTMLScriptElement>(
     `script[src*="googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"]`
   );
+  if (existingExternal) return;
 
-  // Find existing inline script containing the gtag initialization
-  let inlineScript = document.getElementById('ga-gtag-inline') as HTMLScriptElement | null;
-  if (!inlineScript) {
-    const scripts = Array.from(document.head.querySelectorAll('script'));
-    inlineScript = scripts.find(s => s.textContent?.includes(`gtag('config', '${GA_MEASUREMENT_ID}')`)) || null;
+  // When index.html has registered the deferred loader, let it handle idle/interaction loading
+  const win = window as Window & { __portalkoLoadGa?: () => void };
+  if (typeof win.__portalkoLoadGa === 'function') {
+    if (loadImmediately) {
+      win.__portalkoLoadGa();
+    }
+    return;
   }
 
-  if (!externalScript) {
-    externalScript = document.createElement('script');
-    externalScript.async = true;
-    externalScript.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
-  }
-
-  if (!inlineScript) {
-    inlineScript = document.createElement('script');
-    inlineScript.id = 'ga-gtag-inline';
-    inlineScript.textContent = `
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', '${GA_MEASUREMENT_ID}');
-`;
+  if (!loadImmediately) {
+    // Schedule deferred load on idle for pages loaded without the inline bootstrap
+    const schedule = () => {
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof w.requestIdleCallback === 'function') {
+        w.requestIdleCallback(() => ensureGoogleAnalyticsTag(true), { timeout: 2500 });
+      } else {
+        setTimeout(() => ensureGoogleAnalyticsTag(true), 1500);
+      }
+    };
+    if (document.readyState === 'complete') {
+      schedule();
+    } else {
+      window.addEventListener('load', schedule, { once: true });
+    }
+    return;
   }
 
   try {
-    if (!externalScript.parentNode) {
-      document.head.appendChild(externalScript);
-    }
-    if (!inlineScript.parentNode) {
-      document.head.appendChild(inlineScript);
-    }
+    const externalScript = document.createElement('script');
+    externalScript.async = true;
+    externalScript.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
+    document.head.appendChild(externalScript);
   } catch {
     // Gracefully ignore DOM attachment errors in preview/iframe environments
   }

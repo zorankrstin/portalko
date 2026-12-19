@@ -309,8 +309,12 @@ export function Header({
         >
           <img 
             alt="Portalko.net" 
+            width={156}
+            height={52}
+            decoding="async"
+            fetchPriority="high"
             className="h-7 xs:h-8 sm:h-11 md:h-13 w-auto max-h-14 object-contain drop-shadow-2xs group-hover:scale-[1.02] transition-transform duration-200" 
-            src="https://raw.githubusercontent.com/zorankrstin/portalko/refs/heads/main/src/assets/images/Portalko.jpg" 
+            src="/portalko-logo.webp" 
             id="header-brand-logo-img"
           />
           <span className="sr-only">Portalko.net - Domov</span>

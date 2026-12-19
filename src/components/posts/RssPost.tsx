@@ -112,7 +112,7 @@ export const RssPost: React.FC<RssPostProps> = ({
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-md bg-surface-container-high flex items-center justify-center font-bold text-xs text-on-surface-variant overflow-hidden shrink-0">
             {!imgError && faviconUrl ? (
-              <img src={faviconUrl} alt={sourceName} className="w-full h-full object-cover" onError={() => setImgError(true)} />
+              <img src={faviconUrl} alt={sourceName} width={32} height={32} loading="lazy" decoding="async" className="w-full h-full object-cover" onError={() => setImgError(true)} />
             ) : (
               sourceInitial
             )}
@@ -169,6 +169,8 @@ export const RssPost: React.FC<RssPostProps> = ({
               className="w-full h-full object-cover" 
               src={resolvedThumbnail || getActiveFallbackImage(true, 'news')!} 
               alt={title} 
+              loading="lazy"
+              decoding="async"
               onError={handleImageFallbackError} 
             />
           </div>

@@ -40,7 +40,10 @@ export function AdSense({
     if (!isValidClient) return;
 
     const scriptId = 'google-adsense-script';
-    if (!document.getElementById(scriptId)) {
+    const existing =
+      document.getElementById(scriptId) ||
+      document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]');
+    if (!existing) {
       const script = document.createElement('script');
       script.id = scriptId;
       script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${effectiveClient}`;

@@ -205,7 +205,7 @@ export function resolveUserUploadedAvatar(
   if (authorName) {
     const lower = authorName.toLowerCase();
     if (lower.includes('portalko') || lower.includes('uredništvo')) {
-      return 'https://raw.githubusercontent.com/zorankrstin/portalko/refs/heads/main/src/assets/images/Portalko.jpg';
+      return '/portalko-logo.webp';
     }
   }
 

@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="/portalko-logo.webp" type="image/webp" fetchpriority="high" />
     <title>Portalko – Slovenski portal za novice, male oglase in dogodke</title>
     <meta name="description" content="Portalko je osrednji slovenski spletni portal za novice, brezplačne male oglase, lokalne dogodke, ugodnosti in popuste ter skupnost po vsej Sloveniji." />
     <meta name="keywords" content="Portalko, mali oglasi, novice Slovenija, dogodki Slovenija, kuponi, popusti, ugodnosti, Ljubljana, Maribor, Celje, Kranj, Koper, Novo mesto, slovenski portal" />
@@ -137,27 +140,74 @@
         };
       })();
     </script>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-DYZSLZ29C4"></script>
-    <script>
+    <!-- Google tag (gtag.js) - deferred until idle/interaction to keep first paint fast -->
+    <script id="ga-gtag-inline">
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-
       gtag('config', 'G-DYZSLZ29C4');
+      (function() {
+        var gaLoaded = false;
+        function loadGa() {
+          if (gaLoaded) return;
+          gaLoaded = true;
+          if (document.querySelector('script[src*="googletagmanager.com/gtag/js?id=G-DYZSLZ29C4"]')) return;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=G-DYZSLZ29C4';
+          document.head.appendChild(s);
+        }
+        window.__portalkoLoadGa = loadGa;
+        function scheduleGa() {
+          if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(loadGa, { timeout: 2500 });
+          } else {
+            setTimeout(loadGa, 1500);
+          }
+        }
+        if (document.readyState === 'complete') {
+          scheduleGa();
+        } else {
+          window.addEventListener('load', scheduleGa, { once: true });
+        }
+        ['pointerdown', 'keydown', 'scroll'].forEach(function(evt) {
+          window.addEventListener(evt, loadGa, { once: true, passive: true });
+        });
+      })();
     </script>
-    <!-- Google AdSense (only enabled in production on portalko.net) -->
+    <!-- Google AdSense (production only on portalko.net, deferred until idle/interaction) -->
     <script>
       (function() {
         try {
           var host = window.location.hostname;
-          if (host === 'portalko.net' || host === 'www.portalko.net') {
+          if (host !== 'portalko.net' && host !== 'www.portalko.net') return;
+          var adsLoaded = false;
+          function loadAds() {
+            if (adsLoaded) return;
+            adsLoaded = true;
+            if (document.getElementById('google-adsense-script') || document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')) return;
             var s = document.createElement('script');
+            s.id = 'google-adsense-script';
             s.async = true;
             s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5960488013082486';
             s.crossOrigin = 'anonymous';
             document.head.appendChild(s);
           }
+          function scheduleAds() {
+            if ('requestIdleCallback' in window) {
+              window.requestIdleCallback(loadAds, { timeout: 3500 });
+            } else {
+              setTimeout(loadAds, 2200);
+            }
+          }
+          if (document.readyState === 'complete') {
+            scheduleAds();
+          } else {
+            window.addEventListener('load', scheduleAds, { once: true });
+          }
+          ['pointerdown', 'scroll'].forEach(function(evt) {
+            window.addEventListener(evt, loadAds, { once: true, passive: true });
+          });
         } catch (e) {}
       })();
     </script>
@@ -205,10 +255,8 @@
     </script>
 
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
   </head>
   <body class="bg-surface font-body-md text-on-surface antialiased min-h-screen overflow-x-clip">
     <div id="root"><!--SSR_ROOT_START--><!--SSR_ROOT_END--></div>

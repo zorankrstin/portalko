@@ -33,7 +33,10 @@ export function GoogleAuthButton({ mode, selectedRole = 'registered', onSuccess,
     if (!googleClientId) return;
 
     const win = window as any;
-    if (win.google?.accounts?.id) {
+    let cancelled = false;
+
+    const initGsi = () => {
+      if (cancelled || !win.google?.accounts?.id) return;
       try {
         win.google.accounts.id.initialize({
           client_id: googleClientId,
@@ -69,7 +72,30 @@ export function GoogleAuthButton({ mode, selectedRole = 'registered', onSuccess,
       } catch (e) {
         console.warn('Google GSI init notice', e);
       }
+    };
+
+    if (win.google?.accounts?.id) {
+      initGsi();
+      return;
     }
+
+    const scriptId = 'google-gsi-client-script';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.addEventListener('load', initGsi, { once: true });
+      document.head.appendChild(script);
+    } else {
+      script.addEventListener('load', initGsi, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [googleClientId, customRole, loginOrRegisterWithGoogle, onSuccess, onError]);
 
   const handleTriggerGoogle = async () => {

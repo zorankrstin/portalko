@@ -132,7 +132,7 @@ export const DEFAULT_USERS: User[] = [
     role: 'admin',
     status: 'active',
     emailVerified: true,
-    avatar: 'https://raw.githubusercontent.com/zorankrstin/portalko/refs/heads/main/src/assets/images/Portalko.jpg',
+    avatar: '/portalko-logo.webp',
     bio: 'Uradno uredništvo portala Portalko.net.',
     username: '@urednistvo_portalko',
     profileMenu: DEFAULT_PROFILE_MENU,

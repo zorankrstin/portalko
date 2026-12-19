@@ -120,8 +120,11 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
                     <img
                       src={post.imageUrl}
                       alt={post.title}
+                      width={64}
+                      height={56}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       loading="lazy"
+                      decoding="async"
                     />
                     <span aria-hidden="true" className="absolute top-1 left-1 w-4 h-4 rounded-full bg-black/70 text-white text-[9px] font-black flex items-center justify-center">
                       {idx + 1}

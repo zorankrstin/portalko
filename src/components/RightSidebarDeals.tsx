@@ -99,6 +99,10 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
                   <img 
                     src={deal.imageUrl} 
                     alt={deal.title} 
+                    width={48}
+                    height={48}
+                    loading="lazy"
+                    decoding="async"
                     className="w-12 h-12 rounded-lg object-cover shrink-0 group-hover:scale-105 transition-transform" 
                   />
                 )}
