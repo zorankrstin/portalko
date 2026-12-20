@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Share2 } from 'lucide-react';
 import { buildPostUrl } from '../utils/urlUtils';
-import { ShareModal } from './common/ShareModal';
 import { ShareCounter } from './common/ShareCounter';
 import { useShares } from '../contexts/ShareContext';
+
+const ShareModal = lazy(() => import('./common/ShareModal').then(m => ({ default: m.ShareModal })));
 
 export interface ShareMenuProps {
   url?: string;
@@ -184,22 +185,24 @@ export function ShareMenu({
       </div>
 
       {isShareModalOpen && (
-        <ShareModal
-          isOpen={isShareModalOpen}
-          onClose={() => setIsShareModalOpen(false)}
-          id={id}
-          type={type}
-          title={title}
-          description={description}
-          url={shareUrl}
-          imageUrl={imageUrl}
-          category={category}
-          author={author}
-          price={price}
-          location={location}
-          discount={discount}
-          date={date}
-        />
+        <Suspense fallback={null}>
+          <ShareModal
+            isOpen={isShareModalOpen}
+            onClose={() => setIsShareModalOpen(false)}
+            id={id}
+            type={type}
+            title={title}
+            description={description}
+            url={shareUrl}
+            imageUrl={imageUrl}
+            category={category}
+            author={author}
+            price={price}
+            location={location}
+            discount={discount}
+            date={date}
+          />
+        </Suspense>
       )}
     </>
   );

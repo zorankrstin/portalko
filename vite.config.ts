@@ -35,22 +35,36 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return;
-            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
-              return 'vendor-react';
-            }
-            if (id.includes('firebase')) {
-              return 'vendor-firebase';
-            }
             if (id.includes('@tiptap') || id.includes('prosemirror')) {
               return 'vendor-tiptap';
             }
-            if (id.includes('recharts') || id.includes('/d3') || id.includes('victory-vendor')) {
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('/node_modules/recharts/') ||
+              id.includes('/node_modules/d3-') ||
+              id.includes('/node_modules/d3/') ||
+              id.includes('/node_modules/victory-vendor/')
+            ) {
               return 'vendor-charts';
             }
-            if (id.includes('framer-motion') || id.includes('/motion/')) {
+            if (
+              id.includes('/node_modules/framer-motion/') ||
+              id.includes('/node_modules/motion/') ||
+              id.includes('/node_modules/motion-dom/') ||
+              id.includes('/node_modules/motion-utils/')
+            ) {
               return 'vendor-motion';
             }
-            if (id.includes('lucide-react')) {
+            if (id.includes('/node_modules/lucide-react/')) {
               return 'vendor-icons';
             }
           },

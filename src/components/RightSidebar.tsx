@@ -1,14 +1,28 @@
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { Globe } from 'lucide-react';
-import { WeatherWidget } from './WeatherWidget';
 import { AdSense } from './ads/AdSense';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import type { PostDetailTarget } from '../types';
+
+const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default: m.WeatherWidget })));
 
 export interface RightSidebarProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
 }
 
 export function RightSidebar({ onNavigatePost }: RightSidebarProps = {}) {
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
   return (
     <aside 
       id="right-sidebar" 
@@ -19,8 +33,12 @@ export function RightSidebar({ onNavigatePost }: RightSidebarProps = {}) {
       {/* Promocijska pasica */}
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
 
-      {/* VREME WIDGET - Top prominent utility */}
-      <WeatherWidget />
+      {/* VREME WIDGET - Lazy-loaded only on desktop viewports */}
+      {isDesktop && (
+        <Suspense fallback={<div className="h-44 rounded-2xl bg-surface-container-low animate-pulse" aria-hidden="true" />}>
+          <WeatherWidget />
+        </Suspense>
+      )}
       
       {/* Oglasni prostor */}
       <AdSense />

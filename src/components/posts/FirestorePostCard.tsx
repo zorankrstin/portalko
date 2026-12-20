@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
@@ -9,7 +9,9 @@ import { useAuth } from "../../contexts/AuthContext";
 import { AdPost } from "./AdPost";
 import { DealPost } from "./DealPost";
 import { EventPost } from "./EventPost";
-import { EditPostModal, EditablePostItem } from "./EditPostModal";
+import type { EditablePostItem } from "./EditPostModal";
+
+const EditPostModal = lazy(() => import("./EditPostModal").then(m => ({ default: m.EditPostModal })));
 import { PromotedBadge } from "../common/PromotedBadge";
 import { UserDisplayName } from "../common/UserDisplayName";
 import { UserAvatar } from "../common/UserAvatar";
@@ -257,12 +259,14 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
           onTagClick={onTagClick}
         />
         {isEditModalOpen && (
-          <EditPostModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            item={editableItem}
-            onSaved={() => setIsEditModalOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <EditPostModal
+              isOpen={isEditModalOpen}
+              onClose={() => setIsEditModalOpen(false)}
+              item={editableItem}
+              onSaved={() => setIsEditModalOpen(false)}
+            />
+          </Suspense>
         )}
       </div>
     );
@@ -310,12 +314,14 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
           onTagClick={onTagClick}
         />
         {isEditModalOpen && (
-          <EditPostModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            item={editableItem}
-            onSaved={() => setIsEditModalOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <EditPostModal
+              isOpen={isEditModalOpen}
+              onClose={() => setIsEditModalOpen(false)}
+              item={editableItem}
+              onSaved={() => setIsEditModalOpen(false)}
+            />
+          </Suspense>
         )}
       </div>
     );
@@ -362,12 +368,14 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
           onTagClick={onTagClick}
         />
         {isEditModalOpen && (
-          <EditPostModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            item={editableItem}
-            onSaved={() => setIsEditModalOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <EditPostModal
+              isOpen={isEditModalOpen}
+              onClose={() => setIsEditModalOpen(false)}
+              item={editableItem}
+              onSaved={() => setIsEditModalOpen(false)}
+            />
+          </Suspense>
         )}
       </div>
     );
@@ -792,11 +800,15 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
         </div>
       </div>
 
-      <EditPostModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        item={editableItem}
-      />
+      {isEditModalOpen && (
+        <Suspense fallback={null}>
+          <EditPostModal
+            isOpen={isEditModalOpen}
+            onClose={() => setIsEditModalOpen(false)}
+            item={editableItem}
+          />
+        </Suspense>
+      )}
     </article>
   );
 };

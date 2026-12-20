@@ -3,16 +3,17 @@ import { Check, AlertCircle, X } from 'lucide-react';
 import { Header } from './components/Header';
 import { LeftSidebar } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
-import { RightSidebarAds } from './components/RightSidebarAds';
-import { RightSidebarEvents } from './components/RightSidebarEvents';
-import { RightSidebarDeals } from './components/RightSidebarDeals';
-import { RightSidebarBlog } from './components/RightSidebarBlog';
-import { RightSidebarNews } from './components/RightSidebarNews';
 import { MainFeed } from './components/MainFeed';
 import { BottomNav } from './components/BottomNav';
 import { BackToTopButton } from './components/BackToTopButton';
 import { Breadcrumbs } from './components/Breadcrumbs';
 import { PromotionBannerZone } from './components/common/PromotionBannerZone';
+
+const RightSidebarAds = lazy(() => import('./components/RightSidebarAds').then(m => ({ default: m.RightSidebarAds })));
+const RightSidebarEvents = lazy(() => import('./components/RightSidebarEvents').then(m => ({ default: m.RightSidebarEvents })));
+const RightSidebarDeals = lazy(() => import('./components/RightSidebarDeals').then(m => ({ default: m.RightSidebarDeals })));
+const RightSidebarBlog = lazy(() => import('./components/RightSidebarBlog').then(m => ({ default: m.RightSidebarBlog })));
+const RightSidebarNews = lazy(() => import('./components/RightSidebarNews').then(m => ({ default: m.RightSidebarNews })));
 
 const MaliOglasiFeed = lazy(() => import('./components/MaliOglasiFeed').then(m => ({ default: m.MaliOglasiFeed })));
 const DogodkiFeed = lazy(() => import('./components/DogodkiFeed').then(m => ({ default: m.DogodkiFeed })));
@@ -1023,7 +1024,7 @@ export default function App() {
 
           {/* Right sidebar column (hidden in admin view) */}
           {currentView !== 'admin' && (
-            <>
+            <Suspense fallback={<aside className="hidden lg:flex w-full lg:w-[336px] xl:w-[340px]" aria-hidden="true" />}>
               {currentView === 'post-detail' && selectedPostTarget ? (
                 <>
                   {(selectedPostTarget.type === 'deal' ||
@@ -1069,7 +1070,7 @@ export default function App() {
               ) : (
                 <RightSidebar onNavigatePost={handleNavigatePost} />
               )}
-            </>
+            </Suspense>
           )}
         </div>
       </div>

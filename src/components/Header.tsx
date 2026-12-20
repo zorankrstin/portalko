@@ -1,13 +1,14 @@
 import { Search, ChevronDown, Bookmark, X, Filter, LogOut, User as UserIcon, Shield, Settings, Crown, UserCheck, Bell, FolderTree, Globe } from 'lucide-react';
-import { NotificationCenter } from './NotificationCenter';
 import { useBookmarks } from '../contexts/BookmarkContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotifications } from '../contexts/NotificationContext';
-import { LoginModal } from './LoginModal';
 import { UserAvatar } from './common/UserAvatar';
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
 import { parseSearchQuery, buildSearchQuery, SearchCategory } from '../utils/searchUtils';
 import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
+
+const NotificationCenter = lazy(() => import('./NotificationCenter').then(m => ({ default: m.NotificationCenter })));
+const LoginModal = lazy(() => import('./LoginModal').then(m => ({ default: m.LoginModal })));
 import {
   DirectoryCategory,
   DirectoryEntry,
@@ -498,9 +499,21 @@ export function Header({
             )}
           </button>
 
-          {/* Real-time notifications bell */}
+          {/* Real-time notifications bell (lazy-loaded so framer-motion stays out of initial bundle) */}
           <div className="relative flex items-center shrink-0" id="header-notifications-container">
-            <NotificationCenter onNavigatePost={onNavigatePost} />
+            <Suspense
+              fallback={
+                <button
+                  type="button"
+                  aria-label="Obvestila"
+                  className="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low transition-colors cursor-pointer"
+                >
+                  <Bell className="w-5 h-5" aria-hidden="true" />
+                </button>
+              }
+            >
+              <NotificationCenter onNavigatePost={onNavigatePost} />
+            </Suspense>
           </div>
 
           {currentUser ? (
@@ -748,7 +761,11 @@ export function Header({
         </div>
       )}
 
-      <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} initialMode={authModalMode} />
+      {isLoginModalOpen && (
+        <Suspense fallback={null}>
+          <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} initialMode={authModalMode} />
+        </Suspense>
+      )}
     </header>
   );
 }

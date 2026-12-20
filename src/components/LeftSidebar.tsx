@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { Settings, LayoutList, Store, Percent, Calendar, FileText, Rss, Network, PlusCircle, ChevronDown, Tag, CalendarPlus, PiggyBank, Bookmark } from 'lucide-react';
 import type { ViewMode } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { openCookieSettingsModal } from '../services/cookieConsentService';
 import { SidebarSocialLinks } from './common/SocialMediaIcons';
-import { ComposeModal } from './ComposeModal';
+
+const ComposeModal = lazy(() => import('./ComposeModal').then(m => ({ default: m.ComposeModal })));
 
 interface LeftSidebarProps {
   currentView: ViewMode;
@@ -235,11 +236,15 @@ export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
       </div>
       </div>
 
-      <ComposeModal
-        isOpen={isComposeOpen}
-        onClose={() => setIsComposeOpen(false)}
-        initialType={composeType}
-      />
+      {isComposeOpen && (
+        <Suspense fallback={null}>
+          <ComposeModal
+            isOpen={isComposeOpen}
+            onClose={() => setIsComposeOpen(false)}
+            initialType={composeType}
+          />
+        </Suspense>
+      )}
     </aside>
   );
 }

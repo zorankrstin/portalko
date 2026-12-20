@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Edit2, Store, Percent, Calendar, FileText, Rss, ShoppingBag, Flame, CalendarDays, ArrowUpDown, ChevronDown, Globe } from 'lucide-react';
 import { BlogPost } from './posts/BlogPost';
 import { AdPost } from './posts/AdPost';
@@ -8,8 +8,9 @@ import { NewsPost } from './posts/NewsPost';
 import { RssPost } from './posts/RssPost';
 import { FirestorePostCard } from './posts/FirestorePostCard';
 import { AdSense } from './ads/AdSense';
-import { ComposeModal } from './ComposeModal';
 import { parseSearchQuery, matchesSearchAndCategory } from '../utils/searchUtils';
+
+const ComposeModal = lazy(() => import('./ComposeModal').then(m => ({ default: m.ComposeModal })));
 import type { ViewMode, PostDetailTarget } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { subscribeToPosts, subscribeToAds, subscribeToEvents, FirestorePost, FirestoreAd, FirestoreEvent } from '../services/firestoreService';
@@ -697,11 +698,15 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
         </div>
       )}
 
-      <ComposeModal 
-        isOpen={isComposeOpen} 
-        onClose={() => setIsComposeOpen(false)} 
-        initialType={composeType}
-      />
+      {isComposeOpen && (
+        <Suspense fallback={null}>
+          <ComposeModal 
+            isOpen={isComposeOpen} 
+            onClose={() => setIsComposeOpen(false)} 
+            initialType={composeType}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

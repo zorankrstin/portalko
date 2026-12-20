@@ -1,8 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Globe, ExternalLink, Newspaper } from 'lucide-react';
-import { WeatherWidget } from './WeatherWidget';
 import { AdSense } from './ads/AdSense';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import type { PostDetailTarget } from '../types';
+
+const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default: m.WeatherWidget })));
 
 export interface RightSidebarNewsProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
@@ -28,8 +30,10 @@ export function RightSidebarNews({ onNavigatePost }: RightSidebarNewsProps = {})
       {/* Promocijska pasica */}
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
 
-      {/* VREME WIDGET - Top prominent utility */}
-      <WeatherWidget />
+      {/* VREME WIDGET - Lazy-loaded */}
+      <Suspense fallback={<div className="h-44 rounded-2xl bg-surface-container-low animate-pulse" aria-hidden="true" />}>
+        <WeatherWidget />
+      </Suspense>
 
       {/* VODILNI MEDIJSKI VIRI */}
       <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">
