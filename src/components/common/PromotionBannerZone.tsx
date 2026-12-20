@@ -153,10 +153,10 @@ export function PromotionBannerZone({
               {showSponsoredLabel && (
                 <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-surface-container-low mb-2 text-[10px] text-outline font-semibold uppercase tracking-wider w-full">
                   <span className="flex items-center gap-1">
-                    <Megaphone className="w-3 h-3 text-primary" />
+                    <Megaphone className="w-3 h-3 text-primary" aria-hidden="true" />
                     <span>Oglasno sporočilo</span>
                   </span>
-                  <span className="text-[9px] text-outline/80 font-normal">Sponzorirano</span>
+                  <span className="text-[10px] text-outline font-medium">Sponzorirano</span>
                 </div>
               )}
               <CodeBannerEmbed code={banner.customCode} />

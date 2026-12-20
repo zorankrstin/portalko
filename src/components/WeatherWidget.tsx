@@ -949,7 +949,7 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
                           toggleFavoriteLocation(c);
                         }}
                         className={`p-1 rounded hover:bg-surface-container cursor-pointer shrink-0 transition-colors ${
-                          isFav ? 'text-amber-500' : 'text-outline/50 hover:text-amber-500'
+                          isFav ? 'text-amber-700 dark:text-amber-400' : 'text-outline hover:text-amber-700'
                         }`}
                         title={isFav ? `Odstrani ${c.name} iz priljubljenih` : `Shrani ${c.name} med priljubljene`}
                         aria-label={isFav ? `Odstrani ${c.name} iz priljubljenih` : `Shrani ${c.name} med priljubljene`}
@@ -971,8 +971,8 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
             onClick={() => toggleFavoriteLocation(locationState)}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
               isCurrentFavorited
-                ? 'text-amber-500 bg-amber-500/10 hover:bg-amber-500/15'
-                : 'text-outline hover:text-amber-500 hover:bg-surface-container-low'
+                ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/15'
+                : 'text-outline hover:text-amber-700 hover:bg-surface-container-low'
             }`}
             title={
               isCurrentFavorited
@@ -1060,8 +1060,8 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
                   }}
                   className={`pr-1.5 pl-0.5 py-1 rounded-r-lg cursor-pointer transition-opacity ${
                     isActive
-                      ? 'text-on-primary/75 hover:text-on-primary'
-                      : 'text-outline/60 hover:text-error'
+                      ? 'text-on-primary hover:text-on-primary'
+                      : 'text-outline hover:text-error'
                   }`}
                   title={`Odstrani ${fav.name} iz priljubljenih`}
                   aria-label={`Odstrani ${fav.name} iz priljubljenih`}
@@ -1254,7 +1254,7 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
       {/* Footer attribution */}
       <div className="flex items-center justify-between text-[10px] text-outline pt-1">
         <span className="flex items-center gap-1 tabular-nums">
-          <Compass className="w-3 h-3 text-outline/70" />
+          <Compass className="w-3 h-3 text-outline" aria-hidden="true" />
           <span>Posodobljeno {weatherData.updatedAt}</span>
         </span>
         <a

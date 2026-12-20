@@ -93,7 +93,18 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     <div
       className={containerClasses}
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick(e as unknown as React.MouseEvent);
+              }
+            }
+          : undefined
+      }
       title={resolvedTitle}
+      aria-label={onClick ? (resolvedTitle || resolvedAlt) : undefined}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
     >

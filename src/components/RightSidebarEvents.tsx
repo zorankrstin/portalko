@@ -74,7 +74,8 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
       id="right-sidebar" 
       data-sidebar="right" 
       aria-label="Desna stranska vrstica – dogodki"
-      className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
+      tabIndex={0}
+      className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-2xl"
     >
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
       {/* 1. Interaktivni Koledar prireditev (Date Filter) */}
@@ -134,7 +135,7 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
                   </p>
                   {ev.location && (
                     <div className="flex items-center gap-1 text-[10px] text-outline truncate mt-0.5">
-                      <MapPin className="w-3 h-3 text-outline/70 shrink-0" />
+                      <MapPin className="w-3 h-3 text-outline shrink-0" aria-hidden="true" />
                       <span className="truncate">{ev.location}</span>
                     </div>
                   )}

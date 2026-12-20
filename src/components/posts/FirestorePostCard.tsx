@@ -478,7 +478,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
       isActivelyPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-primary/25'
     }`}>
       {post.status === 'osnutek' && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2 font-semibold">
+        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2 font-semibold">
           <span>Osnutek – ta objava še ni javno objavljena</span>
         </div>
       )}

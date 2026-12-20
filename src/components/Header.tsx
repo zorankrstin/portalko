@@ -269,25 +269,25 @@ export function Header({
         return {
           bg: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200',
           label: 'Superadmin',
-          icon: <Crown className="w-3 h-3 text-purple-600" />
+          icon: <Crown className="w-3 h-3 text-purple-700" aria-hidden="true" />
         };
       case 'admin':
         return {
-          bg: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 border-red-200',
+          bg: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 border-red-200',
           label: 'Admin',
-          icon: <Shield className="w-3 h-3 text-red-600" />
+          icon: <Shield className="w-3 h-3 text-red-700" aria-hidden="true" />
         };
       case 'verified':
         return {
-          bg: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200',
+          bg: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200',
           label: 'Preverjen',
-          icon: <UserCheck className="w-3 h-3 text-amber-600" />
+          icon: <UserCheck className="w-3 h-3 text-amber-800" aria-hidden="true" />
         };
       default:
         return {
-          bg: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200',
+          bg: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200',
           label: 'Uporabnik',
-          icon: <UserIcon className="w-3 h-3 text-blue-600" />
+          icon: <UserIcon className="w-3 h-3 text-blue-700" aria-hidden="true" />
         };
     }
   };

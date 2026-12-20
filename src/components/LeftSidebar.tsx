@@ -31,7 +31,8 @@ export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
       id="left-sidebar" 
       data-sidebar="left" 
       aria-label="Levi stranski meni"
-      className="sidebar-scrollable hidden lg:block w-full lg:w-[176px] xl:w-[188px] sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain"
+      tabIndex={0}
+      className="sidebar-scrollable hidden lg:block w-full lg:w-[176px] xl:w-[188px] sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-2xl"
     >
       <div className="flex flex-col gap-space-md">
       
