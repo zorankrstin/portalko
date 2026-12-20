@@ -52,7 +52,7 @@ export function SecurityBlockedView({ reason, detail }: { reason: BlockReason; d
               ? 'Zahtevano je izvajanje v standardnem brskalniku' 
               : 'Dostop za avtomatizirane odjemalce je omejen'}
         </h1>
-        <p className="text-slate-500 text-sm leading-relaxed mb-6">
+        <p className="text-slate-600 text-sm leading-relaxed mb-6">
           {isPath
             ? 'Iskani spletni naslov ne obstaja, je bil premaknjen ali pa je bil vnesen napačen URL.'
             : isChallenge
@@ -61,7 +61,7 @@ export function SecurityBlockedView({ reason, detail }: { reason: BlockReason; d
         </p>
 
         {detail && (
-          <div className="text-xs text-slate-400 bg-slate-50 rounded-lg p-2.5 mb-6 font-mono text-left break-all border border-slate-100">
+          <div className="text-xs text-slate-700 bg-slate-50 rounded-lg p-2.5 mb-6 font-mono text-left break-all border border-slate-200">
             Diagnostika: {detail}
           </div>
         )}

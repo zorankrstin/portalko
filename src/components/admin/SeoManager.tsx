@@ -598,6 +598,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
               <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                aria-label="Iskanje obstoječe oznake"
                 value={tagSearchQuery}
                 onChange={(e) => setTagSearchQuery(e.target.value)}
                 placeholder="Išči obstoječo oznako (npr. ljubljana, koncerti)..."
@@ -608,6 +609,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
             <form onSubmit={handleAddCustomTag} className="flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Nova oznaka za dodajanje"
                 value={newTagInput}
                 onChange={(e) => setNewTagInput(e.target.value)}
                 placeholder="Dodaj novo oznako (npr. izleti v naravi)..."

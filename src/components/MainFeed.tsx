@@ -265,11 +265,11 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
             ? `Rezultati iskanja: "${searchQuery}"` 
             : (currentSeo?.h1 || 'Portalko – Slovenski portal za novice, male oglase in dogodke')}
         </h1>
-        <h2 className="font-body-md text-xs sm:text-sm text-on-surface-variant">
+        <p className="font-body-md text-xs sm:text-sm text-on-surface-variant">
           {searchQuery
             ? `Iskanje po vseh vsebinah portala Portalko: novice, mali oglasi, dogodki in ugodnosti`
             : (currentSeo?.h2 || 'Zadnje novice, brezplačni mali oglasi, prihajajoči dogodki in ugodnosti v Sloveniji')}
-        </h2>
+        </p>
       </header>
 
       {/* Hitro ustvarjanje objave (Composer Widget) */}

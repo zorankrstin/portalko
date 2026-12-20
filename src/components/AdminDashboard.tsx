@@ -1655,7 +1655,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
               </div>
             )}
             
-            <div className="overflow-x-auto rounded-xl border border-surface-container">
+            <div tabIndex={0} className="overflow-x-auto rounded-xl border border-surface-container focus-visible:outline-2 focus-visible:outline-primary">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-surface-container-low/50">
                   <tr>
@@ -1669,7 +1669,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                   {filteredUsers.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="p-8 text-center text-outline">
-                        <Users className="w-8 h-8 mx-auto mb-2 text-outline/50" />
+                        <Users className="w-8 h-8 mx-auto mb-2 text-outline" aria-hidden="true" />
                         <p className="font-semibold text-sm text-on-surface">Ni najdenih uporabnikov</p>
                         <p className="text-xs text-outline mt-1">
                           {userSearchQuery 
@@ -1926,7 +1926,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                               {user.emailVerified === false ? (
                                 <div className="flex flex-col gap-1 pt-1 border-t border-surface-container/60">
                                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                                    <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                    <Clock className="w-3 h-3 text-amber-700 dark:text-amber-300 shrink-0" aria-hidden="true" />
                                     Čaka potrditev
                                   </span>
                                   {canManageVerification && (
@@ -1965,7 +1965,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                               ) : (
                                 <div className="pt-1 border-t border-surface-container/60">
                                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                                    <CheckCircle className="w-3 h-3 text-emerald-500 shrink-0" />
+                                    <CheckCircle className="w-3 h-3 text-emerald-700 dark:text-emerald-300 shrink-0" aria-hidden="true" />
                                     Reg. potrjena
                                   </span>
                                 </div>
@@ -2165,7 +2165,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
             )}
 
             {/* Posts Table */}
-            <div className="overflow-x-auto rounded-xl border border-surface-container bg-surface-container-lowest">
+            <div tabIndex={0} className="overflow-x-auto rounded-xl border border-surface-container bg-surface-container-lowest focus-visible:outline-2 focus-visible:outline-primary">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-surface-container-low/60">
                   <tr>
@@ -2386,7 +2386,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                                 }`}
                                 title={post.isPromoted ? 'Uredi promocijo (PROMO / OGLAS)' : 'Nastavi promocijo (PROMO / OGLAS)'}
                               >
-                                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                                <Sparkles className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                                 <span className="hidden sm:inline">{post.isPromoted ? 'Promocija' : 'Promoviraj'}</span>
                               </button>
                               <button 

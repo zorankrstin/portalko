@@ -101,19 +101,19 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
     switch (type) {
       case 'comment':
       case 'reply':
-        return <MessageSquare className="w-4 h-4 text-secondary" />;
+        return <MessageSquare className="w-4 h-4 text-secondary" aria-hidden="true" />;
       case 'deal':
-        return <Tag className="w-4 h-4 text-primary" />;
+        return <Tag className="w-4 h-4 text-primary" aria-hidden="true" />;
       case 'event':
-        return <Calendar className="w-4 h-4 text-sky-500" />;
+        return <Calendar className="w-4 h-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />;
       case 'ad':
-        return <Bookmark className="w-4 h-4 text-emerald-500" />;
+        return <Bookmark className="w-4 h-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />;
       case 'like':
       case 'interaction':
-        return <Heart className="w-4 h-4 text-rose-500" />;
+        return <Heart className="w-4 h-4 text-rose-700 dark:text-rose-400" aria-hidden="true" />;
       case 'system':
       default:
-        return <ShieldCheck className="w-4 h-4 text-purple-500" />;
+        return <ShieldCheck className="w-4 h-4 text-purple-700 dark:text-purple-400" aria-hidden="true" />;
     }
   };
 
@@ -238,7 +238,7 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
                 className="flex items-center gap-1 text-[11px] font-semibold text-outline hover:text-primary transition-colors cursor-pointer px-1.5 py-0.5 rounded hover:bg-surface-container"
                 title="Sproži preizkusno obvestilo o odgovoru v realnem času"
               >
-                <Sparkles className="w-3 h-3 text-amber-500" />
+                <Sparkles className="w-3 h-3 text-amber-700 dark:text-amber-400" aria-hidden="true" />
                 <span className="hidden xs:inline">Preizkusi</span>
               </button>
               {unreadCount > 0 && (

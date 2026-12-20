@@ -424,6 +424,7 @@ export function AdminDirectoryTab() {
         <form onSubmit={handleAddCategory} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
           <input
             type="text"
+            aria-label="Ime nove kategorije imenika"
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
             placeholder="Ime nove kategorije (npr. Šport in rekreacija)"
@@ -432,6 +433,7 @@ export function AdminDirectoryTab() {
           />
           <input
             type="text"
+            aria-label="Kratek opis nove kategorije imenika"
             value={newCatDesc}
             onChange={(e) => setNewCatDesc(e.target.value)}
             placeholder="Kratek opis kategorije (neobvezno)"
@@ -457,6 +459,7 @@ export function AdminDirectoryTab() {
                 <div className="flex items-center gap-1 flex-1 min-w-0">
                   <input
                     type="text"
+                    aria-label="Novo ime kategorije"
                     value={editingCatName}
                     onChange={(e) => setEditingCatName(e.target.value)}
                     className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surface-container-lowest border border-primary text-xs text-on-surface focus:outline-none"
@@ -562,8 +565,9 @@ export function AdminDirectoryTab() {
                 <Bell className="w-3.5 h-3.5 text-primary" />
                 <span>Obveščanje uporabnikov o statusu predlogov v Imeniku</span>
               </div>
-              <label className="inline-flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none">
+              <label htmlFor="dir-auto-notify" className="inline-flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none">
                 <input
+                  id="dir-auto-notify"
                   type="checkbox"
                   checked={autoNotifyOnDecision}
                   onChange={(e) => setAutoNotifyOnDecision(e.target.checked)}
@@ -575,6 +579,7 @@ export function AdminDirectoryTab() {
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
+                aria-label="Neobvezna opomba uredništva za uporabnike"
                 value={notifyCustomNote}
                 onChange={(e) => setNotifyCustomNote(e.target.value)}
                 placeholder="Neobvezna opomba uredništva za uporabnike (npr. razlog zavrnitve ali zahvala)..."
@@ -605,6 +610,7 @@ export function AdminDirectoryTab() {
             <input
               type="text"
               required
+              aria-label="Naziv podjetja ali znamke"
               maxLength={120}
               value={entryName}
               onChange={(e) => setEntryName(e.target.value)}
@@ -614,6 +620,7 @@ export function AdminDirectoryTab() {
             <input
               type="text"
               required
+              aria-label="Spletni naslov (URL)"
               maxLength={500}
               value={entryUrl}
               onChange={(e) => setEntryUrl(e.target.value)}
@@ -621,6 +628,7 @@ export function AdminDirectoryTab() {
               className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-xs text-on-surface"
             />
             <select
+              aria-label="Kategorija vnosa v imeniku"
               value={entryCatId}
               onChange={(e) => setEntryCatId(e.target.value)}
               className="px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-xs text-on-surface"
@@ -633,6 +641,7 @@ export function AdminDirectoryTab() {
             </select>
             <input
               type="text"
+              aria-label="Kraj podjetja"
               value={entryLocation}
               onChange={(e) => setEntryLocation(e.target.value)}
               placeholder="Kraj (npr. Ljubljana)"
@@ -652,6 +661,7 @@ export function AdminDirectoryTab() {
             </div>
             <input
               type="text"
+              aria-label="Kratek povzetek za prikaz v seznamu"
               maxLength={950}
               value={entryDesc}
               onChange={(e) => setEntryDesc(e.target.value)}
@@ -673,14 +683,15 @@ export function AdminDirectoryTab() {
               />
             </div>
             <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface cursor-pointer select-none">
+              <label htmlFor="dir-entry-verified" className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface cursor-pointer select-none">
                 <input
+                  id="dir-entry-verified"
                   type="checkbox"
                   checked={entryVerified}
                   onChange={(e) => setEntryVerified(e.target.checked)}
                   className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
                 />
-                <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                 <span>Označi kot uradno preverjeno podjetje</span>
               </label>
               <div className="flex justify-end gap-2">
@@ -727,8 +738,9 @@ export function AdminDirectoryTab() {
           </div>
 
           {filteredEntries.length > 0 && (
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface-variant cursor-pointer select-none">
+            <label htmlFor="dir-select-all" className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface-variant cursor-pointer select-none">
               <input
+                id="dir-select-all"
                 type="checkbox"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAllFiltered}

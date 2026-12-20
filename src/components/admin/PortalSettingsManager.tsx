@@ -403,6 +403,7 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                   <input
                     ref={fileInputRef}
                     type="file"
+                    aria-label="Naloži privzeto nadomestno sliko"
                     accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
                     onChange={handleFileUpload}
                     className="hidden"
@@ -479,6 +480,7 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                     <Link className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
                     <input
                       type="url"
+                      aria-label="Spletni naslov nadomestne slike"
                       value={fallbackImageUrl}
                       onChange={(e) => {
                         setFallbackImageUrl(e.target.value);
@@ -567,12 +569,13 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
 
             <div className="space-y-3">
               {/* Pravilo A: Zlomljene povezave */}
-              <label className={`flex items-start gap-3.5 p-4 rounded-xl border transition-all cursor-pointer ${
+              <label htmlFor="portal-fallback-broken" className={`flex items-start gap-3.5 p-4 rounded-xl border transition-all cursor-pointer ${
                 useFallbackForBrokenImages 
                   ? 'bg-primary/5 border-primary/30 shadow-2xs' 
                   : 'bg-surface-container-low/30 border-surface-container hover:bg-surface-container-low'
               }`}>
                 <input
+                  id="portal-fallback-broken"
                   type="checkbox"
                   checked={useFallbackForBrokenImages}
                   onChange={(e) => setUseFallbackForBrokenImages(e.target.checked)}
@@ -595,8 +598,9 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                   ? 'bg-primary/5 border-primary/30 shadow-2xs' 
                   : 'bg-surface-container-low/30 border-surface-container'
               }`}>
-                <label className="flex items-start gap-3.5 cursor-pointer">
+                <label htmlFor="portal-fallback-missing" className="flex items-start gap-3.5 cursor-pointer">
                   <input
+                    id="portal-fallback-missing"
                     type="checkbox"
                     checked={useFallbackForMissingImages}
                     onChange={(e) => setUseFallbackForMissingImages(e.target.checked)}
@@ -620,8 +624,9 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                       Velja za naslednje tipe objav:
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                      <label className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
+                      <label htmlFor="portal-fallback-type-posts" className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
                         <input
+                          id="portal-fallback-type-posts"
                           type="checkbox"
                           checked={fallbackTypes.posts}
                           onChange={() => toggleFallbackType('posts')}
@@ -629,8 +634,9 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                         />
                         <span>Blog članki</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
+                      <label htmlFor="portal-fallback-type-events" className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
                         <input
+                          id="portal-fallback-type-events"
                           type="checkbox"
                           checked={fallbackTypes.events}
                           onChange={() => toggleFallbackType('events')}
@@ -638,8 +644,9 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                         />
                         <span>Dogodki</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
+                      <label htmlFor="portal-fallback-type-ads" className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
                         <input
+                          id="portal-fallback-type-ads"
                           type="checkbox"
                           checked={fallbackTypes.ads}
                           onChange={() => toggleFallbackType('ads')}
@@ -647,8 +654,9 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                         />
                         <span>Mali oglasi</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
+                      <label htmlFor="portal-fallback-type-deals" className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
                         <input
+                          id="portal-fallback-type-deals"
                           type="checkbox"
                           checked={fallbackTypes.deals}
                           onChange={() => toggleFallbackType('deals')}
@@ -656,8 +664,9 @@ export const PortalSettingsManager: React.FC<PortalSettingsManagerProps> = ({ cu
                         />
                         <span>Ugodnosti</span>
                       </label>
-                      <label className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
+                      <label htmlFor="portal-fallback-type-news" className="flex items-center gap-2 cursor-pointer text-on-surface-variant hover:text-on-surface">
                         <input
+                          id="portal-fallback-type-news"
                           type="checkbox"
                           checked={fallbackTypes.news}
                           onChange={() => toggleFallbackType('news')}

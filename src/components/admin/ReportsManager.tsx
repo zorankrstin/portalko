@@ -219,6 +219,7 @@ export function ReportsManager({ onNavigatePost }: ReportsManagerProps) {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-outline" />
             <input
               type="text"
+              aria-label="Iskanje po prijavah vsebin"
               placeholder="Išči po naslovu vsebine, avtorju, razlogu ali prijavitelju..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -249,6 +250,7 @@ export function ReportsManager({ onNavigatePost }: ReportsManagerProps) {
 
           {/* Type Filter */}
           <select
+            aria-label="Filtriraj prijave po tipu vsebine"
             value={typeFilter}
             onChange={e => setTypeFilter(e.target.value as any)}
             className="w-full sm:w-auto px-3 py-2 text-xs sm:text-sm rounded-lg bg-surface border border-outline-variant/30 text-on-surface focus:outline-none focus:border-primary"
@@ -421,6 +423,7 @@ export function ReportsManager({ onNavigatePost }: ReportsManagerProps) {
                   <div className="flex-1 min-w-0">
                     <input
                       type="text"
+                      aria-label="Skrbniška opomba k prijavi"
                       placeholder="Skrbniška opomba (npr. 'Preverjeno, avtor opozorjen')..."
                       value={adminNoteInput[report.id] ?? (report.adminNotes || '')}
                       onChange={e => setAdminNoteInput({ ...adminNoteInput, [report.id]: e.target.value })}

@@ -86,6 +86,10 @@ export const EmbedContentRenderer: React.FC<EmbedContentRendererProps> = ({
     const handleLoad = () => setIsFrameReady(true);
 
     if (iframe) {
+      if (!iframe.getAttribute('title')?.trim()) {
+        const fallbackTitle = (title || sourceName || 'Vdelana zunanja vsebina').trim();
+        iframe.setAttribute('title', fallbackTitle);
+      }
       iframe.addEventListener('load', handleLoad);
     }
 

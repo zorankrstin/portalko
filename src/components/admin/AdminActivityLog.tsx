@@ -265,8 +265,8 @@ export function AdminActivityLog({ currentAdmin }: AdminActivityLogProps) {
       {statusMessage && (
         <div className="p-3 rounded-xl bg-primary text-on-primary text-xs font-semibold flex items-center justify-between shadow-md animate-in fade-in">
           <span>{statusMessage}</span>
-          <button onClick={() => setStatusMessage(null)} className="opacity-80 hover:opacity-100">
-            <X className="w-4 h-4" />
+          <button type="button" onClick={() => setStatusMessage(null)} aria-label="Zapri obvestilo" className="opacity-80 hover:opacity-100">
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -383,6 +383,7 @@ export function AdminActivityLog({ currentAdmin }: AdminActivityLogProps) {
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none" />
             <input
               type="text"
+              aria-label="Iskanje po dnevniku aktivnosti"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Išči po administratorju, e-pošti, vsebini akcije ali ciljnem elementu..."
@@ -405,6 +406,7 @@ export function AdminActivityLog({ currentAdmin }: AdminActivityLogProps) {
             <div className="relative">
               <Filter className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none" />
               <select
+                aria-label="Filtriraj po kategoriji aktivnosti"
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="pl-8 pr-7 py-2 rounded-xl bg-surface-container-lowest border border-surface-container hover:border-primary/40 focus:border-primary focus:outline-none text-xs font-semibold text-on-surface cursor-pointer shadow-2xs transition-colors"
@@ -422,6 +424,7 @@ export function AdminActivityLog({ currentAdmin }: AdminActivityLogProps) {
             <div className="relative">
               <SlidersHorizontal className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none" />
               <select
+                aria-label="Filtriraj po tipu akcije"
                 value={selectedActionType}
                 onChange={(e) => setSelectedActionType(e.target.value)}
                 className="pl-8 pr-7 py-2 rounded-xl bg-surface-container-lowest border border-surface-container hover:border-primary/40 focus:border-primary focus:outline-none text-xs font-semibold text-on-surface cursor-pointer shadow-2xs transition-colors"

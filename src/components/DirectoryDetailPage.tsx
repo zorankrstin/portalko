@@ -480,7 +480,7 @@ export function DirectoryDetailPage({
                 <>
                   <span aria-hidden="true" className="text-outline">·</span>
                   <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold tabular-nums">
-                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-700 dark:text-amber-300 shrink-0" aria-hidden="true" />
                     <span>{averageRating.toFixed(1)}</span>
                     <span className="text-on-surface-variant font-normal">({reviewCount})</span>
                   </span>
@@ -681,10 +681,11 @@ export function DirectoryDetailPage({
                 {[1, 2, 3, 4, 5].map((star) => (
                   <Star
                     key={star}
+                    aria-hidden="true"
                     className={`w-3.5 h-3.5 ${
                       star <= Math.round(averageRating)
-                        ? 'fill-amber-500 text-amber-500'
-                        : 'text-outline/40'
+                        ? 'fill-amber-500 text-amber-700 dark:text-amber-300'
+                        : 'text-outline'
                     }`}
                   />
                 ))}
@@ -717,8 +718,9 @@ export function DirectoryDetailPage({
                     aria-label={`${star} od 5 zvezdic`}
                   >
                     <Star
+                      aria-hidden="true"
                       className={`w-5 h-5 ${
-                        active ? 'fill-amber-500 text-amber-500' : 'text-outline/40'
+                        active ? 'fill-amber-500 text-amber-700 dark:text-amber-300' : 'text-outline'
                       }`}
                     />
                   </button>
@@ -783,10 +785,11 @@ export function DirectoryDetailPage({
                         {[1, 2, 3, 4, 5].map((star) => (
                           <Star
                             key={star}
+                            aria-hidden="true"
                             className={`w-3 h-3 ${
                               star <= rev.rating
-                                ? 'fill-amber-500 text-amber-500'
-                                : 'text-outline/30'
+                                ? 'fill-amber-500 text-amber-700 dark:text-amber-300'
+                                : 'text-outline'
                             }`}
                           />
                         ))}

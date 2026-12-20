@@ -844,7 +844,7 @@ export async function resolvePrerenderedPublicPage(
 
   if (pathname === '/' || pathname === '/domov') {
     activeSection = 'main';
-    feedHeading = 'Portalko – Novice, Mali oglasi, Dogodki, Akcije, Blog in Imenik';
+    feedHeading = deps.pageSeoMap?.main?.h1?.trim() || meta.title.split('|')[0].trim();
     filteredCards = allCards.slice(0, 24);
   } else if (sectionSeg === 'oznaka' || sectionSeg === 'oznake' || sectionSeg === 'tag' || sectionSeg === 'tags') {
     const rawTagSeg = segments[1] || '';

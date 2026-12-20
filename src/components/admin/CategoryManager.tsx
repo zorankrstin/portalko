@@ -549,8 +549,8 @@ export function CategoryManager({
             {statusMessage.type === 'success' ? <Check className="w-4 h-4 text-emerald-600" /> : <AlertTriangle className="w-4 h-4 text-rose-600" />}
             <span>{statusMessage.text}</span>
           </div>
-          <button onClick={() => setStatusMessage(null)} className="p-1 hover:opacity-75">
-            <X className="w-3.5 h-3.5" />
+          <button type="button" onClick={() => setStatusMessage(null)} aria-label="Zapri obvestilo" className="p-1 hover:opacity-75">
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -640,6 +640,7 @@ export function CategoryManager({
             <Search className="w-3.5 h-3.5 text-outline absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Iskanje kategorij in podkategorij"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Išči kategorije & podkategorije..."
@@ -647,10 +648,12 @@ export function CategoryManager({
             />
             {searchQuery && (
               <button 
+                type="button"
                 onClick={() => setSearchQuery('')}
+                aria-label="Počisti iskanje"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3 h-3" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -785,6 +788,7 @@ export function CategoryManager({
                       <Tag className="w-3.5 h-3.5 text-primary ml-2 shrink-0" />
                       <input
                         type="text"
+                        aria-label={`Hitro dodaj podkategorijo v ${cat.name}`}
                         value={quickAddInput[cat.id] || ''}
                         onChange={(e) => setQuickAddInput({ ...quickAddInput, [cat.id]: e.target.value })}
                         onKeyDown={(e) => {
@@ -917,18 +921,21 @@ export function CategoryManager({
                 </span>
               </h3>
               <button 
+                type="button"
                 onClick={() => setIsCategoryModalOpen(false)}
+                aria-label="Zapri okno za urejanje kategorije"
                 className="p-1 rounded-lg hover:bg-surface-container text-outline"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-4 gap-3">
                 <div className="col-span-1 flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-outline">Ikona / Emoji</label>
+                  <label htmlFor="cat-modal-icon" className="text-xs font-semibold text-outline">Ikona / Emoji</label>
                   <input
+                    id="cat-modal-icon"
                     type="text"
                     value={catIcon}
                     onChange={e => setCatIcon(e.target.value)}
@@ -937,8 +944,9 @@ export function CategoryManager({
                   />
                 </div>
                 <div className="col-span-3 flex flex-col gap-1">
-                  <label className="text-xs font-semibold text-outline">Ime kategorije *</label>
+                  <label htmlFor="cat-modal-name" className="text-xs font-semibold text-outline">Ime kategorije *</label>
                   <input
+                    id="cat-modal-name"
                     type="text"
                     value={catName}
                     onChange={e => {
@@ -954,8 +962,9 @@ export function CategoryManager({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-outline">Unikatni ID / Slug</label>
+                <label htmlFor="cat-modal-slug" className="text-xs font-semibold text-outline">Unikatni ID / Slug</label>
                 <input
+                  id="cat-modal-slug"
                   type="text"
                   value={catId}
                   disabled={!!editingCategory}
@@ -966,8 +975,9 @@ export function CategoryManager({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-outline">Kratek opis</label>
+                <label htmlFor="cat-modal-desc" className="text-xs font-semibold text-outline">Kratek opis</label>
                 <textarea
+                  id="cat-modal-desc"
                   value={catDescription}
                   onChange={e => setCatDescription(e.target.value)}
                   placeholder="Kratek opis vsebine te kategorije..."
@@ -977,8 +987,9 @@ export function CategoryManager({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-outline">Vrstni red prikaza</label>
+                <label htmlFor="cat-modal-order" className="text-xs font-semibold text-outline">Vrstni red prikaza</label>
                 <input
+                  id="cat-modal-order"
                   type="number"
                   value={catOrder}
                   onChange={e => setCatOrder(Number(e.target.value))}
@@ -1012,7 +1023,8 @@ export function CategoryManager({
           onClick={() => setIsSubcategoryModalOpen(false)}
         >
           <div 
-            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container max-h-[90vh] overflow-y-auto"
+            tabIndex={0}
+            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
@@ -1025,17 +1037,20 @@ export function CategoryManager({
                 </p>
               </div>
               <button 
+                type="button"
                 onClick={() => setIsSubcategoryModalOpen(false)}
+                aria-label="Zapri okno za urejanje podkategorije"
                 className="p-1 rounded-lg hover:bg-surface-container text-outline"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-outline">Ime podkategorije (2. nivo) *</label>
+                <label htmlFor="sub-modal-name" className="text-xs font-semibold text-outline">Ime podkategorije (2. nivo) *</label>
                 <input
+                  id="sub-modal-name"
                   type="text"
                   value={subName}
                   onChange={e => {
@@ -1050,8 +1065,9 @@ export function CategoryManager({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-outline">Unikatni ID / Slug</label>
+                <label htmlFor="sub-modal-slug" className="text-xs font-semibold text-outline">Unikatni ID / Slug</label>
                 <input
+                  id="sub-modal-slug"
                   type="text"
                   value={subId}
                   disabled={!!editingSubcategory}
@@ -1062,8 +1078,9 @@ export function CategoryManager({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-outline">Kratek opis (neobvezno)</label>
+                <label htmlFor="sub-modal-desc" className="text-xs font-semibold text-outline">Kratek opis (neobvezno)</label>
                 <textarea
+                  id="sub-modal-desc"
                   value={subDescription}
                   onChange={e => setSubDescription(e.target.value)}
                   placeholder="Kratek opis vsebine..."
@@ -1075,8 +1092,8 @@ export function CategoryManager({
               {/* 3rd Level items (Znamke / Modeli / Tipi / Trgovine / Žanri / Destinacije / Teme) */}
               <div className="flex flex-col gap-1 pt-2 border-t border-surface-container-low">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-primary flex items-center gap-1.5">
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <label htmlFor="sub-modal-tertiary" className="text-xs font-bold text-primary flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>
                       3. nivo: {
                         activeSection === 'ads' ? 'Znamke / Modeli / Tipi' :
@@ -1089,6 +1106,7 @@ export function CategoryManager({
                   <span className="text-[10px] text-outline">Ločite z vejicami</span>
                 </div>
                 <textarea
+                  id="sub-modal-tertiary"
                   value={subTertiaryItemsString}
                   onChange={e => setSubTertiaryItemsString(e.target.value)}
                   placeholder={
@@ -1145,18 +1163,21 @@ export function CategoryManager({
                 </p>
               </div>
               <button 
+                type="button"
                 onClick={() => setIsBulkModalOpen(false)}
+                aria-label="Zapri okno za množično dodajanje podkategorij"
                 className="p-1 rounded-lg hover:bg-surface-container text-outline"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-outline">
+              <label htmlFor="bulk-sub-textarea" className="text-xs font-semibold text-outline">
                 Prilepite ali vnesite imena podkategorij (vsako v svojo vrstico ali ločeno z vejico):
               </label>
               <textarea
+                id="bulk-sub-textarea"
                 value={bulkSubcategoriesText}
                 onChange={e => setBulkSubcategoriesText(e.target.value)}
                 placeholder={`Osebna vozila\nMotorna kolesa & skuterji\nGospodarska vozila\nRezervni deli & oprema`}

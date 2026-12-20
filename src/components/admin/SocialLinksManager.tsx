@@ -530,9 +530,10 @@ export function SocialLinksManager() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
+                aria-label="Zapri okno za urejanje družbenega omrežja"
                 className="w-8 h-8 rounded-full flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -575,10 +576,11 @@ export function SocialLinksManager() {
 
               {/* Label */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-on-surface">
+                <label htmlFor="social-link-label" className="text-xs font-bold text-on-surface">
                   Naziv / Oznaka (Label)
                 </label>
                 <input
+                  id="social-link-label"
                   type="text"
                   value={formLabel}
                   onChange={(e) => setFormLabel(e.target.value)}
@@ -589,10 +591,11 @@ export function SocialLinksManager() {
 
               {/* URL */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-on-surface">
+                <label htmlFor="social-link-url" className="text-xs font-bold text-on-surface">
                   Spletni naslov (URL povezava) *
                 </label>
                 <input
+                  id="social-link-url"
                   type="text"
                   value={formUrl}
                   onChange={(e) => setFormUrl(e.target.value)}
@@ -605,8 +608,9 @@ export function SocialLinksManager() {
               </div>
 
               {/* Active Checkbox */}
-              <label className="flex items-center gap-2.5 pt-1 cursor-pointer">
+              <label htmlFor="social-link-active" className="flex items-center gap-2.5 pt-1 cursor-pointer">
                 <input
+                  id="social-link-active"
                   type="checkbox"
                   checked={formIsActive}
                   onChange={(e) => setFormIsActive(e.target.checked)}

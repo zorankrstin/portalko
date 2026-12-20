@@ -902,11 +902,11 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
                             e.stopPropagation();
                             toggleFavoriteLocation(fav);
                           }}
-                          className="p-1 rounded hover:bg-surface-container text-amber-500 cursor-pointer shrink-0"
+                          className="p-1 rounded hover:bg-surface-container text-amber-700 dark:text-amber-400 cursor-pointer shrink-0"
                           title={`Odstrani ${fav.name} iz priljubljenih`}
                           aria-label={`Odstrani ${fav.name} iz priljubljenih`}
                         >
-                          <Star className="w-3 h-3 fill-amber-400" />
+                          <Star className="w-3 h-3 fill-amber-500" aria-hidden="true" />
                         </button>
                       </div>
                     );

@@ -488,6 +488,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
 
           {/* Type Filter */}
           <select
+            aria-label="Filtriraj po tipu pasice"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
             className="px-3 py-1.5 bg-surface-container-low border border-surface-container/60 rounded-xl text-xs font-semibold text-on-surface outline-none cursor-pointer"
@@ -499,6 +500,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
 
           {/* Status Filter */}
           <select
+            aria-label="Filtriraj po statusu pasice"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="px-3 py-1.5 bg-surface-container-low border border-surface-container/60 rounded-xl text-xs font-semibold text-on-surface outline-none cursor-pointer"
@@ -513,6 +515,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
         <div className="relative min-w-[200px]">
           <input
             type="text"
+            aria-label="Iskanje promocijskih pasic"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Išči po nazivu ali URL..."
@@ -520,10 +523,12 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
+              aria-label="Počisti iskanje"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface text-xs"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -774,19 +779,21 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
       {/* Live Preview Modal */}
       {previewModalBanner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-surface-container flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+          <div tabIndex={0} className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-surface-container flex flex-col gap-4 max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary">
             <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-primary" />
+                <Sparkles className="w-5 h-5 text-primary" aria-hidden="true" />
                 <h3 className="font-bold text-base text-on-surface">
                   Predogled: {previewModalBanner.title}
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setPreviewModalBanner(null)}
+                aria-label="Zapri predogled pasice"
                 className="p-1 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -832,12 +839,12 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
       {/* Add / Edit Banner Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-surface-container flex flex-col gap-5 max-h-[90vh] overflow-y-auto">
+          <div tabIndex={0} className="bg-surface-container-lowest rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-surface-container flex flex-col gap-5 max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                  <Megaphone className="w-5 h-5" />
+                  <Megaphone className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h3 className="font-headline-sm text-base font-bold text-on-surface">
@@ -849,10 +856,12 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
+                aria-label="Zapri okno za urejanje pasice"
                 className="p-1.5 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -907,10 +916,11 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
 
               {/* Title / Name */}
               <div>
-                <label className="block text-xs font-bold text-on-surface mb-1">
+                <label htmlFor="banner-form-title" className="block text-xs font-bold text-on-surface mb-1">
                   Naslov pasice / Naziv oglaševalca <span className="text-error">*</span>
                 </label>
                 <input
+                  id="banner-form-title"
                   type="text"
                   required
                   value={formData.title}
@@ -1019,6 +1029,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                     <input
                       type="url"
                       required
+                      aria-label="URL slike pasice"
                       value={formData.imageUrl}
                       onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
                       placeholder="https://images.unsplash.com/... ali URL vaše slike"
@@ -1045,10 +1056,11 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
 
                   {/* Target URL */}
                   <div>
-                    <label className="block text-xs font-bold text-on-surface mb-1">
+                    <label htmlFor="banner-form-target-url" className="block text-xs font-bold text-on-surface mb-1">
                       Ciljna spletna povezava (Target URL)
                     </label>
                     <input
+                      id="banner-form-target-url"
                       type="url"
                       value={formData.targetUrl}
                       onChange={(e) => setFormData({ ...formData, targetUrl: e.target.value })}
@@ -1060,10 +1072,11 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                   {/* Caption & Alt Text */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-on-surface mb-1">
+                      <label htmlFor="banner-form-caption" className="block text-xs font-bold text-on-surface mb-1">
                         Podnapis / Kratko sporočilo
                       </label>
                       <input
+                        id="banner-form-caption"
                         type="text"
                         value={formData.caption}
                         onChange={(e) => setFormData({ ...formData, caption: e.target.value })}
@@ -1072,10 +1085,11 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-on-surface mb-1">
+                      <label htmlFor="banner-form-alt" className="block text-xs font-bold text-on-surface mb-1">
                         Alt tekst (za dostopnost)
                       </label>
                       <input
+                        id="banner-form-alt"
                         type="text"
                         value={formData.altText}
                         onChange={(e) => setFormData({ ...formData, altText: e.target.value })}
@@ -1086,8 +1100,9 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                   </div>
 
                   {/* Open in new tab checkbox */}
-                  <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none">
+                  <label htmlFor="banner-form-newtab" className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none">
                     <input
+                      id="banner-form-newtab"
                       type="checkbox"
                       checked={formData.openInNewTab}
                       onChange={(e) => setFormData({ ...formData, openInNewTab: e.target.checked })}
@@ -1134,6 +1149,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                     <textarea
                       rows={6}
                       required
+                      aria-label="HTML ali skriptna koda tretjih oseb"
                       value={formData.customCode}
                       onChange={(e) => setFormData({ ...formData, customCode: e.target.value })}
                       placeholder="Vnesite HTML kodo, <script> značke ali <iframe> oglasnega ponudnika..."
@@ -1149,10 +1165,11 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
               {/* Order & Status */}
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-surface-container-low">
                 <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1">
+                  <label htmlFor="banner-form-order" className="block text-xs font-bold text-on-surface mb-1">
                     Vrstni red / Prioriteta
                   </label>
                   <input
+                    id="banner-form-order"
                     type="number"
                     min="1"
                     max="99"
@@ -1164,11 +1181,12 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                 </div>
 
                 <div className="flex flex-col justify-center">
-                  <label className="text-xs font-bold text-on-surface mb-1">
+                  <span className="text-xs font-bold text-on-surface mb-1">
                     Stanje aktivnosti
-                  </label>
-                  <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none py-1">
+                  </span>
+                  <label htmlFor="banner-form-active" className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none py-1">
                     <input
+                      id="banner-form-active"
                       type="checkbox"
                       checked={formData.isActive}
                       onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}

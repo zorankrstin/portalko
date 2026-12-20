@@ -2953,7 +2953,7 @@ export function PostDetailPage({
                 className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs hover:scale-102 active:scale-95"
                 title="Accelerated Mobile Pages (AMP) – Odpri hitro mobilno različico za Google iskalnik ali kopiraj AMP povezavo"
               >
-                <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                 <span>AMP</span>
               </button>
             )}
@@ -3186,7 +3186,7 @@ export function PostDetailPage({
                             </div>
                           ) : itemData.location ? (
                             <div className="flex items-center gap-1.5 text-xs text-outline pt-1">
-                              <MapPin className="w-3.5 h-3.5 text-outline/70 shrink-0" />
+                              <MapPin className="w-3.5 h-3.5 text-outline shrink-0" aria-hidden="true" />
                               <span>{itemData.location}</span>
                             </div>
                           ) : null}

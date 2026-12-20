@@ -531,8 +531,9 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                           )}
                           {d.reminderCount > 0 && (
                             <BellRing
+                              aria-hidden="true"
                               className={`w-2.5 h-2.5 ${
-                                d.isSelected ? 'text-amber-200' : 'text-amber-500'
+                                d.isSelected ? 'text-amber-200' : 'text-amber-700 dark:text-amber-300'
                               }`}
                             />
                           )}
@@ -551,7 +552,7 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                     <span>Št. dogodkov</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <BellRing className="w-3 h-3 text-amber-500" />
+                    <BellRing className="w-3 h-3 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                     <span>Opomnik</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
@@ -590,7 +591,7 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                 <div className="flex-1 flex flex-col items-center justify-center text-center py-8 px-3 gap-2">
                   {onlyWithReminders ? (
                     <>
-                      <BellRing className="w-8 h-8 text-outline/40" />
+                      <BellRing className="w-8 h-8 text-outline" aria-hidden="true" />
                       <p className="text-xs font-semibold text-on-surface-variant">
                         Nimate še nastavljenih opomnikov
                       </p>
@@ -600,7 +601,7 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                     </>
                   ) : (
                     <>
-                      <Calendar className="w-8 h-8 text-outline/40" />
+                      <Calendar className="w-8 h-8 text-outline" aria-hidden="true" />
                       <p className="text-xs font-semibold text-on-surface-variant">
                         Za ta izbor ni vpisanih dogodkov
                       </p>

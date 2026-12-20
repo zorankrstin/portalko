@@ -450,6 +450,7 @@ export function EmailDeliveryTracker({ users, onUserVerified }: EmailDeliveryTra
             <Mail className="w-3.5 h-3.5 text-outline shrink-0" />
             <input
               type="email"
+              aria-label="E-poštni naslov za preizkus pošiljanja"
               value={testEmailInput}
               onChange={(e) => setTestEmailInput(e.target.value)}
               placeholder="Vnesite e-poštni naslov za preizkus (npr. zoran.krstin@gmail.com)..."
