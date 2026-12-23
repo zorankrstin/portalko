@@ -8,16 +8,24 @@ import {
   deleteDoc, 
   onSnapshot 
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 
-function cleanDataForFirestore<T extends Record<string, any>>(obj: T): Record<string, any> {
-  const cleaned: Record<string, any> = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (value !== undefined) {
-      cleaned[key] = value;
-    }
+function cleanDataForFirestore<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => cleanDataForFirestore(item)) as unknown as T;
   }
-  return cleaned;
+  if (value !== null && typeof value === 'object') {
+    const cleaned: Record<string, any> = {};
+    for (const [key, val] of Object.entries(value as Record<string, any>)) {
+      if (val !== undefined) {
+        cleaned[key] = cleanDataForFirestore(val);
+      }
+    }
+    return cleaned as T;
+  }
+  return value;
 }
 
 export type CategorySection = 'ads' | 'events' | 'blog' | 'deals';
@@ -682,8 +690,8 @@ export function subscribeToCategories(callback: (categories: CategoryItem[]) => 
         const resolvedSection = (data.section && String(data.section).trim()) || defCat?.section || 'ads';
         const resolvedIcon = data.icon || defCat?.icon || '📁';
         const resolvedDesc = data.description || defCat?.description || '';
-        const resolvedSubs = Array.isArray(data.subcategories) && data.subcategories.length > 0 
-          ? data.subcategories 
+        const resolvedSubs = Array.isArray(data.subcategories)
+          ? data.subcategories
           : (defCat?.subcategories || []);
 
         firestoreCats.push({
@@ -779,7 +787,7 @@ export async function addCategory(category: Omit<CategoryItem, 'createdAt' | 'up
     updatedAt: new Date().toISOString(),
   };
 
-  // Optimistic local update
+  const prevCategories = activeCategories;
   activeCategories = [...activeCategories.filter(c => c.id !== newCat.id), newCat];
   notifyListeners();
 
@@ -787,7 +795,10 @@ export async function addCategory(category: Omit<CategoryItem, 'createdAt' | 'up
     const docRef = doc(db, 'categories', newCat.id);
     await setDoc(docRef, cleanDataForFirestore(newCat));
   } catch (err) {
-    console.error('Error adding category in Firestore:', err);
+    // Roll back optimistic state so UI never pretends an unsaved category persisted
+    activeCategories = prevCategories;
+    notifyListeners();
+    handleFirestoreError(err, OperationType.CREATE, `categories/${newCat.id}`);
   }
 
   return newCat;
@@ -816,6 +827,7 @@ export async function updateCategory(categoryId: string, data: Partial<CategoryI
     updatedAt: new Date().toISOString(),
   };
 
+  const prevCategories = [...activeCategories];
   if (existingIndex !== -1) {
     activeCategories[existingIndex] = updated;
   } else {
@@ -827,8 +839,39 @@ export async function updateCategory(categoryId: string, data: Partial<CategoryI
     const docRef = doc(db, 'categories', categoryId);
     await setDoc(docRef, cleanDataForFirestore(updated));
   } catch (err) {
-    console.error('Error updating category in Firestore:', err);
+    activeCategories = prevCategories;
+    notifyListeners();
+    handleFirestoreError(err, OperationType.UPDATE, `categories/${categoryId}`);
   }
+}
+
+/**
+ * Persist a list of categories (e.g. an entire section) to Firestore.
+ */
+export async function saveCategoriesToFirestore(categoriesToSave: CategoryItem[]): Promise<{ count: number }> {
+  let count = 0;
+  for (const cat of categoriesToSave) {
+    const normalized: CategoryItem = {
+      ...cat,
+      subcategories: Array.isArray(cat.subcategories) ? cat.subcategories : [],
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      const docRef = doc(db, 'categories', normalized.id);
+      await setDoc(docRef, cleanDataForFirestore(normalized));
+      const idx = activeCategories.findIndex(c => c.id === normalized.id);
+      if (idx !== -1) {
+        activeCategories[idx] = normalized;
+      } else {
+        activeCategories = [...activeCategories, normalized];
+      }
+      count++;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `categories/${normalized.id}`);
+    }
+  }
+  notifyListeners();
+  return { count };
 }
 
 /**
@@ -836,6 +879,7 @@ export async function updateCategory(categoryId: string, data: Partial<CategoryI
  * Also marks the ID in `_meta` so it is not resurrected by missing defaults logic.
  */
 export async function deleteCategory(categoryId: string): Promise<void> {
+  const prevCategories = activeCategories;
   activeCategories = activeCategories.filter(c => c.id !== categoryId);
   notifyListeners();
 
@@ -857,7 +901,9 @@ export async function deleteCategory(categoryId: string): Promise<void> {
       }, { merge: true });
     }
   } catch (err) {
-    console.error('Error deleting category from Firestore:', err);
+    activeCategories = prevCategories;
+    notifyListeners();
+    handleFirestoreError(err, OperationType.DELETE, `categories/${categoryId}`);
   }
 }
 

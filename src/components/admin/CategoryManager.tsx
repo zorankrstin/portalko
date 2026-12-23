@@ -21,7 +21,9 @@ import {
   SlidersHorizontal,
   MapPin,
   ListPlus,
-  ArrowRight
+  ArrowRight,
+  Save,
+  Loader2
 } from 'lucide-react';
 import { 
   CategoryItem, 
@@ -36,6 +38,7 @@ import {
   addSubcategory, 
   updateSubcategory, 
   deleteSubcategory, 
+  saveCategoriesToFirestore,
   seedCategoriesToFirestore,
   getTertiaryCategories
 } from '../../services/categoryService';
@@ -89,8 +92,10 @@ export function CategoryManager({
   const [catName, setCatName] = useState('');
   const [catIcon, setCatIcon] = useState('📁');
   const [catId, setCatId] = useState('');
+  const [catIdTouched, setCatIdTouched] = useState(false);
   const [catDescription, setCatDescription] = useState('');
   const [catOrder, setCatOrder] = useState(1);
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
 
   // Subcategory Modal State
   const [isSubcategoryModalOpen, setIsSubcategoryModalOpen] = useState(false);
@@ -98,13 +103,16 @@ export function CategoryManager({
   const [editingSubcategory, setEditingSubcategory] = useState<SubCategory | null>(null);
   const [subName, setSubName] = useState('');
   const [subId, setSubId] = useState('');
+  const [subIdTouched, setSubIdTouched] = useState(false);
   const [subDescription, setSubDescription] = useState('');
   const [subTertiaryItemsString, setSubTertiaryItemsString] = useState('');
+  const [isSavingSubcategory, setIsSavingSubcategory] = useState(false);
 
   // Bulk Subcategory Add Modal State
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [targetCategoryForBulk, setTargetCategoryForBulk] = useState<CategoryItem | null>(null);
   const [bulkSubcategoriesText, setBulkSubcategoriesText] = useState('');
+  const [isSavingBulk, setIsSavingBulk] = useState(false);
 
   // Confirmation Modals State
   const [categoryToDelete, setCategoryToDelete] = useState<CategoryItem | null>(null);
@@ -115,6 +123,7 @@ export function CategoryManager({
   // Status & Feedback
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [isSavingAll, setIsSavingAll] = useState(false);
 
   // Filter categories for the current section
   const sectionCategories = categories
@@ -162,9 +171,11 @@ export function CategoryManager({
     setCatIcon(
       activeSection === 'ads' ? '🚗' :
       activeSection === 'events' ? '🎵' :
+      activeSection === 'deals' ? '🏷️' :
       activeSection === 'blog' ? '🏔️' : '⚡'
     );
     setCatId('');
+    setCatIdTouched(false);
     setCatDescription('');
     setCatOrder(sectionCategories.length + 1);
     setIsCategoryModalOpen(true);
@@ -176,20 +187,24 @@ export function CategoryManager({
     setCatName(cat.name);
     setCatIcon(cat.icon || '📁');
     setCatId(cat.id);
+    setCatIdTouched(true);
     setCatDescription(cat.description || '');
     setCatOrder(cat.order || 1);
     setIsCategoryModalOpen(true);
   };
 
   // Save Category (Create or Update)
-  const handleSaveCategory = async () => {
+  const handleSaveCategory = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!catName.trim()) {
       showNotification('error', 'Ime kategorije je obvezno!');
       return;
     }
 
-    const generatedId = catId.trim() || `${activeSection}-${slugify(catName)}`;
+    const baseSlug = slugify(catName);
+    const generatedId = catId.trim() || `${activeSection}-${baseSlug || Date.now()}`;
 
+    setIsSavingCategory(true);
     try {
       if (editingCategory) {
         const updatePayload = {
@@ -199,6 +214,12 @@ export function CategoryManager({
           order: Number(catOrder) || 1,
         };
 
+        if (onUpdateCategory) {
+          await onUpdateCategory(editingCategory.id, updatePayload);
+        } else {
+          await updateCategory(editingCategory.id, updatePayload);
+        }
+
         setCategories(prev => 
           prev.map(item => 
             item.id === editingCategory.id 
@@ -206,13 +227,7 @@ export function CategoryManager({
               : item
           )
         );
-
-        if (onUpdateCategory) {
-          await onUpdateCategory(editingCategory.id, updatePayload);
-        } else {
-          await updateCategory(editingCategory.id, updatePayload);
-        }
-        showNotification('success', `Kategorija "${catName}" je bila uspešno posodobljena.`);
+        showNotification('success', `Kategorija "${catName.trim()}" je bila uspešno shranjena v bazo.`);
       } else {
         const newCatPayload: CategoryItem = {
           id: generatedId,
@@ -226,6 +241,12 @@ export function CategoryManager({
           updatedAt: new Date().toISOString(),
         };
 
+        if (onAddCategory) {
+          await onAddCategory(newCatPayload);
+        } else {
+          await addCategory(newCatPayload);
+        }
+
         setCategories(prev => {
           const exists = prev.some(item => item.id === newCatPayload.id);
           if (exists) {
@@ -233,18 +254,14 @@ export function CategoryManager({
           }
           return [...prev, newCatPayload];
         });
-
-        if (onAddCategory) {
-          await onAddCategory(newCatPayload);
-        } else {
-          await addCategory(newCatPayload);
-        }
-        showNotification('success', `Kategorija "${catName}" je bila uspešno dodana.`);
+        showNotification('success', `Kategorija "${catName.trim()}" je bila uspešno ustvarjena in shranjena v bazo.`);
       }
       setIsCategoryModalOpen(false);
     } catch (err: any) {
       console.error(err);
-      showNotification('error', 'Napaka pri shranjevanju kategorije.');
+      showNotification('error', 'Napaka pri shranjevanju kategorije v Firestore bazo.');
+    } finally {
+      setIsSavingCategory(false);
     }
   };
 
@@ -281,6 +298,7 @@ export function CategoryManager({
     setEditingSubcategory(null);
     setSubName('');
     setSubId('');
+    setSubIdTouched(false);
     setSubDescription('');
     setSubTertiaryItemsString('');
     setIsSubcategoryModalOpen(true);
@@ -291,32 +309,41 @@ export function CategoryManager({
     setEditingSubcategory(sub);
     setSubName(sub.name);
     setSubId(sub.id);
+    setSubIdTouched(true);
     setSubDescription(sub.description || '');
     setSubTertiaryItemsString((sub.tertiaryItems || []).join(', '));
     setIsSubcategoryModalOpen(true);
   };
 
   // Save Subcategory
-  const handleSaveSubcategory = async () => {
+  const handleSaveSubcategory = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!targetCategoryForSub) return;
     if (!subName.trim()) {
       showNotification('error', 'Ime podkategorije je obvezno!');
       return;
     }
 
-    const generatedSubId = subId.trim() || slugify(subName);
+    const generatedSubId = subId.trim() || slugify(subName) || `sub-${Date.now()}`;
     const parsedTertiaryItems = subTertiaryItemsString
       .split(/[,;\n]/)
       .map(item => item.trim())
       .filter(Boolean);
 
+    setIsSavingSubcategory(true);
     try {
       if (editingSubcategory) {
         const updateSubPayload: Partial<SubCategory> = {
           name: subName.trim(),
           description: subDescription.trim(),
-          tertiaryItems: parsedTertiaryItems.length > 0 ? parsedTertiaryItems : undefined,
+          ...(parsedTertiaryItems.length > 0 ? { tertiaryItems: parsedTertiaryItems } : { tertiaryItems: [] }),
         };
+
+        if (onUpdateSubcategory) {
+          await onUpdateSubcategory(targetCategoryForSub.id, editingSubcategory.id, updateSubPayload);
+        } else {
+          await updateSubcategory(targetCategoryForSub.id, editingSubcategory.id, updateSubPayload);
+        }
 
         setCategories(prev => 
           prev.map(cat => {
@@ -333,21 +360,21 @@ export function CategoryManager({
             };
           })
         );
-
-        if (onUpdateSubcategory) {
-          await onUpdateSubcategory(targetCategoryForSub.id, editingSubcategory.id, updateSubPayload);
-        } else {
-          await updateSubcategory(targetCategoryForSub.id, editingSubcategory.id, updateSubPayload);
-        }
-        showNotification('success', `Podkategorija "${subName}" je bila posodobljena.`);
+        showNotification('success', `Podkategorija "${subName.trim()}" je bila uspešno shranjena.`);
       } else {
         const newSubPayload: SubCategory = {
           id: generatedSubId,
           name: subName.trim(),
           description: subDescription.trim(),
           order: (targetCategoryForSub.subcategories?.length || 0) + 1,
-          tertiaryItems: parsedTertiaryItems.length > 0 ? parsedTertiaryItems : undefined,
+          ...(parsedTertiaryItems.length > 0 ? { tertiaryItems: parsedTertiaryItems } : {}),
         };
+
+        if (onAddSubcategory) {
+          await onAddSubcategory(targetCategoryForSub.id, newSubPayload);
+        } else {
+          await addSubcategory(targetCategoryForSub.id, newSubPayload);
+        }
 
         setCategories(prev => 
           prev.map(cat => {
@@ -364,59 +391,49 @@ export function CategoryManager({
             };
           })
         );
-
-        if (onAddSubcategory) {
-          await onAddSubcategory(targetCategoryForSub.id, newSubPayload);
-        } else {
-          await addSubcategory(targetCategoryForSub.id, newSubPayload);
-        }
-        showNotification('success', `Podkategorija "${subName}" je bila dodana.`);
+        showNotification('success', `Podkategorija "${subName.trim()}" je bila uspešno dodana in shranjena.`);
       }
       setIsSubcategoryModalOpen(false);
     } catch (err) {
       console.error(err);
-      showNotification('error', 'Napaka pri shranjevanju podkategorije.');
+      showNotification('error', 'Napaka pri shranjevanju podkategorije v Firestore bazo.');
+    } finally {
+      setIsSavingSubcategory(false);
     }
   };
 
-  // Quick inline add subcategory handler
+  // Quick inline add subcategory handler (atomic single Firestore write)
   const handleQuickAddSubcategory = async (cat: CategoryItem) => {
     const rawInput = quickAddInput[cat.id]?.trim();
     if (!rawInput) return;
 
-    // Support comma-separated items
     const names = rawInput.split(',').map(n => n.trim()).filter(Boolean);
     if (names.length === 0) return;
 
+    const mergedSubs = [...(cat.subcategories || [])];
+    names.forEach((name, idx) => {
+      const sid = slugify(name) || `sub-${Date.now()}-${idx}`;
+      if (!mergedSubs.some(s => s.id === sid)) {
+        mergedSubs.push({ id: sid, name, order: mergedSubs.length + 1 });
+      }
+    });
+
     try {
-      for (const name of names) {
-        const newSub: SubCategory = {
-          id: slugify(name),
-          name,
-          order: (cat.subcategories?.length || 0) + 1,
-        };
-        await addSubcategory(cat.id, newSub);
+      if (onUpdateCategory) {
+        await onUpdateCategory(cat.id, { subcategories: mergedSubs });
+      } else {
+        await updateCategory(cat.id, { subcategories: mergedSubs });
       }
 
       setCategories(prev => 
-        prev.map(c => {
-          if (c.id !== cat.id) return c;
-          const currentSubs = [...(c.subcategories || [])];
-          names.forEach(name => {
-            const sid = slugify(name);
-            if (!currentSubs.some(s => s.id === sid)) {
-              currentSubs.push({ id: sid, name, order: currentSubs.length + 1 });
-            }
-          });
-          return { ...c, subcategories: currentSubs, updatedAt: new Date().toISOString() };
-        })
+        prev.map(c => c.id === cat.id ? { ...c, subcategories: mergedSubs, updatedAt: new Date().toISOString() } : c)
       );
 
       setQuickAddInput(prev => ({ ...prev, [cat.id]: '' }));
-      showNotification('success', `Uspešno dodano: ${names.join(', ')}`);
+      showNotification('success', `Uspešno dodano in shranjeno: ${names.join(', ')}`);
     } catch (err) {
       console.error(err);
-      showNotification('error', 'Napaka pri hitrem dodajanju podkategorije.');
+      showNotification('error', 'Napaka pri shranjevanju podkategorije v Firestore bazo.');
     }
   };
 
@@ -427,8 +444,9 @@ export function CategoryManager({
     setIsBulkModalOpen(true);
   };
 
-  // Save Bulk Subcategories
-  const handleSaveBulkSubcategories = async () => {
+  // Save Bulk Subcategories (atomic single Firestore write)
+  const handleSaveBulkSubcategories = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!targetCategoryForBulk || !bulkSubcategoriesText.trim()) return;
 
     const lines = bulkSubcategoriesText
@@ -438,35 +456,47 @@ export function CategoryManager({
 
     if (lines.length === 0) return;
 
+    const mergedSubs = [...(targetCategoryForBulk.subcategories || [])];
+    lines.forEach((name, idx) => {
+      const sid = slugify(name) || `sub-${Date.now()}-${idx}`;
+      if (!mergedSubs.some(s => s.id === sid)) {
+        mergedSubs.push({ id: sid, name, order: mergedSubs.length + 1 });
+      }
+    });
+
+    setIsSavingBulk(true);
     try {
-      for (const line of lines) {
-        const sub: SubCategory = {
-          id: slugify(line),
-          name: line,
-          order: (targetCategoryForBulk.subcategories?.length || 0) + 1,
-        };
-        await addSubcategory(targetCategoryForBulk.id, sub);
+      if (onUpdateCategory) {
+        await onUpdateCategory(targetCategoryForBulk.id, { subcategories: mergedSubs });
+      } else {
+        await updateCategory(targetCategoryForBulk.id, { subcategories: mergedSubs });
       }
 
       setCategories(prev => 
-        prev.map(c => {
-          if (c.id !== targetCategoryForBulk.id) return c;
-          const currentSubs = [...(c.subcategories || [])];
-          lines.forEach(name => {
-            const sid = slugify(name);
-            if (!currentSubs.some(s => s.id === sid)) {
-              currentSubs.push({ id: sid, name, order: currentSubs.length + 1 });
-            }
-          });
-          return { ...c, subcategories: currentSubs, updatedAt: new Date().toISOString() };
-        })
+        prev.map(c => c.id === targetCategoryForBulk.id ? { ...c, subcategories: mergedSubs, updatedAt: new Date().toISOString() } : c)
       );
 
       setIsBulkModalOpen(false);
-      showNotification('success', `Uspešno dodanih ${lines.length} novih podkategorij.`);
+      showNotification('success', `Uspešno dodanih in shranjenih ${lines.length} novih podkategorij.`);
     } catch (err) {
       console.error(err);
-      showNotification('error', 'Napaka pri množičnem dodajanju podkategorij.');
+      showNotification('error', 'Napaka pri množičnem shranjevanju podkategorij v Firestore bazo.');
+    } finally {
+      setIsSavingBulk(false);
+    }
+  };
+
+  // Explicit Save All button for the currently active section
+  const handleSaveAllSectionCategories = async () => {
+    setIsSavingAll(true);
+    try {
+      const res = await saveCategoriesToFirestore(sectionCategories);
+      showNotification('success', `Vse kategorije (${res.count}) za sekcijo "${sections.find(s => s.id === activeSection)?.label || activeSection}" so shranjene v bazo.`);
+    } catch (err) {
+      console.error(err);
+      showNotification('error', 'Napaka pri shranjevanju kategorij v Firestore bazo.');
+    } finally {
+      setIsSavingAll(false);
     }
   };
 
@@ -659,6 +689,18 @@ export function CategoryManager({
           </div>
 
           <button
+            type="button"
+            onClick={handleSaveAllSectionCategories}
+            disabled={isSavingAll || sectionCategories.length === 0}
+            className="px-3.5 py-1.5 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+            title="Shrani vse kategorije in podkategorije trenutne sekcije v Firestore bazo"
+          >
+            {isSavingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            <span>{isSavingAll ? 'Shranjujem...' : 'Shrani vse'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleSeedDefaults}
             disabled={isSeeding}
             className="px-3 py-1.5 rounded-xl border border-surface-container text-outline hover:text-on-surface hover:bg-surface-container-low text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
@@ -669,6 +711,7 @@ export function CategoryManager({
           </button>
 
           <button
+            type="button"
             onClick={handleOpenAddCategory}
             className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
           >
@@ -907,24 +950,27 @@ export function CategoryManager({
       {isCategoryModalOpen && (
         <div 
           className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setIsCategoryModalOpen(false)}
+          onClick={() => !isSavingCategory && setIsCategoryModalOpen(false)}
         >
-          <div 
-            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container"
+          <form 
+            onSubmit={handleSaveCategory}
+            tabIndex={0}
+            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
               <h3 className="font-headline-sm text-base font-bold text-on-surface flex items-center gap-2">
                 <span>{editingCategory ? 'Uredi kategorijo' : 'Nova kategorija'}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold uppercase">
-                  {activeSection}
+                  {sections.find(s => s.id === activeSection)?.label || activeSection}
                 </span>
               </h3>
               <button 
                 type="button"
+                disabled={isSavingCategory}
                 onClick={() => setIsCategoryModalOpen(false)}
                 aria-label="Zapri okno za urejanje kategorije"
-                className="p-1 rounded-lg hover:bg-surface-container text-outline"
+                className="p-1 rounded-lg hover:bg-surface-container text-outline cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -948,14 +994,17 @@ export function CategoryManager({
                   <input
                     id="cat-modal-name"
                     type="text"
+                    required
                     value={catName}
                     onChange={e => {
-                      setCatName(e.target.value);
-                      if (!editingCategory && !catId) {
-                        setCatId(`${activeSection}-${slugify(e.target.value)}`);
+                      const nextName = e.target.value;
+                      setCatName(nextName);
+                      if (!editingCategory && !catIdTouched) {
+                        const slug = slugify(nextName);
+                        setCatId(slug ? `${activeSection}-${slug}` : '');
                       }
                     }}
-                    placeholder="npr. Avto-moto"
+                    placeholder="npr. Tehnologija in elektronika"
                     className="w-full p-2.5 rounded-xl bg-surface-container-low text-xs font-bold text-on-surface border border-transparent focus:border-primary focus:outline-none"
                   />
                 </div>
@@ -968,8 +1017,11 @@ export function CategoryManager({
                   type="text"
                   value={catId}
                   disabled={!!editingCategory}
-                  onChange={e => setCatId(slugify(e.target.value))}
-                  placeholder="npr. ads-avto-moto"
+                  onChange={e => {
+                    setCatIdTouched(true);
+                    setCatId(slugify(e.target.value));
+                  }}
+                  placeholder="npr. deals-tehnologija"
                   className="w-full p-2.5 rounded-xl bg-surface-container-low font-mono text-xs text-on-surface border border-transparent focus:border-primary focus:outline-none disabled:opacity-60"
                 />
               </div>
@@ -998,21 +1050,25 @@ export function CategoryManager({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-surface-container-low pt-3">
+            <div className="flex items-center justify-end gap-2 border-t border-surface-container-low pt-3 sticky bottom-0 bg-surface-container-lowest">
               <button
+                type="button"
+                disabled={isSavingCategory}
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-surface-container text-on-surface-variant"
+                className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-surface-container text-on-surface-variant cursor-pointer disabled:opacity-50"
               >
                 Prekliči
               </button>
               <button
-                onClick={handleSaveCategory}
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors shadow-xs"
+                type="submit"
+                disabled={isSavingCategory}
+                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
-                {editingCategory ? 'Shrani spremembe' : 'Ustvari kategorijo'}
+                {isSavingCategory ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{isSavingCategory ? 'Shranjujem...' : (editingCategory ? 'Shrani spremembe' : 'Shrani kategorijo')}</span>
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
@@ -1020,9 +1076,10 @@ export function CategoryManager({
       {isSubcategoryModalOpen && targetCategoryForSub && (
         <div 
           className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setIsSubcategoryModalOpen(false)}
+          onClick={() => !isSavingSubcategory && setIsSubcategoryModalOpen(false)}
         >
-          <div 
+          <form 
+            onSubmit={handleSaveSubcategory}
             tabIndex={0}
             className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary"
             onClick={e => e.stopPropagation()}
@@ -1038,9 +1095,10 @@ export function CategoryManager({
               </div>
               <button 
                 type="button"
+                disabled={isSavingSubcategory}
                 onClick={() => setIsSubcategoryModalOpen(false)}
                 aria-label="Zapri okno za urejanje podkategorije"
-                className="p-1 rounded-lg hover:bg-surface-container text-outline"
+                className="p-1 rounded-lg hover:bg-surface-container text-outline cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1052,11 +1110,13 @@ export function CategoryManager({
                 <input
                   id="sub-modal-name"
                   type="text"
+                  required
                   value={subName}
                   onChange={e => {
-                    setSubName(e.target.value);
-                    if (!editingSubcategory && !subId) {
-                      setSubId(slugify(e.target.value));
+                    const nextName = e.target.value;
+                    setSubName(nextName);
+                    if (!editingSubcategory && !subIdTouched) {
+                      setSubId(slugify(nextName));
                     }
                   }}
                   placeholder="npr. Osebna vozila, Koncerti & festivali, Supermarketi..."
@@ -1071,7 +1131,10 @@ export function CategoryManager({
                   type="text"
                   value={subId}
                   disabled={!!editingSubcategory}
-                  onChange={e => setSubId(slugify(e.target.value))}
+                  onChange={e => {
+                    setSubIdTouched(true);
+                    setSubId(slugify(e.target.value));
+                  }}
                   placeholder="npr. osebna-vozila"
                   className="w-full p-2.5 rounded-xl bg-surface-container-low font-mono text-xs text-on-surface border border-transparent focus:border-primary focus:outline-none disabled:opacity-60"
                 />
@@ -1124,21 +1187,25 @@ export function CategoryManager({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-surface-container-low pt-3">
+            <div className="flex items-center justify-end gap-2 border-t border-surface-container-low pt-3 sticky bottom-0 bg-surface-container-lowest">
               <button
+                type="button"
+                disabled={isSavingSubcategory}
                 onClick={() => setIsSubcategoryModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-surface-container text-on-surface-variant"
+                className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-surface-container text-on-surface-variant cursor-pointer disabled:opacity-50"
               >
                 Prekliči
               </button>
               <button
-                onClick={handleSaveSubcategory}
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors shadow-xs"
+                type="submit"
+                disabled={isSavingSubcategory}
+                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
-                {editingSubcategory ? 'Shrani spremembe' : 'Dodaj podkategorijo'}
+                {isSavingSubcategory ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{isSavingSubcategory ? 'Shranjujem...' : (editingSubcategory ? 'Shrani spremembe' : 'Shrani podkategorijo')}</span>
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 
@@ -1146,10 +1213,12 @@ export function CategoryManager({
       {isBulkModalOpen && targetCategoryForBulk && (
         <div 
           className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setIsBulkModalOpen(false)}
+          onClick={() => !isSavingBulk && setIsBulkModalOpen(false)}
         >
-          <div 
-            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container"
+          <form 
+            onSubmit={handleSaveBulkSubcategories}
+            tabIndex={0}
+            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4 border border-surface-container max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
@@ -1164,9 +1233,10 @@ export function CategoryManager({
               </div>
               <button 
                 type="button"
+                disabled={isSavingBulk}
                 onClick={() => setIsBulkModalOpen(false)}
                 aria-label="Zapri okno za množično dodajanje podkategorij"
-                className="p-1 rounded-lg hover:bg-surface-container text-outline"
+                className="p-1 rounded-lg hover:bg-surface-container text-outline cursor-pointer disabled:opacity-50"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -1186,22 +1256,25 @@ export function CategoryManager({
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-surface-container-low pt-3">
+            <div className="flex items-center justify-end gap-2 border-t border-surface-container-low pt-3 sticky bottom-0 bg-surface-container-lowest">
               <button
+                type="button"
+                disabled={isSavingBulk}
                 onClick={() => setIsBulkModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-surface-container text-on-surface-variant"
+                className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-surface-container text-on-surface-variant cursor-pointer disabled:opacity-50"
               >
                 Prekliči
               </button>
               <button
-                onClick={handleSaveBulkSubcategories}
-                disabled={!bulkSubcategoriesText.trim()}
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container disabled:opacity-50 transition-colors shadow-xs"
+                type="submit"
+                disabled={isSavingBulk || !bulkSubcategoriesText.trim()}
+                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container disabled:opacity-50 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
-                Dodaj vse vnesene
+                {isSavingBulk ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{isSavingBulk ? 'Shranjujem...' : 'Shrani vse vnesene'}</span>
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 

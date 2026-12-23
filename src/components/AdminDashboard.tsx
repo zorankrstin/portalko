@@ -454,8 +454,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
     });
   }, [hookCategories]);
 
-  // When a category is edited: merge updated fields into existing item without overwriting or replacing the entire array
+  // When a category is edited: save to Firestore first, then merge updated fields
   const handleAdminUpdateCategory = async (categoryId: string, data: Partial<CategoryItem>) => {
+    await updateCategory(categoryId, data);
     setAdminCategories(prevList => 
       prevList.map(item => 
         item.id === categoryId 
@@ -463,11 +464,11 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
           : item
       )
     );
-    await updateCategory(categoryId, data);
   };
 
-  // When a subcategory is edited: merge updated fields into the target category's subcategories list
+  // When a subcategory is edited: save to Firestore first, then merge updated fields
   const handleAdminUpdateSubcategory = async (categoryId: string, subcategoryId: string, data: Partial<SubCategory>) => {
+    await updateSubcategory(categoryId, subcategoryId, data);
     setAdminCategories(prevList => 
       prevList.map(cat => {
         if (cat.id !== categoryId) return cat;
@@ -481,10 +482,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         };
       })
     );
-    await updateSubcategory(categoryId, subcategoryId, data);
   };
 
-  // When a category is added: merge new item into existing array
+  // When a category is added: save to Firestore first, then merge new item
   const handleAdminAddCategory = async (catData: Omit<CategoryItem, 'createdAt' | 'updatedAt'>) => {
     const created = await addCategory(catData);
     setAdminCategories(prevList => {
@@ -497,8 +497,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
     return created;
   };
 
-  // When a subcategory is added: merge new subcategory into existing category's subcategories array
+  // When a subcategory is added: save to Firestore first, then merge into category
   const handleAdminAddSubcategory = async (categoryId: string, sub: SubCategory) => {
+    await addSubcategory(categoryId, sub);
     setAdminCategories(prevList => 
       prevList.map(cat => {
         if (cat.id !== categoryId) return cat;
@@ -514,7 +515,6 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         };
       })
     );
-    await addSubcategory(categoryId, sub);
   };
 
   // Category deletion: remove only the target category, keeping all others intact
