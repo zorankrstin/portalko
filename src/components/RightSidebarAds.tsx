@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { ShieldCheck, Lock, TrendingUp, Link as LinkIcon, ShoppingBag } from 'lucide-react';
+import { ShieldCheck, Lock, ShoppingBag } from 'lucide-react';
 import { PostDetailTarget } from '../types';
 import { subscribeToAds, FirestoreAd } from '../services/firestoreService';
 import { scrollToPageTop } from '../utils/scrollUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
+import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { ResilientEmbedImage } from './common/EmbedThumbnailPlaceholder';
 import { getActiveFallbackImage } from '../services/portalSettingsService';
 import {
@@ -85,6 +86,9 @@ export function RightSidebarAds({ onNavigatePost }: RightSidebarAdsProps = {}) {
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-2xl"
     >
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
+
+      {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
+      <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
       
       {/* Priporočeni mali oglasi */}
       <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">
@@ -145,52 +149,6 @@ export function RightSidebarAds({ onNavigatePost }: RightSidebarAdsProps = {}) {
             <Lock className="w-[1em] h-[1em] text-xs text-primary mt-0.5" />
             <p className="leading-tight">Komunikacija in podatki so varni in šifrirani.</p>
           </div>
-        </div>
-      </div>
-
-      {/* Najbolj iskane znamke */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">
-        <div className="flex items-center justify-between pb-1 border-b border-surface-container-low">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-[1em] h-[1em] text-primary text-lg" />
-            <h3 className="font-headline-sm text-sm font-bold text-on-surface">Najbolj iskane znamke</h3>
-          </div>
-          <span className="font-label-caps text-xs text-outline">Avto-moto</span>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <a className="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low transition-colors text-xs font-label-md text-on-surface" href="#">
-            <span>Volkswagen Golf & Passat</span>
-            <span className="font-mono font-bold text-primary">142 oglasov</span>
-          </a>
-          <a className="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low transition-colors text-xs font-label-md text-on-surface" href="#">
-            <span>Renault Clio & Captur</span>
-            <span className="font-mono font-bold text-primary">98 oglasov</span>
-          </a>
-          <a className="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low transition-colors text-xs font-label-md text-on-surface" href="#">
-            <span>Audi A4 & A6</span>
-            <span className="font-mono font-bold text-primary">76 oglasov</span>
-          </a>
-          <a className="flex items-center justify-between p-1.5 rounded-lg hover:bg-surface-container-low transition-colors text-xs font-label-md text-on-surface" href="#">
-            <span>BMW Serija 3 & X3</span>
-            <span className="font-mono font-bold text-primary">65 oglasov</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Uporabne povezave */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">
-        <div className="flex items-center justify-between pb-1 border-b border-surface-container-low">
-          <div className="flex items-center gap-2">
-            <LinkIcon className="w-[1em] h-[1em] text-primary text-lg" />
-            <h3 className="font-headline-sm text-sm font-bold text-on-surface">Uporabne povezave za kupce</h3>
-          </div>
-          <span className="font-label-caps text-xs text-outline">Portali</span>
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <a className="p-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-center font-label-md text-xs font-medium text-on-surface transition-colors truncate" href="https://www.amzs.si" target="_blank" rel="noopener noreferrer">AMZS Preverba</a>
-          <a className="p-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-center font-label-md text-xs font-medium text-on-surface transition-colors truncate" href="https://e-uprava.gov.si" target="_blank" rel="noopener noreferrer">e-Uprava Pogodba</a>
-          <a className="p-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-center font-label-md text-xs font-medium text-on-surface transition-colors truncate" href="https://www.posta.si" target="_blank" rel="noopener noreferrer">Pošta Cenik</a>
-          <a className="p-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-center font-label-md text-xs font-medium text-on-surface transition-colors truncate" href="https://www.dars.si" target="_blank" rel="noopener noreferrer">DARS Vinjete</a>
         </div>
       </div>
 

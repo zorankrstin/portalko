@@ -8,6 +8,7 @@ import { EventCalendarWidget } from './common/EventCalendarWidget';
 import { useEventFilter } from '../contexts/EventFilterContext';
 import { getUpcomingEvents, getTodayYmd } from '../utils/eventFilterUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
+import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { buildPostUrl, slugify } from '../utils/urlUtils';
 
 const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default: m.WeatherWidget })));
@@ -78,6 +79,9 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
       className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-2xl"
     >
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
+
+      {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
+      <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
       {/* 1. Interaktivni Koledar prireditev (Date Filter) */}
       <EventCalendarWidget events={allEvents} />
 

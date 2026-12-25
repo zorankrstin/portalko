@@ -8,6 +8,7 @@ import { PromotedBadge } from "../common/PromotedBadge";
 import { PromotionBadgeType, PostDetailTarget } from "../../types";
 import { getPlainTextSnippet } from "../../utils/textUtils";
 import { getActiveFallbackImage } from "../../services/portalSettingsService";
+import { DEFAULT_CATEGORIES } from "../../services/categoryService";
 import { buildPostUrl, buildTagUrl, navigateApp, slugify } from "../../utils/urlUtils";
 import { parseTags } from "../../utils/tagUtils";
 import { UserAvatar } from "../common/UserAvatar";
@@ -268,7 +269,17 @@ export const AdPost: React.FC<AdPostProps> = ({
 
   const hasVisibleImage = !!imgSrc && !hasError;
   const shouldShowMediaSlot = Boolean(imgSrc || effectiveIsExternalEmbed || embedCode);
-  const displayCategory = categoryName || category || 'Oglas';
+  const rawDisplayCategory = (categoryName || category || '').trim();
+  const matchedDefaultCategory = rawDisplayCategory
+    ? DEFAULT_CATEGORIES.find(
+        (c) => c.id.toLowerCase() === rawDisplayCategory.toLowerCase()
+      )
+    : undefined;
+  const displayCategory =
+    matchedDefaultCategory?.name ||
+    (rawDisplayCategory && rawDisplayCategory.toLowerCase() !== 'oglasi'
+      ? rawDisplayCategory
+      : 'Mali oglas');
   const rawCleanDesc = getPlainTextSnippet(description);
   const cleanDescription = rawCleanDesc || (resolvedExternalMeta?.description ? getPlainTextSnippet(resolvedExternalMeta.description) : '');
 

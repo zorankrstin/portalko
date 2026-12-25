@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Globe, ExternalLink, Newspaper } from 'lucide-react';
 import { AdSense } from './ads/AdSense';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
+import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import type { PostDetailTarget } from '../types';
 
 const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default: m.WeatherWidget })));
@@ -30,6 +31,9 @@ export function RightSidebarNews({ onNavigatePost }: RightSidebarNewsProps = {})
     >
       {/* Promocijska pasica */}
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
+
+      {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
+      <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
 
       {/* VREME WIDGET - Lazy-loaded */}
       <Suspense fallback={<div className="h-44 rounded-2xl bg-surface-container-low animate-pulse" aria-hidden="true" />}>

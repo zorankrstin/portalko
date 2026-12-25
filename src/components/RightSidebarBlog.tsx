@@ -11,6 +11,7 @@ import { ComposeModal } from './ComposeModal';
 import { scrollToPageTop } from '../utils/scrollUtils';
 import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
+import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { buildPostUrl } from '../utils/urlUtils';
 
 interface RightSidebarBlogProps {
@@ -63,6 +64,9 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
     >
       {/* Promocijska pasica */}
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />
+
+      {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
+      <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
 
       {/* 1. Postani avtor / Deli svojo zgodbo CTA */}
       <div className="bg-gradient-to-br from-primary/10 via-surface-container-lowest to-surface-container-lowest rounded-2xl p-4 sm:p-5 shadow-sm border border-primary/20 flex flex-col gap-3 relative overflow-hidden">
