@@ -1,4 +1,4 @@
-import { PromotionConfig, PromotionTargetSection, PromotionBadgeType } from '../types';
+import { PromotionConfig, PromotionFeedKey, PromotionTargetSection } from '../types';
 
 export interface PromotionPricingPlan {
   id: string;
@@ -41,8 +41,18 @@ export const PROMOTION_PRICING_PLANS: PromotionPricingPlan[] = [
   },
 ];
 
+export const ALL_PROMOTION_FEEDS: PromotionFeedKey[] = [
+  'home',
+  'ads',
+  'events',
+  'deals',
+  'blog',
+  'news',
+  'directory',
+];
+
 export const PROMOTION_FEED_OPTIONS: Array<{
-  key: 'home' | 'ads' | 'events' | 'deals';
+  key: PromotionFeedKey;
   label: string;
   shortLabel: string;
   description: string;
@@ -71,9 +81,31 @@ export const PROMOTION_FEED_OPTIONS: Array<{
     shortLabel: 'Akcije',
     description: 'Na vrhu seznama akcij in ugodnosti',
   },
+  {
+    key: 'blog',
+    label: 'Blog',
+    shortLabel: 'Blog',
+    description: 'Na vrhu seznama blog člankov',
+  },
+  {
+    key: 'news',
+    label: 'Novice',
+    shortLabel: 'Novice',
+    description: 'Na vrhu seznama novic',
+  },
+  {
+    key: 'directory',
+    label: 'Imenik',
+    shortLabel: 'Imenik',
+    description: 'Na vrhu spletnega imenika',
+  },
 ];
 
-export function normalizePromotionSection(section?: string): PromotionTargetSection | 'home' | 'ads' | 'events' | 'deals' | 'blog' | 'all' {
+function isPromotionFeedKey(val: string): val is PromotionFeedKey {
+  return ALL_PROMOTION_FEEDS.includes(val as PromotionFeedKey);
+}
+
+export function normalizePromotionSection(section?: string): PromotionTargetSection | PromotionFeedKey | 'all' {
   if (!section) return 'home';
   const s = section.toLowerCase();
   if (s === 'all') return 'all';
@@ -81,7 +113,9 @@ export function normalizePromotionSection(section?: string): PromotionTargetSect
   if (s === 'ads' || s === 'mali-oglasi' || s === 'oglasi') return 'ads';
   if (s === 'events' || s === 'dogodki') return 'events';
   if (s === 'deals' || s === 'ugodnosti' || s === 'akcije') return 'deals';
-  if (s === 'blog' || s === 'novice') return 'blog';
+  if (s === 'blog') return 'blog';
+  if (s === 'news' || s === 'novice') return 'news';
+  if (s === 'directory' || s === 'imenik') return 'directory';
   return s as PromotionTargetSection;
 }
 
@@ -89,17 +123,17 @@ export function normalizePromotionSection(section?: string): PromotionTargetSect
  * Returns the canonical list of feed keys targeted by a promotion config.
  * Handles both the new `targetSections` array and legacy single `targetSection`.
  */
-export function getPromotionTargetSections(promo?: PromotionConfig): Array<'home' | 'ads' | 'events' | 'deals' | 'blog'> {
+export function getPromotionTargetSections(promo?: PromotionConfig): PromotionFeedKey[] {
   if (!promo) return [];
   if (Array.isArray(promo.targetSections) && promo.targetSections.length > 0) {
-    const out: Array<'home' | 'ads' | 'events' | 'deals' | 'blog'> = [];
+    const out: PromotionFeedKey[] = [];
     for (const raw of promo.targetSections) {
       const norm = normalizePromotionSection(raw);
       if (norm === 'all') {
-        for (const f of ['home', 'ads', 'events', 'deals'] as const) {
+        for (const f of ALL_PROMOTION_FEEDS) {
           if (!out.includes(f)) out.push(f);
         }
-      } else if (norm === 'home' || norm === 'ads' || norm === 'events' || norm === 'deals' || norm === 'blog') {
+      } else if (isPromotionFeedKey(norm)) {
         if (!out.includes(norm)) out.push(norm);
       }
     }
@@ -108,9 +142,9 @@ export function getPromotionTargetSections(promo?: PromotionConfig): Array<'home
 
   const single = normalizePromotionSection(promo.targetSection);
   if (single === 'all') {
-    return ['home', 'ads', 'events', 'deals'];
+    return [...ALL_PROMOTION_FEEDS];
   }
-  if (single === 'home' || single === 'ads' || single === 'events' || single === 'deals' || single === 'blog') {
+  if (isPromotionFeedKey(single)) {
     return [single];
   }
   return [];
@@ -124,6 +158,8 @@ export function getPromotionFeedLabel(section: string): string {
     case 'events': return 'Dogodki';
     case 'deals': return 'Akcije';
     case 'blog': return 'Blog';
+    case 'news': return 'Novice';
+    case 'directory': return 'Imenik';
     case 'all': return 'Vsi feedi';
     default: return section;
   }
@@ -132,8 +168,7 @@ export function getPromotionFeedLabel(section: string): string {
 export function formatPromotionFeedsLabel(promo?: PromotionConfig): string {
   const sections = getPromotionTargetSections(promo);
   if (sections.length === 0) return '—';
-  const mainFour: Array<'home' | 'ads' | 'events' | 'deals'> = ['home', 'ads', 'events', 'deals'];
-  if (mainFour.every(f => sections.includes(f))) {
+  if (ALL_PROMOTION_FEEDS.every(f => sections.includes(f))) {
     return 'Vsi feedi';
   }
   return sections.map(getPromotionFeedLabel).join(', ');
@@ -191,18 +226,20 @@ export function isItemActivelyPromoted(
     return targets.length > 0 || rawTarget === 'all';
   }
 
-  // Legacy 'all' matches home, ads, events, deals, and blog
+  // Legacy 'all' matches all supported feeds
   const sectionMatched =
     rawTarget === 'all' && (!Array.isArray(promo.targetSections) || promo.targetSections.length === 0)
       ? true
-      : targets.includes(normCurrent as 'home' | 'ads' | 'events' | 'deals' | 'blog');
+      : targets.includes(normCurrent as PromotionFeedKey);
 
   if (!sectionMatched) {
     return false;
   }
 
-  // Skip category/subcategory scoping when targeting multiple feeds or the front page
-  const isSingleSectionScoped = targets.length === 1 && normCurrent !== 'home';
+  // Skip category/subcategory scoping when targeting multiple feeds or non-categorized feeds
+  const isSingleSectionScoped =
+    targets.length === 1 &&
+    (normCurrent === 'ads' || normCurrent === 'events' || normCurrent === 'deals' || normCurrent === 'blog');
   if (isSingleSectionScoped) {
     if (promo.targetCategory && promo.targetCategory !== 'all') {
       if (currentCategoryId && currentCategoryId !== 'all' && currentCategoryId !== promo.targetCategory) {

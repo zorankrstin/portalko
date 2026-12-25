@@ -307,7 +307,7 @@ function MaliOglasiFeedAdCard({
               }}
               className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Phone className="w-3.5 h-3.5" />
+              {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
               <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
             </button>
           </div>

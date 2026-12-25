@@ -161,7 +161,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   const [postSearchQuery, setPostSearchQuery] = useState('');
   const [postTypeFilter, setPostTypeFilter] = useState<string>('all');
   const [postStatusFilter, setPostStatusFilter] = useState<string>('all');
-  const [postPromotionFilter, setPostPromotionFilter] = useState<'all' | 'promoted' | 'not_promoted' | 'home' | 'ads' | 'events' | 'deals'>('all');
+  const [postPromotionFilter, setPostPromotionFilter] = useState<'all' | 'promoted' | 'not_promoted' | 'home' | 'ads' | 'events' | 'deals' | 'blog' | 'news' | 'directory'>('all');
   const [userFilterRole, setUserFilterRole] = useState<string>('all');
   const [actionFeedback, setActionFeedback] = useState<{ id: string; message: string; type: 'success' | 'error' } | null>(null);
   const canManagePromotions = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
@@ -810,11 +810,14 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   // Promotion summary counts across all feeds
   const promotionStats = useMemo(() => {
     let totalPromoted = 0;
-    const perFeed: Record<'home' | 'ads' | 'events' | 'deals', number> = {
+    const perFeed: Record<'home' | 'ads' | 'events' | 'deals' | 'blog' | 'news' | 'directory', number> = {
       home: 0,
       ads: 0,
       events: 0,
       deals: 0,
+      blog: 0,
+      news: 0,
+      directory: 0,
     };
 
     allUnifiedItems.forEach(item => {
@@ -826,6 +829,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         if (isItemPromotedInSection(item, 'ads')) perFeed.ads++;
         if (isItemPromotedInSection(item, 'events')) perFeed.events++;
         if (isItemPromotedInSection(item, 'deals')) perFeed.deals++;
+        if (isItemPromotedInSection(item, 'blog')) perFeed.blog++;
+        if (isItemPromotedInSection(item, 'news')) perFeed.news++;
+        if (isItemPromotedInSection(item, 'directory')) perFeed.directory++;
       } else {
         perFeed.home++;
       }
@@ -1087,10 +1093,11 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   const handlePromoteItem = (item: EditablePostItem) => {
     if (!canManagePromotions) return;
     // Determine default feed section
-    let targetSection: 'home' | 'ads' | 'events' | 'deals' = 'home';
+    let targetSection: 'home' | 'ads' | 'events' | 'deals' | 'blog' | 'news' | 'directory' = 'home';
     if (item.type === 'ad') targetSection = 'ads';
     else if (item.type === 'event') targetSection = 'events';
     else if (item.type === 'deal') targetSection = 'deals';
+    else if (item.type === 'post') targetSection = 'blog';
 
     setPromotingItem({
       id: item.id,
@@ -2183,6 +2190,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                   <option value="ads">Na vrhu: Mali oglasi</option>
                   <option value="events">Na vrhu: Dogodki</option>
                   <option value="deals">Na vrhu: Akcije</option>
+                  <option value="blog">Na vrhu: Blog</option>
+                  <option value="news">Na vrhu: Novice</option>
+                  <option value="directory">Na vrhu: Imenik</option>
                   <option value="not_promoted">Brez promocije</option>
                 </select>
               </div>

@@ -12,13 +12,17 @@ import {
 } from '../services/rssService';
 import { usePageSeo } from '../services/seoSettingsService';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
+import { PromotedCrossFeedSection } from './common/PromotedCrossFeedSection';
+import type { PostDetailTarget } from '../types';
 
 interface NewsFeedProps {
   onViewChange: (view: 'main') => void;
   searchQuery?: string;
+  onNavigatePost?: (target: PostDetailTarget) => void;
+  onTagClick?: (tag: string) => void;
 }
 
-export function NewsFeed({ onViewChange, searchQuery = '' }: NewsFeedProps) {
+export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTagClick }: NewsFeedProps) {
   const { currentSeo } = usePageSeo('news');
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
@@ -205,6 +209,13 @@ export function NewsFeed({ onViewChange, searchQuery = '' }: NewsFeedProps) {
           </button>
         ))}
       </div>
+
+      {/* Promoted posts from all categories targeting Novice */}
+      <PromotedCrossFeedSection
+        feedSection="news"
+        onNavigatePost={onNavigatePost}
+        onTagClick={onTagClick}
+      />
 
       {/* 10 Real News Cards initially */}
       <div className="flex flex-col gap-space-md">

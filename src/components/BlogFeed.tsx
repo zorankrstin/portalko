@@ -3,13 +3,16 @@ import { BookOpen, PlusCircle, ChevronDown, ChevronLeft, ChevronRight } from 'lu
 import { BlogPost } from './posts/BlogPost';
 import { FirestorePostCard } from './posts/FirestorePostCard';
 import { ComposeModal } from './ComposeModal';
-import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
+import { subscribeToPosts, subscribeToAds, subscribeToEvents, FirestorePost, FirestoreAd, FirestoreEvent } from '../services/firestoreService';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
 import { INITIAL_BLOG_POSTS, MockBlogItem } from '../data/mockFeedData';
 import type { PostDetailTarget } from '../types';
 import { useCategories } from '../hooks/useCategories';
 import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
 import { BlogCategoryLocationFilter } from './blog/BlogCategoryLocationFilter';
+import { AdPost } from './posts/AdPost';
+import { EventPost } from './posts/EventPost';
+import { resolveEventDisplayDate, formatSlovenianDate } from '../utils/dateUtils';
 import { slugify } from '../utils/urlUtils';
 import { usePageSeo } from '../services/seoSettingsService';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
@@ -31,6 +34,9 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [sortOption, setSortOption] = useState<string>('newest');
   const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
+  const [firestoreDealPosts, setFirestoreDealPosts] = useState<FirestorePost[]>([]);
+  const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
+  const [firestoreEvents, setFirestoreEvents] = useState<FirestoreEvent[]>([]);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const pillsScrollRef = useRef<HTMLDivElement>(null);
 
@@ -44,11 +50,13 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
   const { categories } = useCategories('blog');
 
   useEffect(() => {
-    const unsub = subscribeToPosts((posts) => {
+    const unsubPosts = subscribeToPosts((posts) => {
       // Filter posts that are blog/articles (not deals)
-      const blogFirestorePosts = posts.filter(p => p.category !== 'deal');
-      setFirestorePosts(blogFirestorePosts);
+      setFirestorePosts(posts.filter(p => p.category !== 'deal'));
+      setFirestoreDealPosts(posts.filter(p => p.category === 'deal'));
     });
+    const unsubAds = subscribeToAds((ads) => setFirestoreAds(ads));
+    const unsubEvents = subscribeToEvents((events) => setFirestoreEvents(events));
 
     const handleLocalUpdate = (e: Event) => {
       const customEvt = e as CustomEvent<FirestorePost>;
@@ -60,7 +68,9 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
 
     window.addEventListener('portal_posts_updated', handleLocalUpdate);
     return () => {
-      unsub();
+      unsubPosts();
+      unsubAds();
+      unsubEvents();
       window.removeEventListener('portal_posts_updated', handleLocalUpdate);
     };
   }, []);
@@ -241,15 +251,52 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
     });
   }, [firestorePosts, searchQuery, selectedCategory, activeCategoryObj, selectedSubcategory, selectedSubcatObj, selectedTertiaryCategory, selectedRegion]);
 
-  // Combined pool of all blog items
-  type UnifiedBlogItem = { type: 'firestore'; data: FirestorePost };
+  // Combined pool of all blog items + cross-feed promoted items targeting 'blog'
+  type UnifiedBlogItem =
+    | { type: 'firestore'; data: FirestorePost }
+    | { type: 'promo_post'; data: FirestorePost }
+    | { type: 'promo_ad'; data: FirestoreAd }
+    | { type: 'promo_event'; data: FirestoreEvent };
 
   const allItems: UnifiedBlogItem[] = useMemo(() => {
-    return filteredFirestore.map(p => ({ type: 'firestore' as const, data: p }));
-  }, [filteredFirestore]);
+    const items: UnifiedBlogItem[] = filteredFirestore.map(p => ({ type: 'firestore' as const, data: p }));
+    const seenIds = new Set(filteredFirestore.map(p => p.id));
+
+    firestoreDealPosts.forEach(post => {
+      if (post.status === 'osnutek' || post.status === 'rejected' || post.status === 'archived') return;
+      if (seenIds.has(post.id)) return;
+      if (isItemPromotedInSection(post, 'blog')) {
+        seenIds.add(post.id);
+        items.push({ type: 'promo_post', data: post });
+      }
+    });
+
+    firestoreAds.forEach(ad => {
+      if (ad.status === 'rejected' || ad.status === 'sold' || ad.status === 'closed') return;
+      if (seenIds.has(ad.id)) return;
+      if (isItemPromotedInSection(ad, 'blog')) {
+        seenIds.add(ad.id);
+        items.push({ type: 'promo_ad', data: ad });
+      }
+    });
+
+    firestoreEvents.forEach(ev => {
+      if (ev.status === 'rejected') return;
+      if (seenIds.has(ev.id)) return;
+      if (isItemPromotedInSection(ev, 'blog')) {
+        seenIds.add(ev.id);
+        items.push({ type: 'promo_event', data: ev });
+      }
+    });
+
+    return items;
+  }, [filteredFirestore, firestoreDealPosts, firestoreAds, firestoreEvents]);
 
   // Helper to check promotion status
   const checkBlogPromoted = (item: UnifiedBlogItem): boolean => {
+    if (item.type === 'promo_post' || item.type === 'promo_ad' || item.type === 'promo_event') {
+      return true;
+    }
     const post = item.data;
     if (post.promotion) {
       return isItemPromotedInSection(post, 'blog', selectedCategory, selectedSubcategory);
@@ -279,12 +326,12 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
 
       // Apply sorting option
       if (sortOption === 'popular') {
-        const likesA = (a.data.likesCount || 0) + (a.data.viewsCount || 0);
-        const likesB = (b.data.likesCount || 0) + (b.data.viewsCount || 0);
+        const likesA = ((a.data as any).likesCount || 0) + ((a.data as any).viewsCount || 0);
+        const likesB = ((b.data as any).likesCount || 0) + ((b.data as any).viewsCount || 0);
         return likesB - likesA;
       }
       if (sortOption === 'comments') {
-        return (b.data.commentsCount || 0) - (a.data.commentsCount || 0);
+        return ((b.data as any).commentsCount || 0) - ((a.data as any).commentsCount || 0);
       }
       // 'newest' default
       const dateA = a.data.createdAt ? new Date(a.data.createdAt).getTime() : 0;
@@ -501,19 +548,107 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
             Ni najdenih blog člankov za izbrane kriterije.
           </div>
         ) : (
-          visibleItems.map((item, idx) => (
-            <div
-              key={`${selectedCategory}-${selectedSubcategory}-${selectedTertiaryCategory}-${selectedRegion}-${sortOption}-fs-post-${item.data.id}-${idx}`}
-              className={getFeedCardAnimationClass(idx, PAGE_SIZE)}
-            >
-              <FirestorePostCard
-                post={item.data}
-                feedSection="blog"
-                onNavigatePost={onNavigatePost}
-                onTagClick={onTagClick}
-              />
-            </div>
-          ))
+          visibleItems.map((item, idx) => {
+            if (item.type === 'promo_ad') {
+              const ad = item.data;
+              return (
+                <div
+                  key={`promo-ad-in-blog-${ad.id}-${idx}`}
+                  className={getFeedCardAnimationClass(idx, PAGE_SIZE)}
+                >
+                  <AdPost
+                    id={ad.id}
+                    title={ad.title}
+                    price={ad.price}
+                    author={ad.authorName}
+                    authorId={ad.authorId}
+                    authorAvatar={ad.authorAvatar}
+                    authorRole={ad.authorRole}
+                    authorInitials={(ad.authorName || 'A').slice(0, 2).toUpperCase()}
+                    location={ad.location || 'Slovenija'}
+                    date={formatSlovenianDate(ad.createdAt) || (ad as any).date || 'Ravno objavljeno'}
+                    description={ad.description}
+                    categoryName={ad.categoryName || ad.category || 'Mali oglas'}
+                    category="oglasi"
+                    image={ad.imageUrl}
+                    likesCount={ad.likesCount || 0}
+                    tags={ad.tags}
+                    isPromoted={true}
+                    promotionBadgeType={ad.promotionBadgeType || ad.promotion?.badgeType || 'OGLAS'}
+                    isExternalEmbed={ad.isExternalEmbed}
+                    externalUrl={ad.externalUrl}
+                    embedCode={ad.embedCode}
+                    sourceName={ad.sourceName}
+                    sourceDomain={ad.sourceDomain}
+                    sourceFavicon={ad.sourceFavicon}
+                    fetchedAt={ad.fetchedAt}
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
+            if (item.type === 'promo_event') {
+              const ev = item.data;
+              const resolvedDate = resolveEventDisplayDate(ev);
+              const rawName = (ev.authorName || (ev as any).organizer || '').trim() || 'Organizator';
+              return (
+                <div
+                  key={`promo-event-in-blog-${ev.id}-${idx}`}
+                  className={getFeedCardAnimationClass(idx, PAGE_SIZE)}
+                >
+                  <EventPost
+                    id={ev.id}
+                    title={ev.title}
+                    organizer={rawName}
+                    authorName={rawName}
+                    authorId={ev.authorId}
+                    authorAvatar={ev.authorAvatar}
+                    authorRole={ev.authorRole}
+                    category={ev.category}
+                    categoryName={ev.categoryName || ev.category || 'Dogodek'}
+                    location={resolvedDate.location || ev.location || ev.region || 'Slovenija'}
+                    region={ev.region}
+                    date={resolvedDate.dateInfo.fullDate}
+                    eventTime={resolvedDate.eventTime || ev.eventTime}
+                    eventDates={ev.eventDates}
+                    eventSchedule={ev.eventSchedule}
+                    month={resolvedDate.dateInfo.month}
+                    day={resolvedDate.dateInfo.day}
+                    price={ev.price || 'Vstop prost'}
+                    ticketUrl={ev.ticketUrl}
+                    description={ev.description}
+                    image={ev.imageUrl}
+                    interestedCount={ev.interestedCount}
+                    likesCount={ev.likesCount || 0}
+                    tags={ev.tags}
+                    isPromoted={true}
+                    promotionBadgeType={ev.promotionBadgeType || ev.promotion?.badgeType || 'PROMO'}
+                    embedCode={(ev as any).embedCode}
+                    externalUrl={(ev as any).externalUrl}
+                    isExternalEmbed={(ev as any).isExternalEmbed}
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={`${selectedCategory}-${selectedSubcategory}-${selectedTertiaryCategory}-${selectedRegion}-${sortOption}-${item.type}-${item.data.id}-${idx}`}
+                className={getFeedCardAnimationClass(idx, PAGE_SIZE)}
+              >
+                <FirestorePostCard
+                  post={item.data}
+                  feedSection="blog"
+                  onNavigatePost={onNavigatePost}
+                  onTagClick={onTagClick}
+                />
+              </div>
+            );
+          })
         )}
       </div>
 

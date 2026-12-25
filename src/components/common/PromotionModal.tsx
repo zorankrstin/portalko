@@ -88,8 +88,10 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
   const [isProcessingStripe, setIsProcessingStripe] = useState(false);
   const [stripeSuccessNote, setStripeSuccessNote] = useState('');
 
-  // Only allow category/subcategory scoping when exactly 1 non-home feed is chosen
-  const canScopeCategory = selectedFeeds.length === 1 && selectedFeeds[0] !== 'home';
+  // Only allow category/subcategory scoping when exactly 1 categorized feed is chosen
+  const isCategorizedFeed = (feed: PromotionFeedKey): feed is CategorySection =>
+    feed === 'ads' || feed === 'events' || feed === 'deals' || feed === 'blog';
+  const canScopeCategory = selectedFeeds.length === 1 && isCategorizedFeed(selectedFeeds[0]);
   const categorySectionKey: CategorySection | undefined =
     canScopeCategory ? (selectedFeeds[0] as CategorySection) : undefined;
   const { categories } = useCategories(categorySectionKey);
@@ -105,9 +107,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
       let initialFeeds: PromotionFeedKey[] = [fallbackFeed];
       if (existingPromo) {
-        const parsed = getPromotionTargetSections(existingPromo).filter(
-          (f): f is PromotionFeedKey => f === 'home' || f === 'ads' || f === 'events' || f === 'deals'
-        );
+        const parsed = getPromotionTargetSections(existingPromo);
         if (parsed.length > 0) {
           initialFeeds = parsed;
         }
@@ -143,7 +143,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
       const next = prev.includes(feedKey)
         ? prev.filter(k => k !== feedKey)
         : [...prev, feedKey];
-      if (next.length !== 1 || next[0] === 'home') {
+      if (next.length !== 1 || !isCategorizedFeed(next[0])) {
         setTargetCategory('all');
         setTargetSubcategory('all');
       }
@@ -175,7 +175,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
     if (!item) return;
     if (selectedFeeds.length === 0) {
       setFeedback({
-        message: 'Izberite vsaj en feed (Naslovnica, Mali oglasi, Dogodki ali Akcije), kjer naj bo objava izpostavljena.',
+        message: 'Izberite vsaj en feed (Naslovnica, Mali oglasi, Dogodki, Akcije, Blog, Novice ali Imenik), kjer naj bo objava izpostavljena.',
         type: 'error',
       });
       return;
@@ -294,7 +294,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
   const selectedFeedsPreviewLabel = selectedFeeds.length === 0
     ? 'Noben feed ni izbran'
     : selectedFeeds.length === PROMOTION_FEED_OPTIONS.length
-    ? 'Vsi feedi (Naslovnica, Mali oglasi, Dogodki, Akcije)'
+    ? 'Vsi feedi (Naslovnica, Mali oglasi, Dogodki, Akcije, Blog, Novice, Imenik)'
     : selectedFeeds.map(k => PROMOTION_FEED_OPTIONS.find(o => o.key === k)?.label || k).join(', ');
 
   return (

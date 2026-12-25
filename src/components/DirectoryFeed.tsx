@@ -58,10 +58,14 @@ import {
   getDirectoryEntrySlug,
 } from '../services/directoryService';
 
+import { PromotedCrossFeedSection } from './common/PromotedCrossFeedSection';
+import type { PostDetailTarget } from '../types';
+
 interface DirectoryFeedProps {
   onOpenAdminDirectory?: () => void;
   searchQuery?: string;
   onTagClick?: (tag: string) => void;
+  onNavigatePost?: (target: PostDetailTarget) => void;
 }
 
 type DirectorySortMode = 'az' | 'za' | 'newest';
@@ -86,7 +90,7 @@ function getCategoryParamFromLocation(): string {
   return new URLSearchParams(window.location.search).get('kategorija')?.trim() || 'all';
 }
 
-export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearchQuery = '', onTagClick }: DirectoryFeedProps) {
+export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearchQuery = '', onTagClick, onNavigatePost }: DirectoryFeedProps) {
   const { currentUser } = useAuth();
   const { currentSeo } = usePageSeo('directory');
   const role = currentUser?.role || 'guest';
@@ -918,6 +922,13 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
           </div>
         </div>
       </section>
+
+      {/* Promoted posts from all categories targeting Imenik */}
+      <PromotedCrossFeedSection
+        feedSection="directory"
+        onNavigatePost={onNavigatePost}
+        onTagClick={onTagClick}
+      />
 
       {/* Featured Entries Horizontal Carousel */}
       {featuredEntries.length > 0 && (

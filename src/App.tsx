@@ -935,7 +935,12 @@ export default function App() {
               />
             )}
             {currentView === 'news' && (
-              <NewsFeed onViewChange={handleViewChange} searchQuery={searchQuery} />
+              <NewsFeed
+                onViewChange={handleViewChange}
+                searchQuery={searchQuery}
+                onNavigatePost={handleNavigatePost}
+                onTagClick={handleTagClick}
+              />
             )}
             {currentView === 'blog' && (
               <BlogFeed 
@@ -985,6 +990,7 @@ export default function App() {
                 searchQuery={searchQuery}
                 onOpenAdminDirectory={() => handleViewChange('admin')}
                 onTagClick={handleTagClick}
+                onNavigatePost={handleNavigatePost}
               />
             )}
             {currentView === 'profile' && (

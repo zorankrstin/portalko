@@ -3,7 +3,7 @@ import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
-import { MapPin, Phone } from 'lucide-react';
+import { MapPin, Phone, Search } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
 import { PromotionBadgeType, PostDetailTarget } from "../../types";
 import { getPlainTextSnippet } from "../../utils/textUtils";
@@ -527,7 +527,7 @@ export const AdPost: React.FC<AdPostProps> = ({
               onClick={handleOpenDetail}
               className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Phone className="w-3.5 h-3.5" />
+              {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
               <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
             </button>
           </div>
