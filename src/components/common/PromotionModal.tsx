@@ -10,9 +10,14 @@ import {
 } from '../../types';
 import { 
   PROMOTION_PRICING_PLANS, 
+  PROMOTION_FEED_OPTIONS,
+  getPromotionTargetSections,
+  formatPromotionFeedsLabel,
   getPromotionTimeRemaining, 
+  isPromotionCurrentlyActive,
   PromotionPricingPlan 
 } from '../../services/promotionService';
+import { PromotionFeedKey } from '../../types';
 import { useCategories, CategorySection } from '../../hooks/useCategories';
 import { useAuth } from '../../contexts/AuthContext';
 import { PromotedBadge } from '../common/PromotedBadge';
@@ -54,13 +59,12 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
   const { currentUser } = useAuth();
   const isAdminOrSuper = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
-  // Section options
-  const defaultTargetSection: PromotionTargetSection = 
+  const defaultFeedKey: PromotionFeedKey =
     item?.type === 'ad' ? 'ads' :
     item?.type === 'event' ? 'events' :
-    item?.type === 'deal' ? 'deals' : 'blog';
+    item?.type === 'deal' ? 'deals' : 'home';
 
-  const [targetSection, setTargetSection] = useState<PromotionTargetSection>(defaultTargetSection);
+  const [selectedFeeds, setSelectedFeeds] = useState<PromotionFeedKey[]>([defaultFeedKey]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('plan-7-days');
   const [customDays, setCustomDays] = useState<number>(7);
   const [useCustomExpiry, setUseCustomExpiry] = useState<boolean>(false);
@@ -69,8 +73,11 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
   const [targetCategory, setTargetCategory] = useState<string>('all');
   const [targetSubcategory, setTargetSubcategory] = useState<string>('all');
   const [isPaid, setIsPaid] = useState<boolean>(true);
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'flik' | 'invoice' | 'admin_waived'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'flik' | 'invoice' | 'admin_waived'>(
+    isAdminOrSuper ? 'admin_waived' : 'card'
+  );
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [confirmRemove, setConfirmRemove] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   // Stripe card form state
@@ -81,29 +88,41 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
   const [isProcessingStripe, setIsProcessingStripe] = useState(false);
   const [stripeSuccessNote, setStripeSuccessNote] = useState('');
 
-  // Categories for the chosen targetSection
-  const categorySectionKey: CategorySection | undefined = 
-    targetSection === 'all' ? undefined : (targetSection as CategorySection);
+  // Only allow category/subcategory scoping when exactly 1 non-home feed is chosen
+  const canScopeCategory = selectedFeeds.length === 1 && selectedFeeds[0] !== 'home';
+  const categorySectionKey: CategorySection | undefined =
+    canScopeCategory ? (selectedFeeds[0] as CategorySection) : undefined;
   const { categories } = useCategories(categorySectionKey);
 
   // Initialize state when modal opens or item changes
   useEffect(() => {
     if (isOpen && item) {
       const existingPromo = item.promotion;
-      const initialSection = existingPromo?.targetSection || (
+      const fallbackFeed: PromotionFeedKey =
         item.type === 'ad' ? 'ads' :
         item.type === 'event' ? 'events' :
-        item.type === 'deal' ? 'deals' : 'blog'
-      );
-      setTargetSection(initialSection);
+        item.type === 'deal' ? 'deals' : 'home';
+
+      let initialFeeds: PromotionFeedKey[] = [fallbackFeed];
+      if (existingPromo) {
+        const parsed = getPromotionTargetSections(existingPromo).filter(
+          (f): f is PromotionFeedKey => f === 'home' || f === 'ads' || f === 'events' || f === 'deals'
+        );
+        if (parsed.length > 0) {
+          initialFeeds = parsed;
+        }
+      }
+
+      setSelectedFeeds(initialFeeds);
       setBadgeType(existingPromo?.badgeType || (item.type === 'ad' ? 'OGLAS' : 'PROMO'));
-      setTargetCategory(existingPromo?.targetCategory || item.category || 'all');
-      setTargetSubcategory(existingPromo?.targetSubcategory || item.subcategory || 'all');
+      setTargetCategory(existingPromo?.targetCategory || 'all');
+      setTargetSubcategory(existingPromo?.targetSubcategory || 'all');
       setIsPaid(existingPromo?.isPaid ?? true);
+      setPaymentMethod(isAdminOrSuper ? 'admin_waived' : 'card');
+      setConfirmRemove(false);
 
       if (existingPromo?.promotedUntil) {
         setUseCustomExpiry(true);
-        // format to YYYY-MM-DD
         const d = new Date(existingPromo.promotedUntil);
         if (!isNaN(d.getTime())) {
           setCustomExpiryDate(d.toISOString().split('T')[0]);
@@ -117,7 +136,20 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
       setFeedback(null);
       setStripeSuccessNote('');
     }
-  }, [isOpen, item]);
+  }, [isOpen, item, isAdminOrSuper]);
+
+  const toggleFeedSelection = (feedKey: PromotionFeedKey) => {
+    setSelectedFeeds(prev => {
+      const next = prev.includes(feedKey)
+        ? prev.filter(k => k !== feedKey)
+        : [...prev, feedKey];
+      if (next.length !== 1 || next[0] === 'home') {
+        setTargetCategory('all');
+        setTargetSubcategory('all');
+      }
+      return next;
+    });
+  };
 
   // Handle selected plan change
   const selectedPlan = PROMOTION_PRICING_PLANS.find(p => p.id === selectedPlanId) || PROMOTION_PRICING_PLANS[1];
@@ -141,9 +173,19 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
   const handleSave = async () => {
     if (!item) return;
+    if (selectedFeeds.length === 0) {
+      setFeedback({
+        message: 'Izberite vsaj en feed (Naslovnica, Mali oglasi, Dogodki ali Akcije), kjer naj bo objava izpostavljena.',
+        type: 'error',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     setFeedback(null);
 
+    const primarySection: PromotionTargetSection =
+      selectedFeeds.length === PROMOTION_FEED_OPTIONS.length ? 'all' : selectedFeeds[0];
     const price = paymentMethod === 'admin_waived' ? 0 : selectedPlan.priceEur;
 
     // If paying via card (Stripe) and not already marked as paid
@@ -157,7 +199,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
           itemTitle: item.title,
           planId: selectedPlan.id,
           badgeType,
-          targetSection,
+          targetSection: primarySection,
           userEmail: currentUser?.email,
           userId: currentUser?.id,
         });
@@ -189,12 +231,13 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
     const config: PromotionConfig = {
       isPromoted: true,
       promotedUntil: expiryISO,
-      targetSection,
-      ...(targetCategory && targetCategory !== 'all' ? { targetCategory } : {}),
-      ...(targetSubcategory && targetSubcategory !== 'all' ? { targetSubcategory } : {}),
+      targetSection: primarySection,
+      targetSections: selectedFeeds,
+      ...(canScopeCategory && targetCategory && targetCategory !== 'all' ? { targetCategory } : {}),
+      ...(canScopeCategory && targetSubcategory && targetSubcategory !== 'all' ? { targetSubcategory } : {}),
       badgeType,
       paidAmount: price,
-      isPaid: true,
+      isPaid: paymentMethod === 'admin_waived' ? true : isPaid,
       promotedAt: new Date().toISOString(),
       assignedBy: currentUser?.name || 'Administrator',
       assignedById: currentUser?.id,
@@ -203,30 +246,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
     try {
       await onSavePromotion(item.id, item.type, config);
       setFeedback({
-        message: `Objava je uspešno označena kot izpostavljena (${badgeType}) na vrhu seznama!`,
-        type: 'success',
-      });
-      setTimeout(() => {
-        setIsSubmitting(false);
-        onClose();
-      }, 1400);
-    } catch (err: any) {
-      setIsSubmitting(false);
-      setFeedback({
-        message: err.message || 'Napaka pri shranjevanju promocije.',
-        type: 'error',
-      });
-    }
-  };
-
-  const handleRemove = async () => {
-    if (!item || !onRemovePromotion) return;
-    if (!window.confirm('Ali res želite preklicati izpostavitev te objave?')) return;
-    setIsSubmitting(true);
-    try {
-      await onRemovePromotion(item.id, item.type);
-      setFeedback({
-        message: 'Izpostavitev je bila uspešno odstranjena.',
+        message: `Objava je uspešno izpostavljena (${badgeType}) na vrhu: ${formatPromotionFeedsLabel(config)}!`,
         type: 'success',
       });
       setTimeout(() => {
@@ -236,14 +256,46 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
     } catch (err: any) {
       setIsSubmitting(false);
       setFeedback({
-        message: err.message || 'Napaka pri odstranjevanju promocije.',
+        message: err?.message || 'Napaka pri shranjevanju promocije.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!item || !onRemovePromotion) return;
+    if (!confirmRemove) {
+      setConfirmRemove(true);
+      return;
+    }
+    setIsSubmitting(true);
+    setConfirmRemove(false);
+    try {
+      await onRemovePromotion(item.id, item.type);
+      setFeedback({
+        message: 'Izpostavitev je bila uspešno odstranjena.',
+        type: 'success',
+      });
+      setTimeout(() => {
+        setIsSubmitting(false);
+        onClose();
+      }, 1000);
+    } catch (err: any) {
+      setIsSubmitting(false);
+      setFeedback({
+        message: err?.message || 'Napaka pri odstranjevanju promocije.',
         type: 'error',
       });
     }
   };
 
   const currentPromoStatus = getPromotionTimeRemaining(item.promotion?.promotedUntil || item.promotedUntil);
-  const isCurrentlyActive = item.isPromoted && !currentPromoStatus.isExpired;
+  const isCurrentlyActive = isPromotionCurrentlyActive(item.promotion, item.isPromoted, item.promotedUntil);
+  const selectedFeedsPreviewLabel = selectedFeeds.length === 0
+    ? 'Noben feed ni izbran'
+    : selectedFeeds.length === PROMOTION_FEED_OPTIONS.length
+    ? 'Vsi feedi (Naslovnica, Mali oglasi, Dogodki, Akcije)'
+    : selectedFeeds.map(k => PROMOTION_FEED_OPTIONS.find(o => o.key === k)?.label || k).join(', ');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
@@ -293,27 +345,46 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
 
           {/* Current Status if already promoted */}
           {isCurrentlyActive && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <PromotedBadge type={item.promotion?.badgeType || item.promotionBadgeType || 'PROMO'} size="md" />
-                <div>
+                <div className="min-w-0">
                   <span className="font-bold text-on-surface text-xs block">Objava je trenutno aktivno izpostavljena</span>
-                  <span className="text-[11px] text-outline">
+                  <span className="text-[11px] text-outline block">
                     Veljavnost: <strong className="text-on-surface">{currentPromoStatus.text}</strong>
                     {item.promotion?.promotedUntil && ` (do ${new Date(item.promotion.promotedUntil).toLocaleDateString('sl-SI')})`}
+                  </span>
+                  <span className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold block">
+                    Feedi: {formatPromotionFeedsLabel(item.promotion)}
                   </span>
                 </div>
               </div>
               {isAdminOrSuper && onRemovePromotion && (
-                <button
-                  type="button"
-                  onClick={handleRemove}
-                  disabled={isSubmitting}
-                  className="px-2.5 py-1 text-xs text-error hover:bg-error/10 border border-error/30 rounded-lg font-bold transition-colors flex items-center gap-1 cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Prekliči</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {confirmRemove && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemove(false)}
+                      disabled={isSubmitting}
+                      className="px-2 py-1 text-xs text-outline hover:text-on-surface hover:bg-surface-container rounded-lg font-semibold cursor-pointer"
+                    >
+                      Ne
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleRemove}
+                    disabled={isSubmitting}
+                    className={`px-2.5 py-1 text-xs rounded-lg font-bold transition-colors flex items-center gap-1 cursor-pointer shrink-0 ${
+                      confirmRemove
+                        ? 'bg-error text-white border border-error'
+                        : 'text-error hover:bg-error/10 border border-error/30'
+                    }`}
+                  >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                    <span>{confirmRemove ? 'Potrdi preklic' : 'Prekliči'}</span>
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -376,79 +447,125 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
             </div>
           </div>
 
-          {/* 2. Target Section & Category / Subcategory */}
+          {/* 2. Multi-Feed Selection & Optional Category Scoping */}
           <div className="space-y-3 bg-surface-container-low/50 p-3.5 rounded-xl border border-surface-container">
-            <span className="font-bold text-on-surface block text-xs flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
-              <span>2. Ciljanje prikaza (Glavni razdelek, Kategorija, Podkategorija)</span>
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Target Section */}
-              <div>
-                <label htmlFor="promo-target-section" className="text-[11px] font-semibold text-outline block mb-1">Glavni razdelek:</label>
-                <select
-                  id="promo-target-section"
-                  value={targetSection}
-                  onChange={(e) => {
-                    const sec = e.target.value as PromotionTargetSection;
-                    setTargetSection(sec);
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-bold text-on-surface text-xs flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-primary" aria-hidden="true" />
+                <span>2. Izberite feede za prikaz na vrhu (izberete lahko enega ali več)</span>
+              </span>
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFeeds(PROMOTION_FEED_OPTIONS.map(o => o.key));
                     setTargetCategory('all');
                     setTargetSubcategory('all');
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container text-xs text-on-surface font-medium focus:border-primary focus:outline-none cursor-pointer"
+                  className="text-primary font-semibold hover:underline cursor-pointer"
                 >
-                  <option value="all">Vsi razdelki (Maksimalen doseg)</option>
-                  <option value="ads">Mali oglasi</option>
-                  <option value="events">Dogodki</option>
-                  <option value="deals">Ugodnosti</option>
-                  <option value="blog">Blog &amp; Novice</option>
-                </select>
-              </div>
-
-              {/* Target Category */}
-              <div>
-                <label htmlFor="promo-target-category" className="text-[11px] font-semibold text-outline block mb-1">Ciljna kategorija:</label>
-                <select
-                  id="promo-target-category"
-                  value={targetCategory}
-                  onChange={(e) => {
-                    setTargetCategory(e.target.value);
+                  Izberi vse
+                </button>
+                <span className="text-outline">•</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFeeds([defaultFeedKey]);
+                    setTargetCategory('all');
                     setTargetSubcategory('all');
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container text-xs text-on-surface font-medium focus:border-primary focus:outline-none cursor-pointer"
+                  className="text-outline font-semibold hover:text-on-surface hover:underline cursor-pointer"
                 >
-                  <option value="all">Vse kategorije v razdelku</option>
-                  {categories.map(cat => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Target Subcategory */}
-              <div>
-                <label htmlFor="promo-target-subcategory" className="text-[11px] font-semibold text-outline block mb-1">Ciljna podkategorija:</label>
-                <select
-                  id="promo-target-subcategory"
-                  value={targetSubcategory}
-                  onChange={(e) => setTargetSubcategory(e.target.value)}
-                  disabled={!activeCategoryObj || !activeCategoryObj.subcategories || activeCategoryObj.subcategories.length === 0}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container text-xs text-on-surface font-medium focus:border-primary focus:outline-none cursor-pointer disabled:opacity-50"
-                >
-                  <option value="all">Vse podkategorije</option>
-                  {activeCategoryObj?.subcategories?.map(sub => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.name}
-                    </option>
-                  ))}
-                </select>
+                  Samo privzeti
+                </button>
               </div>
             </div>
-            <p className="text-[11px] text-outline">
-              Objava se bo uvrstila na <strong>1. mesto</strong> v vseh izbranih pogledih in filtriranjih.
-            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {PROMOTION_FEED_OPTIONS.map((feed) => {
+                const isChecked = selectedFeeds.includes(feed.key);
+                return (
+                  <label
+                    key={feed.key}
+                    className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                      isChecked
+                        ? 'border-primary bg-primary/10 shadow-xs'
+                        : 'border-surface-container bg-surface-container-lowest hover:border-surface-container-high'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleFeedSelection(feed.key)}
+                      className="mt-0.5 w-4 h-4 accent-primary rounded cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-bold text-xs text-on-surface block">{feed.label}</span>
+                      <span className="text-[11px] text-outline block leading-snug">{feed.description}</span>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            {selectedFeeds.length === 0 && (
+              <p className="text-[11px] font-semibold text-error flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Izberite vsaj en feed za prikaz promocije.</span>
+              </p>
+            )}
+
+            {canScopeCategory ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-surface-container/70">
+                <div>
+                  <label htmlFor="promo-target-category" className="text-[11px] font-semibold text-outline block mb-1">
+                    Ciljna kategorija (neobvezno):
+                  </label>
+                  <select
+                    id="promo-target-category"
+                    value={targetCategory}
+                    onChange={(e) => {
+                      setTargetCategory(e.target.value);
+                      setTargetSubcategory('all');
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container text-xs text-on-surface font-medium focus:border-primary focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">Vse kategorije v izbranem feedu</option>
+                    {categories.map(cat => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="promo-target-subcategory" className="text-[11px] font-semibold text-outline block mb-1">
+                    Ciljna podkategorija (neobvezno):
+                  </label>
+                  <select
+                    id="promo-target-subcategory"
+                    value={targetSubcategory}
+                    onChange={(e) => setTargetSubcategory(e.target.value)}
+                    disabled={!activeCategoryObj || !activeCategoryObj.subcategories || activeCategoryObj.subcategories.length === 0}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container text-xs text-on-surface font-medium focus:border-primary focus:outline-none cursor-pointer disabled:opacity-50"
+                  >
+                    <option value="all">Vse podkategorije</option>
+                    {activeCategoryObj?.subcategories?.map(sub => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              selectedFeeds.length > 0 && (
+                <p className="text-[11px] text-outline">
+                  Objava bo prikazana na <strong>vrhu vseh izbranih feedov</strong> ({selectedFeedsPreviewLabel}), ne glede na filter kategorij.
+                </p>
+              )
+            )}
           </div>
 
           {/* 3. Duration & Expiry Date (Tarifni paket ali Poljuben datum) */}
@@ -699,9 +816,9 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
               <div className="min-w-0 flex-1">
                 <span className="font-bold text-xs text-on-surface truncate block">{item.title}</span>
                 <span className="text-[10px] text-outline">
-                  Ciljanje: {targetSection === 'all' ? 'Vsi razdelki' : targetSection} 
-                  {targetCategory !== 'all' ? ` • Kategorija: ${activeCategoryObj?.name || targetCategory}` : ''}
-                  {targetSubcategory !== 'all' ? ` • Podkategorija: ${targetSubcategory}` : ''}
+                  Feedi: {selectedFeedsPreviewLabel}
+                  {canScopeCategory && targetCategory !== 'all' ? ` • Kategorija: ${activeCategoryObj?.name || targetCategory}` : ''}
+                  {canScopeCategory && targetSubcategory !== 'all' ? ` • Podkategorija: ${targetSubcategory}` : ''}
                 </span>
               </div>
               <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded shrink-0">
@@ -726,7 +843,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
             <button
               type="button"
               onClick={handleSave}
-              disabled={isSubmitting || isProcessingStripe}
+              disabled={isSubmitting || isProcessingStripe || selectedFeeds.length === 0}
               className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-amber-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50"
             >
               {isProcessingStripe ? (

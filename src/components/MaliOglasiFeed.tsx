@@ -4,14 +4,17 @@ import { BookmarkButton } from "./BookmarkButton";
 import { ReportButton } from "./ReportButton";
 import { Search, ChevronDown, PlusCircle, Star, Phone, MapPin, Building2, Car, Sparkles, ShoppingBag, Tag, Layers, Globe, Filter, X } from 'lucide-react';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
-import { subscribeToAds, FirestoreAd } from '../services/firestoreService';
+import { subscribeToAds, subscribeToPosts, subscribeToEvents, FirestoreAd, FirestorePost, FirestoreEvent } from '../services/firestoreService';
 import { ComposeModal } from './ComposeModal';
 import { INITIAL_ADS, MockAdItem } from '../data/mockFeedData';
 import { PostDetailTarget } from '../types';
 import { useCategories } from '../hooks/useCategories';
 import { SLOVENIA_REGIONS, POPULAR_SLOVENIA_TOWNS } from '../services/categoryService';
 import { PromotedBadge } from './common/PromotedBadge';
-import { isItemActivelyPromoted } from '../services/promotionService';
+import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
+import { FirestorePostCard } from './posts/FirestorePostCard';
+import { EventPost } from './posts/EventPost';
+import { resolveEventDisplayDate } from '../utils/dateUtils';
 import { AdsCategoryLocationFilter } from './ads/AdsCategoryLocationFilter';
 import { slugify, buildTagUrl, navigateApp } from '../utils/urlUtils';
 import { parseTags } from '../utils/tagUtils';
@@ -327,6 +330,8 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
+  const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
+  const [firestoreEvents, setFirestoreEvents] = useState<FirestoreEvent[]>([]);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   
   // Filtering states
@@ -348,10 +353,20 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
   }, []);
 
   useEffect(() => {
-    const unsub = subscribeToAds((ads) => {
+    const unsubAds = subscribeToAds((ads) => {
       setFirestoreAds(ads);
     });
-    return () => unsub();
+    const unsubPosts = subscribeToPosts((posts) => {
+      setFirestorePosts(posts);
+    });
+    const unsubEvents = subscribeToEvents((events) => {
+      setFirestoreEvents(events);
+    });
+    return () => {
+      unsubAds();
+      unsubPosts();
+      unsubEvents();
+    };
   }, []);
 
   // Find currently active category object
@@ -534,18 +549,45 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
     });
   }, [firestoreAds, searchQuery, selectedCategory, activeCategoryObj, selectedSubcategory, selectedSubcatObj, selectedTertiaryCategory, selectedRegion, selectedSeller]);
 
-  // Unified items
-  type UnifiedAd = { type: 'firestore'; data: FirestoreAd };
+  // Unified items (native ads + cross-feed promoted posts/events pinned to 'ads')
+  type UnifiedAd =
+    | { type: 'firestore'; data: FirestoreAd }
+    | { type: 'promo_post'; data: FirestorePost }
+    | { type: 'promo_event'; data: FirestoreEvent };
 
   const allAds: UnifiedAd[] = useMemo(() => {
-    return filteredFirestore.map(a => ({ type: 'firestore' as const, data: a }));
-  }, [filteredFirestore]);
+    const items: UnifiedAd[] = filteredFirestore.map(a => ({ type: 'firestore' as const, data: a }));
+    const seenIds = new Set(filteredFirestore.map(a => a.id));
+
+    firestorePosts.forEach(post => {
+      if (post.status === 'osnutek' || post.status === 'rejected') return;
+      if (seenIds.has(post.id)) return;
+      if (isItemPromotedInSection(post, 'ads')) {
+        seenIds.add(post.id);
+        items.push({ type: 'promo_post', data: post });
+      }
+    });
+
+    firestoreEvents.forEach(ev => {
+      if (ev.status === 'rejected') return;
+      if (seenIds.has(ev.id)) return;
+      if (isItemPromotedInSection(ev, 'ads')) {
+        seenIds.add(ev.id);
+        items.push({ type: 'promo_event', data: ev });
+      }
+    });
+
+    return items;
+  }, [filteredFirestore, firestorePosts, firestoreEvents]);
 
   // Helper to check promotion status
   const checkAdPromoted = (item: UnifiedAd): boolean => {
+    if (item.type === 'promo_post' || item.type === 'promo_event') {
+      return true;
+    }
     const ad = item.data;
     if (ad.promotion) {
-      return isItemActivelyPromoted(ad.promotion, 'mali-oglasi', selectedCategory, selectedSubcategory);
+      return isItemPromotedInSection(ad, 'ads', selectedCategory, selectedSubcategory);
     }
     if (ad.isPromoted) {
       if (ad.promotedUntil) {
@@ -565,15 +607,19 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
 
       if (aPromoted && !bPromoted) return -1;
       if (!aPromoted && bPromoted) return 1;
+      if (aPromoted && bPromoted) {
+        const promoCmp = comparePromotedItems(a.data as any, b.data as any);
+        if (promoCmp !== 0) return promoCmp;
+      }
 
       // If both or neither are promoted, sort according to selected option
       if (sortOption === 'price-asc') {
-        const priceA = parseFloat((a.data.price || '').replace(/[^0-9.]/g, '')) || 0;
-        const priceB = parseFloat((b.data.price || '').replace(/[^0-9.]/g, '')) || 0;
+        const priceA = parseFloat((String((a.data as any).price || '')).replace(/[^0-9.]/g, '')) || 0;
+        const priceB = parseFloat((String((b.data as any).price || '')).replace(/[^0-9.]/g, '')) || 0;
         return priceA - priceB;
       } else if (sortOption === 'price-desc') {
-        const priceA = parseFloat((a.data.price || '').replace(/[^0-9.]/g, '')) || 0;
-        const priceB = parseFloat((b.data.price || '').replace(/[^0-9.]/g, '')) || 0;
+        const priceA = parseFloat((String((a.data as any).price || '')).replace(/[^0-9.]/g, '')) || 0;
+        const priceB = parseFloat((String((b.data as any).price || '')).replace(/[^0-9.]/g, '')) || 0;
         return priceB - priceA;
       }
       return 0;
@@ -672,6 +718,63 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
           </div>
         ) : (
           visibleAds.map((item, idx) => {
+            if (item.type === 'promo_post') {
+              return (
+                <div key={`promo-post-in-ads-${item.data.id}-${idx}`} className={getFeedCardAnimationClass(idx, PAGE_SIZE)}>
+                  <FirestorePostCard
+                    post={item.data}
+                    feedSection="ads"
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
+            if (item.type === 'promo_event') {
+              const ev = item.data;
+              const resolvedDate = resolveEventDisplayDate(ev);
+              const rawName = (ev.authorName || (ev as any).organizer || '').trim() || 'Organizator';
+              const resolvedAvatar = resolveUserUploadedAvatar(ev.authorAvatar, ev.authorId, rawName, users);
+              return (
+                <div key={`promo-event-in-ads-${ev.id}-${idx}`} className={getFeedCardAnimationClass(idx, PAGE_SIZE)}>
+                  <EventPost
+                    id={ev.id}
+                    title={ev.title}
+                    organizer={rawName}
+                    authorName={rawName}
+                    authorId={ev.authorId}
+                    authorAvatar={resolvedAvatar}
+                    authorRole={ev.authorRole}
+                    category={ev.category}
+                    categoryName={ev.categoryName || ev.category || 'Dogodek'}
+                    location={resolvedDate.location || ev.location || ev.region || 'Slovenija'}
+                    region={ev.region}
+                    date={resolvedDate.dateInfo.fullDate}
+                    eventTime={resolvedDate.eventTime || ev.eventTime}
+                    eventDates={ev.eventDates}
+                    eventSchedule={ev.eventSchedule}
+                    month={resolvedDate.dateInfo.month}
+                    day={resolvedDate.dateInfo.day}
+                    price={ev.price || 'Vstop prost'}
+                    ticketUrl={ev.ticketUrl}
+                    description={ev.description}
+                    image={ev.imageUrl}
+                    interestedCount={ev.interestedCount}
+                    likesCount={ev.likesCount || 0}
+                    tags={ev.tags}
+                    isPromoted={true}
+                    promotionBadgeType={ev.promotionBadgeType || ev.promotion?.badgeType || 'PROMO'}
+                    embedCode={(ev as any).embedCode}
+                    externalUrl={(ev as any).externalUrl}
+                    isExternalEmbed={(ev as any).isExternalEmbed}
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
             const ad = item.data;
             const isPromoted = checkAdPromoted(item);
             const badgeType = ad.promotionBadgeType || ad.promotion?.badgeType || 'PROMO';

@@ -72,14 +72,16 @@ export interface ReportModalTarget {
 }
 
 // ---------------- PROMOTION & FEATURED POST TYPES ----------------
-export type PromotionTargetSection = 'all' | 'ads' | 'events' | 'blog' | 'deals' | 'ugodnosti' | 'dogodki' | 'mali-oglasi' | 'oglasi' | 'novice';
+export type PromotionFeedKey = 'home' | 'ads' | 'events' | 'deals';
+export type PromotionTargetSection = 'all' | 'home' | 'ads' | 'events' | 'blog' | 'deals' | 'akcije' | 'ugodnosti' | 'dogodki' | 'mali-oglasi' | 'oglasi' | 'novice';
 export type PromotionBadgeType = 'PROMO' | 'OGLAS';
 
 export interface PromotionConfig {
   isPromoted: boolean;
   promotedUntil?: string; // ISO date string (expiry date)
   targetSection: PromotionTargetSection;
-  targetCategory?: string; // category id or 'all'
+  targetSections?: PromotionTargetSection[]; // Multi-feed targeting (e.g. ['home', 'ads', 'events', 'deals'])
+  targetCategory?: string; // category id or 'all' (used only when targeting a single non-home section)
   targetSubcategory?: string; // subcategory id or 'all'
   badgeType: PromotionBadgeType;
   paidAmount?: number; // EUR paid

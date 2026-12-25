@@ -75,7 +75,8 @@ export function getPlainTextSnippet(htmlOrText?: string): string {
 export function getCleanHtml(html?: string): string {
   if (!html || typeof html !== 'string') return '';
   let content = html;
-  if (content.includes('&lt;') && content.includes('&gt;')) {
+  const hasRealHtmlTags = /<\/?[a-z][a-z0-9]*(?:\s[^>]*)?>/i.test(content);
+  if (!hasRealHtmlTags && content.includes('&lt;') && content.includes('&gt;')) {
     try {
       const parser = new DOMParser();
       const doc = parser.parseFromString(content, 'text/html');

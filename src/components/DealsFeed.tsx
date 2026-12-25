@@ -55,7 +55,15 @@ import { ReportButton } from './ReportButton';
 import { LikeButton } from './LikeButton';
 import { LoginModal } from './LoginModal';
 import { useAuth } from '../contexts/AuthContext';
-import { subscribeToPosts, createPostInFirestore } from '../services/firestoreService';
+import {
+  subscribeToPosts,
+  subscribeToAds,
+  subscribeToEvents,
+  createPostInFirestore,
+  FirestorePost,
+  FirestoreAd,
+  FirestoreEvent,
+} from '../services/firestoreService';
 import { PostDetailTarget } from '../types';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
@@ -66,8 +74,12 @@ import { useCategories } from '../hooks/useCategories';
 import { SLOVENIA_REGIONS, POPULAR_SLOVENIA_TOWNS } from '../services/categoryService';
 import { PromotedBadge } from './common/PromotedBadge';
 import { UserDisplayName } from './common/UserDisplayName';
-import { isItemActivelyPromoted } from '../services/promotionService';
+import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
 import { PromotionConfig, PromotionBadgeType } from '../types';
+import { FirestorePostCard } from './posts/FirestorePostCard';
+import { AdPost } from './posts/AdPost';
+import { EventPost } from './posts/EventPost';
+import { resolveEventDisplayDate, formatSlovenianDate } from '../utils/dateUtils';
 import { DealsCategoryLocationFilter } from './deals/DealsCategoryLocationFilter';
 import { canUserPostContentType } from '../utils/permissionUtils';
 import { usePageSeo } from '../services/seoSettingsService';
@@ -234,11 +246,25 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
     }
   };
 
-  // Subscribe to Firestore for real community deals
+  // Cross-feed promoted posts/ads/events targeted at Akcije ('deals')
+  const [otherFirestorePosts, setOtherFirestorePosts] = useState<FirestorePost[]>([]);
+  const [otherFirestoreAds, setOtherFirestoreAds] = useState<FirestoreAd[]>([]);
+  const [otherFirestoreEvents, setOtherFirestoreEvents] = useState<FirestoreEvent[]>([]);
+
+  // Subscribe to Firestore for real community deals & cross-feed promotions
   useEffect(() => {
-    const unsub = subscribeToPosts((posts) => {
+    const isDealDoc = (p: FirestorePost) =>
+      p.category === 'deal' ||
+      p.category === 'ugodnosti' ||
+      p.category?.startsWith('deal') ||
+      p.categoryName === 'Ugodnosti' ||
+      p.categoryName === 'Ugodnost' ||
+      p.id.startsWith('deal-') ||
+      p.id.startsWith('hero-bento-');
+
+    const unsubPosts = subscribeToPosts((posts) => {
       const dealPosts = posts
-        .filter(p => p.category === 'deal' || p.category === 'ugodnosti' || p.category?.startsWith('deal') || p.categoryName === 'Ugodnosti' || p.categoryName === 'Ugodnost' || p.id.startsWith('deal-') || p.id.startsWith('hero-bento-'))
+        .filter(isDealDoc)
         .map(p => ({
           id: p.id,
           title: p.title.replace(/^\[Ugodnost\]\s*/i, ''),
@@ -284,9 +310,17 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
           promotion: p.promotion,
         }));
       setUserDeals(dealPosts);
+      setOtherFirestorePosts(posts.filter(p => !isDealDoc(p)));
     });
 
-    return () => unsub();
+    const unsubAds = subscribeToAds((ads) => setOtherFirestoreAds(ads));
+    const unsubEvents = subscribeToEvents((events) => setOtherFirestoreEvents(events));
+
+    return () => {
+      unsubPosts();
+      unsubAds();
+      unsubEvents();
+    };
   }, []);
 
   const handleCopy = (code: string, id: string) => {
@@ -517,7 +551,7 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
       // Helper to check promotion status
       const checkDealPromoted = (deal: any): boolean => {
         if (deal.promotion) {
-          return isItemActivelyPromoted(deal.promotion, 'ugodnosti', selectedCategory, selectedSubcategory);
+          return isItemPromotedInSection(deal, 'deals', selectedCategory, selectedSubcategory);
         }
         if (deal.isPromoted) {
           if (deal.promotedUntil) {
@@ -533,6 +567,10 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
 
       if (aPromoted && !bPromoted) return -1;
       if (!aPromoted && bPromoted) return 1;
+      if (aPromoted && bPromoted) {
+        const promoCmp = comparePromotedItems(a as any, b as any);
+        if (promoCmp !== 0) return promoCmp;
+      }
 
       if (sortOption === 'highest_discount') {
         const numA = parseInt(a.discount.replace(/[^0-9]/g, '')) || 0;
@@ -552,11 +590,85 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
     });
   }, [combinedDeals, searchQuery, localSearch, selectedStatus, selectedCategory, selectedSubcategory, selectedTertiaryCategory, activeCategoryObj, selectedRegion, selectedType, sortOption, votesMap]);
 
+  // Unified items: cross-feed promoted posts/ads/events targeted to Akcije ('deals') appear on top
+  type UnifiedDealFeedItem =
+    | { type: 'deal'; data: DealItem }
+    | { type: 'promo_post'; data: FirestorePost }
+    | { type: 'promo_ad'; data: FirestoreAd }
+    | { type: 'promo_event'; data: FirestoreEvent };
+
+  const unifiedFeedItems: UnifiedDealFeedItem[] = useMemo(() => {
+    const dealIds = new Set(filteredDeals.map(d => d.id));
+    const crossFeedPromoted: Array<{
+      item: UnifiedDealFeedItem;
+      promoRef: { promotion?: PromotionConfig; createdAt?: string };
+    }> = [];
+
+    otherFirestorePosts.forEach(p => {
+      if (p.status === 'osnutek' || p.status === 'rejected') return;
+      if (dealIds.has(p.id)) return;
+      if (isItemPromotedInSection(p, 'deals')) {
+        dealIds.add(p.id);
+        crossFeedPromoted.push({
+          item: { type: 'promo_post', data: p },
+          promoRef: p,
+        });
+      }
+    });
+
+    otherFirestoreAds.forEach(ad => {
+      if (ad.status === 'rejected' || ad.status === 'sold' || ad.status === 'closed') return;
+      if (dealIds.has(ad.id)) return;
+      if (isItemPromotedInSection(ad, 'deals')) {
+        dealIds.add(ad.id);
+        crossFeedPromoted.push({
+          item: { type: 'promo_ad', data: ad },
+          promoRef: ad,
+        });
+      }
+    });
+
+    otherFirestoreEvents.forEach(ev => {
+      if (ev.status === 'rejected') return;
+      if (dealIds.has(ev.id)) return;
+      if (isItemPromotedInSection(ev, 'deals')) {
+        dealIds.add(ev.id);
+        crossFeedPromoted.push({
+          item: { type: 'promo_event', data: ev },
+          promoRef: ev,
+        });
+      }
+    });
+
+    crossFeedPromoted.sort((a, b) => comparePromotedItems(a.promoRef, b.promoRef));
+
+    const nativePromoted: UnifiedDealFeedItem[] = [];
+    const nativeRegular: UnifiedDealFeedItem[] = [];
+
+    filteredDeals.forEach(d => {
+      const isProm = (d as any).promotion
+        ? isItemPromotedInSection(d as any, 'deals', selectedCategory, selectedSubcategory)
+        : Boolean((d as any).isPromoted && (!(d as any).promotedUntil || new Date((d as any).promotedUntil).getTime() > Date.now()));
+      if (isProm) {
+        nativePromoted.push({ type: 'deal', data: d });
+      } else {
+        nativeRegular.push({ type: 'deal', data: d });
+      }
+    });
+
+    return [
+      ...crossFeedPromoted.map(x => x.item),
+      ...nativePromoted,
+      ...nativeRegular,
+    ];
+  }, [filteredDeals, otherFirestorePosts, otherFirestoreAds, otherFirestoreEvents, selectedCategory, selectedSubcategory]);
+
   // Pagination (10 items per page)
   const PAGE_SIZE = 10;
   const currentLimit = page * PAGE_SIZE;
+  const visibleFeedItems = unifiedFeedItems.slice(0, currentLimit);
   const visibleDeals = filteredDeals.slice(0, currentLimit);
-  const hasMore = currentLimit < filteredDeals.length;
+  const hasMore = currentLimit < unifiedFeedItems.length;
 
   const handleLoadMore = () => {
     setIsLoadingMore(true);
@@ -1093,8 +1205,8 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
           </div>
         </div>
 
-        {/* List of Deals with Photos */}
-        {visibleDeals.length === 0 ? (
+        {/* List of Deals with Photos (+ Cross-feed promoted posts on top) */}
+        {visibleFeedItems.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50 flex flex-col items-center gap-2">
             <Percent className="w-8 h-8 text-outline/50" />
             <p className="font-headline-sm text-base font-bold text-on-surface">Ni najdenih ugodnosti</p>
@@ -1109,29 +1221,123 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
             </button>
           </div>
         ) : (
-          visibleDeals.map((deal, idx) => (
-            <DealFeedCard
-              key={`deal-${deal.id}-${idx}`}
-              deal={deal}
-              idx={idx}
-              pageSize={PAGE_SIZE}
-              currentVotes={votesMap[deal.id] ?? deal.votes}
-              isCopied={copiedCodeId === deal.id}
-              selectedCategory={selectedCategory}
-              selectedSubcategory={selectedSubcategory}
-              onCopyCode={handleCopy}
-              onNavigatePost={onNavigatePost}
-              onTagClick={onTagClick}
-            />
-          ))
+          visibleFeedItems.map((item, idx) => {
+            if (item.type === 'promo_post') {
+              return (
+                <div key={`promo-post-in-deals-${item.data.id}-${idx}`} className={getFeedCardAnimationClass(idx, PAGE_SIZE)}>
+                  <FirestorePostCard
+                    post={item.data}
+                    feedSection="deals"
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+            if (item.type === 'promo_ad') {
+              const ad = item.data;
+              return (
+                <div key={`promo-ad-in-deals-${ad.id}-${idx}`} className={getFeedCardAnimationClass(idx, PAGE_SIZE)}>
+                  <AdPost
+                    id={ad.id}
+                    title={ad.title}
+                    price={ad.price}
+                    author={ad.authorName}
+                    authorId={ad.authorId}
+                    authorAvatar={ad.authorAvatar}
+                    authorRole={ad.authorRole}
+                    authorInitials={(ad.authorName || 'A').slice(0, 2).toUpperCase()}
+                    location={ad.location || 'Slovenija'}
+                    date={formatSlovenianDate(ad.createdAt) || (ad as any).date || 'Ravno objavljeno'}
+                    description={ad.description}
+                    categoryName={ad.categoryName || ad.category || 'Mali oglas'}
+                    category="oglasi"
+                    image={ad.imageUrl}
+                    likesCount={ad.likesCount || 0}
+                    tags={ad.tags}
+                    isPromoted={true}
+                    promotionBadgeType={ad.promotionBadgeType || ad.promotion?.badgeType || 'PROMO'}
+                    isExternalEmbed={ad.isExternalEmbed}
+                    externalUrl={ad.externalUrl}
+                    embedCode={ad.embedCode}
+                    sourceName={ad.sourceName}
+                    sourceDomain={ad.sourceDomain}
+                    sourceFavicon={ad.sourceFavicon}
+                    fetchedAt={ad.fetchedAt}
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+            if (item.type === 'promo_event') {
+              const ev = item.data;
+              const resolvedDate = resolveEventDisplayDate(ev);
+              const rawName = (ev.authorName || (ev as any).organizer || '').trim() || 'Organizator';
+              return (
+                <div key={`promo-event-in-deals-${ev.id}-${idx}`} className={getFeedCardAnimationClass(idx, PAGE_SIZE)}>
+                  <EventPost
+                    id={ev.id}
+                    title={ev.title}
+                    organizer={rawName}
+                    authorName={rawName}
+                    authorId={ev.authorId}
+                    authorAvatar={ev.authorAvatar}
+                    authorRole={ev.authorRole}
+                    category={ev.category}
+                    categoryName={ev.categoryName || ev.category || 'Dogodek'}
+                    location={resolvedDate.location || ev.location || ev.region || 'Slovenija'}
+                    region={ev.region}
+                    date={resolvedDate.dateInfo.fullDate}
+                    eventTime={resolvedDate.eventTime || ev.eventTime}
+                    eventDates={ev.eventDates}
+                    eventSchedule={ev.eventSchedule}
+                    month={resolvedDate.dateInfo.month}
+                    day={resolvedDate.dateInfo.day}
+                    price={ev.price || 'Vstop prost'}
+                    ticketUrl={ev.ticketUrl}
+                    description={ev.description}
+                    image={ev.imageUrl}
+                    interestedCount={ev.interestedCount}
+                    likesCount={ev.likesCount || 0}
+                    tags={ev.tags}
+                    isPromoted={true}
+                    promotionBadgeType={ev.promotionBadgeType || ev.promotion?.badgeType || 'PROMO'}
+                    embedCode={(ev as any).embedCode}
+                    externalUrl={(ev as any).externalUrl}
+                    isExternalEmbed={(ev as any).isExternalEmbed}
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
+            const deal = item.data;
+            return (
+              <DealFeedCard
+                key={`deal-${deal.id}-${idx}`}
+                deal={deal}
+                idx={idx}
+                pageSize={PAGE_SIZE}
+                currentVotes={votesMap[deal.id] ?? deal.votes}
+                isCopied={copiedCodeId === deal.id}
+                selectedCategory={selectedCategory}
+                selectedSubcategory={selectedSubcategory}
+                onCopyCode={handleCopy}
+                onNavigatePost={onNavigatePost}
+                onTagClick={onTagClick}
+              />
+            );
+          })
         )}
       </div>
 
       {/* 4. PAGINATION */}
-      {visibleDeals.length > 0 && hasMore && (
+      {visibleFeedItems.length > 0 && hasMore && (
         <div className="p-4 rounded-2xl bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-4 border border-surface-container/60 shadow-xs">
           <div className="font-body-sm text-xs text-on-surface-variant text-center sm:text-left">
-            Prikazanih <strong>{visibleDeals.length}</strong> od <strong>{filteredDeals.length}</strong> ugodnosti
+            Prikazanih <strong>{visibleFeedItems.length}</strong> od <strong>{unifiedFeedItems.length}</strong> ugodnosti
           </div>
           <button 
             onClick={handleLoadMore}
@@ -1149,9 +1355,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
         </div>
       )}
 
-      {visibleDeals.length > 0 && !hasMore && (
+      {visibleFeedItems.length > 0 && !hasMore && (
         <div className="text-center py-4 font-body-sm text-xs text-outline border-t border-surface-container-low">
-          Prikazane so vse ugodnosti ({filteredDeals.length} ponudb).
+          Prikazane so vse ugodnosti ({unifiedFeedItems.length} ponudb).
         </div>
       )}
 
@@ -2047,9 +2253,9 @@ function DealFeedCard({
   );
   const isPromoted = Boolean(
     (deal as any).promotion
-      ? isItemActivelyPromoted(
-          (deal as any).promotion,
-          'ugodnosti',
+      ? isItemPromotedInSection(
+          deal as any,
+          'deals',
           selectedCategory,
           selectedSubcategory
         )
@@ -2057,6 +2263,8 @@ function DealFeedCard({
           (!(deal as any).promotedUntil ||
             new Date((deal as any).promotedUntil).getTime() > Date.now())
   );
+  const promoBadgeType: PromotionBadgeType =
+    (deal as any).promotionBadgeType || (deal as any).promotion?.badgeType || 'PROMO';
 
   const dealUrl = buildPostUrl({
     type: 'deal',
@@ -2225,6 +2433,9 @@ function DealFeedCard({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
+                {isPromoted && (
+                  <PromotedBadge type={promoBadgeType} size="sm" />
+                )}
                 <BookmarkButton
                   id={deal.id}
                   data={{

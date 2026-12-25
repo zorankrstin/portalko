@@ -49,6 +49,13 @@ import { EditPostModal, EditablePostItem, EditableItemType } from './posts/EditP
 import { PromotionModal, PromotableItemData } from './common/PromotionModal';
 import { PromotedBadge } from './common/PromotedBadge';
 import { setItemPromotionInFirestore, removeItemPromotionInFirestore } from '../services/firestoreService';
+import {
+  PROMOTION_FEED_OPTIONS,
+  getPromotionTargetSections,
+  getPromotionFeedLabel,
+  isItemPromotedInSection,
+  isPromotionCurrentlyActive,
+} from '../services/promotionService';
 import { PromotionConfig } from '../types';
 import { CategoryManager } from './admin/CategoryManager';
 import { UserAvatar } from './common/UserAvatar';
@@ -154,8 +161,10 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   const [postSearchQuery, setPostSearchQuery] = useState('');
   const [postTypeFilter, setPostTypeFilter] = useState<string>('all');
   const [postStatusFilter, setPostStatusFilter] = useState<string>('all');
+  const [postPromotionFilter, setPostPromotionFilter] = useState<'all' | 'promoted' | 'not_promoted' | 'home' | 'ads' | 'events' | 'deals'>('all');
   const [userFilterRole, setUserFilterRole] = useState<string>('all');
   const [actionFeedback, setActionFeedback] = useState<{ id: string; message: string; type: 'success' | 'error' } | null>(null);
+  const canManagePromotions = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
   // User Deletion Confirmation Modal State
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -798,6 +807,33 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
     return allUnifiedItems.filter(item => item.status === 'pending');
   }, [allUnifiedItems]);
 
+  // Promotion summary counts across all feeds
+  const promotionStats = useMemo(() => {
+    let totalPromoted = 0;
+    const perFeed: Record<'home' | 'ads' | 'events' | 'deals', number> = {
+      home: 0,
+      ads: 0,
+      events: 0,
+      deals: 0,
+    };
+
+    allUnifiedItems.forEach(item => {
+      const active = isPromotionCurrentlyActive(item.promotion, item.isPromoted, item.promotedUntil);
+      if (!active) return;
+      totalPromoted++;
+      if (item.promotion) {
+        if (isItemPromotedInSection(item, 'home')) perFeed.home++;
+        if (isItemPromotedInSection(item, 'ads')) perFeed.ads++;
+        if (isItemPromotedInSection(item, 'events')) perFeed.events++;
+        if (isItemPromotedInSection(item, 'deals')) perFeed.deals++;
+      } else {
+        perFeed.home++;
+      }
+    });
+
+    return { totalPromoted, ...perFeed };
+  }, [allUnifiedItems]);
+
   // Filtered posts for all posts manager
   const filteredPosts = useMemo(() => {
     return allUnifiedItems.filter(item => {
@@ -810,9 +846,18 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
       const matchesType = postTypeFilter === 'all' || item.type === postTypeFilter;
       const matchesStatus = postStatusFilter === 'all' || item.status === postStatusFilter;
 
-      return matchesSearch && matchesType && matchesStatus;
+      let matchesPromotion = true;
+      if (postPromotionFilter === 'promoted') {
+        matchesPromotion = isPromotionCurrentlyActive(item.promotion, item.isPromoted, item.promotedUntil);
+      } else if (postPromotionFilter === 'not_promoted') {
+        matchesPromotion = !isPromotionCurrentlyActive(item.promotion, item.isPromoted, item.promotedUntil);
+      } else if (postPromotionFilter !== 'all') {
+        matchesPromotion = isItemPromotedInSection(item, postPromotionFilter);
+      }
+
+      return matchesSearch && matchesType && matchesStatus && matchesPromotion;
     });
-  }, [allUnifiedItems, postSearchQuery, postTypeFilter, postStatusFilter]);
+  }, [allUnifiedItems, postSearchQuery, postTypeFilter, postStatusFilter, postPromotionFilter]);
 
   // Selected items for bulk operations
   const selectedItems = useMemo(() => {
@@ -1040,8 +1085,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   };
 
   const handlePromoteItem = (item: EditablePostItem) => {
-    // Determine target section
-    let targetSection: 'ads' | 'events' | 'blog' | 'deals' = 'blog';
+    if (!canManagePromotions) return;
+    // Determine default feed section
+    let targetSection: 'home' | 'ads' | 'events' | 'deals' = 'home';
     if (item.type === 'ad') targetSection = 'ads';
     else if (item.type === 'event') targetSection = 'events';
     else if (item.type === 'deal') targetSection = 'deals';
@@ -1062,6 +1108,9 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   };
 
   const handleSavePromotion = async (id: string, type: 'post' | 'ad' | 'event' | 'deal', config: PromotionConfig) => {
+    if (!canManagePromotions) {
+      throw new Error('Samo skrbnik ali glavni skrbnik lahko upravlja promocije objav.');
+    }
     try {
       await setItemPromotionInFirestore(id, type, config);
       setActionFeedback({
@@ -1078,10 +1127,14 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         type: 'error',
       });
       setTimeout(() => setActionFeedback(null), 4000);
+      throw err;
     }
   };
 
   const handleRemovePromotion = async (id: string, type: 'post' | 'ad' | 'event' | 'deal') => {
+    if (!canManagePromotions) {
+      throw new Error('Samo skrbnik ali glavni skrbnik lahko odstrani promocije objav.');
+    }
     try {
       await removeItemPromotionInFirestore(id, type);
       setActionFeedback({
@@ -1098,6 +1151,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         type: 'error',
       });
       setTimeout(() => setActionFeedback(null), 4000);
+      throw err;
     }
   };
 
@@ -2115,8 +2169,68 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                   <option value="osnutek">Osnutek</option>
                   <option value="rejected">Zavrnjeno</option>
                 </select>
+
+                {/* Promotion filter */}
+                <select
+                  aria-label="Filtriraj objave po promociji"
+                  value={postPromotionFilter}
+                  onChange={(e) => setPostPromotionFilter(e.target.value as any)}
+                  className="px-2.5 py-1.5 rounded-xl bg-surface-container-low text-xs text-on-surface border border-surface-container outline-none cursor-pointer"
+                >
+                  <option value="all">Vse promocije</option>
+                  <option value="promoted">Samo promovirane</option>
+                  <option value="home">Na vrhu: Naslovnica</option>
+                  <option value="ads">Na vrhu: Mali oglasi</option>
+                  <option value="events">Na vrhu: Dogodki</option>
+                  <option value="deals">Na vrhu: Akcije</option>
+                  <option value="not_promoted">Brez promocije</option>
+                </select>
               </div>
             </div>
+
+            {/* Active Promotion Quick Overview Bar */}
+            {canManagePromotions && (
+              <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-amber-500/8 border border-amber-500/20">
+                <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1 mr-1">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Izpostavljeno po feedih:</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPostPromotionFilter(prev => prev === 'promoted' ? 'all' : 'promoted')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
+                    postPromotionFilter === 'promoted'
+                      ? 'bg-amber-500 text-amber-950 border-amber-600'
+                      : 'bg-surface-container-lowest text-on-surface border-surface-container hover:border-amber-500/40'
+                  }`}
+                >
+                  Skupaj ({promotionStats.totalPromoted})
+                </button>
+                {PROMOTION_FEED_OPTIONS.map((feed) => (
+                  <button
+                    key={`promo-stat-${feed.key}`}
+                    type="button"
+                    onClick={() => setPostPromotionFilter(prev => prev === feed.key ? 'all' : feed.key)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
+                      postPromotionFilter === feed.key
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-container-lowest text-on-surface border-surface-container hover:border-primary/40'
+                    }`}
+                  >
+                    {feed.label} ({promotionStats[feed.key]})
+                  </button>
+                ))}
+                {postPromotionFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setPostPromotionFilter('all')}
+                    className="ml-auto text-[11px] font-semibold text-outline hover:text-on-surface underline cursor-pointer"
+                  >
+                    Počisti filter
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Bulk Selection Action Bar */}
             {selectedPostIds.length > 0 && (
@@ -2256,7 +2370,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                                     <span className="truncate">{stripHtmlToPlainText(post.title) || post.title}</span>
                                     <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-primary shrink-0" />
                                   </a>
-                                  {post.isPromoted && (
+                                  {isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil) && (
                                     <PromotedBadge 
                                       type={post.promotionBadgeType || post.promotion?.badgeType || 'PROMO'} 
                                       size="sm" 
@@ -2265,6 +2379,18 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                                   )}
                                 </div>
                                 <span className="text-xs text-outline truncate">{stripHtmlToPlainText(post.content) || 'Brez opisa'}</span>
+                                {isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil) && (
+                                  <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                                    {(post.promotion ? getPromotionTargetSections(post.promotion) : ['home']).map((sec) => (
+                                      <span
+                                        key={`${post.id}-feed-${sec}`}
+                                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-900 dark:text-amber-300 border border-amber-500/25"
+                                      >
+                                        {getPromotionFeedLabel(sec)}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                                 {post.tags && Array.isArray(post.tags) && post.tags.length > 0 && (
                                   <div className="flex items-center gap-1 flex-wrap mt-0.5">
                                     {post.tags.slice(0, 3).map((t, idx) => (
@@ -2277,13 +2403,13 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                                     )}
                                   </div>
                                 )}
-                                {(post.price || post.location || (post.isPromoted && post.promotedUntil)) && (
+                                {(post.price || post.location || (isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil) && (post.promotion?.promotedUntil || post.promotedUntil))) && (
                                   <span className="text-[11px] text-on-surface-variant font-medium mt-0.5 flex items-center gap-1 flex-wrap">
                                     {post.price && <span>{post.price}</span>}
                                     {post.location && <span>• {post.location}</span>}
-                                    {post.isPromoted && post.promotedUntil && (
-                                      <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                                        • Do {new Date(post.promotedUntil).toLocaleDateString('sl-SI')}
+                                    {isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil) && (post.promotion?.promotedUntil || post.promotedUntil) && (
+                                      <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                                        • Do {new Date(post.promotion?.promotedUntil || post.promotedUntil!).toLocaleDateString('sl-SI')}
                                       </span>
                                     )}
                                   </span>
@@ -2377,18 +2503,23 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                                 <ExternalLink className="w-3.5 h-3.5 text-primary" />
                                 <span className="hidden sm:inline">Odpri</span>
                               </a>
-                              <button
-                                onClick={() => handlePromoteItem(post)}
-                                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer ${
-                                  post.isPromoted 
-                                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-500/30' 
-                                    : 'bg-surface-container-high hover:bg-surface-container text-on-surface'
-                                }`}
-                                title={post.isPromoted ? 'Uredi promocijo (PROMO / OGLAS)' : 'Nastavi promocijo (PROMO / OGLAS)'}
-                              >
-                                <Sparkles className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-                                <span className="hidden sm:inline">{post.isPromoted ? 'Promocija' : 'Promoviraj'}</span>
-                              </button>
+                              {canManagePromotions && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePromoteItem(post)}
+                                  className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer ${
+                                    isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil)
+                                      ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300 hover:bg-amber-500/30' 
+                                      : 'bg-surface-container-high hover:bg-surface-container text-on-surface'
+                                  }`}
+                                  title={isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil) ? 'Uredi promocijo in ciljne feede' : 'Promoviraj objavo na vrhu izbranih feedov'}
+                                >
+                                  <Sparkles className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+                                  <span className="hidden sm:inline">
+                                    {isPromotionCurrentlyActive(post.promotion, post.isPromoted, post.promotedUntil) ? 'Promocija' : 'Promoviraj'}
+                                  </span>
+                                </button>
+                              )}
                               <button 
                                 onClick={() => handleEditItem(post)}
                                 className="px-2.5 py-1 text-xs font-semibold bg-surface-container-high hover:bg-surface-container text-on-surface rounded-lg transition-colors flex items-center gap-1 cursor-pointer"

@@ -41,6 +41,128 @@ export const PROMOTION_PRICING_PLANS: PromotionPricingPlan[] = [
   },
 ];
 
+export const PROMOTION_FEED_OPTIONS: Array<{
+  key: 'home' | 'ads' | 'events' | 'deals';
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    key: 'home',
+    label: 'Naslovnica',
+    shortLabel: 'Naslovnica',
+    description: 'Na vrhu začetne strani (glavni feed)',
+  },
+  {
+    key: 'ads',
+    label: 'Mali oglasi',
+    shortLabel: 'Mali oglasi',
+    description: 'Na vrhu seznama malih oglasov',
+  },
+  {
+    key: 'events',
+    label: 'Dogodki',
+    shortLabel: 'Dogodki',
+    description: 'Na vrhu seznama dogodkov',
+  },
+  {
+    key: 'deals',
+    label: 'Akcije',
+    shortLabel: 'Akcije',
+    description: 'Na vrhu seznama akcij in ugodnosti',
+  },
+];
+
+export function normalizePromotionSection(section?: string): PromotionTargetSection | 'home' | 'ads' | 'events' | 'deals' | 'blog' | 'all' {
+  if (!section) return 'home';
+  const s = section.toLowerCase();
+  if (s === 'all') return 'all';
+  if (s === 'home' || s === 'naslovnica') return 'home';
+  if (s === 'ads' || s === 'mali-oglasi' || s === 'oglasi') return 'ads';
+  if (s === 'events' || s === 'dogodki') return 'events';
+  if (s === 'deals' || s === 'ugodnosti' || s === 'akcije') return 'deals';
+  if (s === 'blog' || s === 'novice') return 'blog';
+  return s as PromotionTargetSection;
+}
+
+/**
+ * Returns the canonical list of feed keys targeted by a promotion config.
+ * Handles both the new `targetSections` array and legacy single `targetSection`.
+ */
+export function getPromotionTargetSections(promo?: PromotionConfig): Array<'home' | 'ads' | 'events' | 'deals' | 'blog'> {
+  if (!promo) return [];
+  if (Array.isArray(promo.targetSections) && promo.targetSections.length > 0) {
+    const out: Array<'home' | 'ads' | 'events' | 'deals' | 'blog'> = [];
+    for (const raw of promo.targetSections) {
+      const norm = normalizePromotionSection(raw);
+      if (norm === 'all') {
+        for (const f of ['home', 'ads', 'events', 'deals'] as const) {
+          if (!out.includes(f)) out.push(f);
+        }
+      } else if (norm === 'home' || norm === 'ads' || norm === 'events' || norm === 'deals' || norm === 'blog') {
+        if (!out.includes(norm)) out.push(norm);
+      }
+    }
+    return out;
+  }
+
+  const single = normalizePromotionSection(promo.targetSection);
+  if (single === 'all') {
+    return ['home', 'ads', 'events', 'deals'];
+  }
+  if (single === 'home' || single === 'ads' || single === 'events' || single === 'deals' || single === 'blog') {
+    return [single];
+  }
+  return [];
+}
+
+export function getPromotionFeedLabel(section: string): string {
+  const norm = normalizePromotionSection(section);
+  switch (norm) {
+    case 'home': return 'Naslovnica';
+    case 'ads': return 'Mali oglasi';
+    case 'events': return 'Dogodki';
+    case 'deals': return 'Akcije';
+    case 'blog': return 'Blog';
+    case 'all': return 'Vsi feedi';
+    default: return section;
+  }
+}
+
+export function formatPromotionFeedsLabel(promo?: PromotionConfig): string {
+  const sections = getPromotionTargetSections(promo);
+  if (sections.length === 0) return '—';
+  const mainFour: Array<'home' | 'ads' | 'events' | 'deals'> = ['home', 'ads', 'events', 'deals'];
+  if (mainFour.every(f => sections.includes(f))) {
+    return 'Vsi feedi';
+  }
+  return sections.map(getPromotionFeedLabel).join(', ');
+}
+
+/**
+ * Checks whether a promotion config is currently active (not disabled and not expired).
+ */
+export function isPromotionCurrentlyActive(promo?: PromotionConfig, fallbackIsPromoted?: boolean, fallbackUntil?: string): boolean {
+  if (promo) {
+    if (!promo.isPromoted) return false;
+    if (promo.promotedUntil) {
+      const expiryTime = new Date(promo.promotedUntil).getTime();
+      if (!isNaN(expiryTime) && Date.now() > expiryTime) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (!fallbackIsPromoted) return false;
+  if (fallbackUntil) {
+    const expiryTime = new Date(fallbackUntil).getTime();
+    if (!isNaN(expiryTime) && Date.now() > expiryTime) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Checks if an item is currently actively promoted for a given section/category view.
  */
@@ -60,40 +182,70 @@ export function isItemActivelyPromoted(
     }
   }
 
-  // Check section targeting
-  // Normalize aliases so 'ads' === 'mali-oglasi', 'events' === 'dogodki', 'deals' === 'ugodnosti'
-  const normalizeSec = (s: string) => {
-    if (s === 'ads' || s === 'mali-oglasi') return 'ads';
-    if (s === 'events' || s === 'dogodki') return 'events';
-    if (s === 'deals' || s === 'ugodnosti') return 'deals';
-    if (s === 'blog' || s === 'novice') return 'blog';
-    return s;
-  };
+  const normCurrent = normalizePromotionSection(currentSection);
+  const targets = getPromotionTargetSections(promo);
+  const rawTarget = normalizePromotionSection(promo.targetSection);
 
-  const normTarget = normalizeSec(promo.targetSection);
-  const normCurrent = normalizeSec(currentSection);
+  // If checking 'all' (admin summary), match if active in any feed
+  if (normCurrent === 'all') {
+    return targets.length > 0 || rawTarget === 'all';
+  }
 
-  // If targetSection is 'all', it appears on all sections
-  // Or if it matches the current section
-  if (normTarget !== 'all' && normTarget !== normCurrent) {
+  // Legacy 'all' matches home, ads, events, deals, and blog
+  const sectionMatched =
+    rawTarget === 'all' && (!Array.isArray(promo.targetSections) || promo.targetSections.length === 0)
+      ? true
+      : targets.includes(normCurrent as 'home' | 'ads' | 'events' | 'deals' | 'blog');
+
+  if (!sectionMatched) {
     return false;
   }
 
-  // Check category targeting (if specified and user is filtering by a specific category)
-  if (promo.targetCategory && promo.targetCategory !== 'all') {
-    if (currentCategoryId && currentCategoryId !== 'all' && currentCategoryId !== promo.targetCategory) {
-      return false;
+  // Skip category/subcategory scoping when targeting multiple feeds or the front page
+  const isSingleSectionScoped = targets.length === 1 && normCurrent !== 'home';
+  if (isSingleSectionScoped) {
+    if (promo.targetCategory && promo.targetCategory !== 'all') {
+      if (currentCategoryId && currentCategoryId !== 'all' && currentCategoryId !== promo.targetCategory) {
+        return false;
+      }
     }
-  }
 
-  // Check subcategory targeting (if specified and user is filtering by a specific subcategory)
-  if (promo.targetSubcategory && promo.targetSubcategory !== 'all') {
-    if (currentSubcategoryId && currentSubcategoryId !== 'all' && currentSubcategoryId !== promo.targetSubcategory) {
-      return false;
+    if (promo.targetSubcategory && promo.targetSubcategory !== 'all') {
+      if (currentSubcategoryId && currentSubcategoryId !== 'all' && currentSubcategoryId !== promo.targetSubcategory) {
+        return false;
+      }
     }
   }
 
   return true;
+}
+
+/**
+ * Convenience helper accepting any post/ad/event/deal object.
+ */
+export function isItemPromotedInSection(
+  item: { isPromoted?: boolean; promotion?: PromotionConfig; promotedUntil?: string } | undefined | null,
+  currentSection: PromotionTargetSection,
+  currentCategoryId?: string,
+  currentSubcategoryId?: string
+): boolean {
+  if (!item) return false;
+  if (item.promotion) {
+    return isItemActivelyPromoted(item.promotion, currentSection, currentCategoryId, currentSubcategoryId);
+  }
+  return false;
+}
+
+/**
+ * Comparator that sorts promoted items newest-promotion-first.
+ */
+export function comparePromotedItems(
+  a: { promotion?: PromotionConfig; createdAt?: string; timestamp?: string },
+  b: { promotion?: PromotionConfig; createdAt?: string; timestamp?: string }
+): number {
+  const aTime = new Date(a.promotion?.promotedAt || a.createdAt || a.timestamp || 0).getTime() || 0;
+  const bTime = new Date(b.promotion?.promotedAt || b.createdAt || b.timestamp || 0).getTime() || 0;
+  return bTime - aTime;
 }
 
 /**

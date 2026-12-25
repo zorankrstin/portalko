@@ -15,7 +15,7 @@ import type { ViewMode, PostDetailTarget } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { subscribeToPosts, subscribeToAds, subscribeToEvents, FirestorePost, FirestoreAd, FirestoreEvent } from '../services/firestoreService';
 import { fetchRealRssNews, getCachedRssNews, RealNewsItem } from '../services/rssService';
-import { isItemActivelyPromoted } from '../services/promotionService';
+import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
 import { parseEventDateInfo, resolveEventDisplayDate, resolveItemEntryTimestamp, formatSlovenianDate } from '../utils/dateUtils';
 import { slugify } from '../utils/urlUtils';
 import { resolveUserUploadedAvatar } from '../utils/avatarUtils';
@@ -213,7 +213,7 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
       const checkItemPromoted = (item: FeedItemKind): boolean => {
         const d: any = item.data;
         if (d.promotion) {
-          return isItemActivelyPromoted(d.promotion, 'all');
+          return isItemPromotedInSection(d, 'home');
         }
         if (d.isPromoted) {
           if (d.promotedUntil) {
@@ -229,6 +229,10 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
 
       if (aPromoted && !bPromoted) return -1;
       if (!aPromoted && bPromoted) return 1;
+      if (aPromoted && bPromoted) {
+        const promoCmp = comparePromotedItems(a.data as any, b.data as any);
+        if (promoCmp !== 0) return promoCmp;
+      }
 
       // Primary chronological sort by date of entry (newest first). Do NOT group by category!
       const timeA = resolveItemEntryTimestamp(a.data);
@@ -451,14 +455,14 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
 
             if (item.type === 'firestore') {
               return wrapCard(
-                <FirestorePostCard post={item.data} onNavigatePost={onNavigatePost} onTagClick={onTagClick} />
+                <FirestorePostCard post={item.data} feedSection="home" onNavigatePost={onNavigatePost} onTagClick={onTagClick} />
               );
             }
             if (item.type === 'firestore_ad') {
               const ad = item.data;
               const isPromoted = Boolean(
                 ad.promotion 
-                  ? isItemActivelyPromoted(ad.promotion, 'oglasi')
+                  ? isItemPromotedInSection(ad, 'home')
                   : (ad.isPromoted && (!ad.promotedUntil || new Date(ad.promotedUntil).getTime() > Date.now()))
               );
               return wrapCard(
@@ -497,7 +501,7 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
               const ev = item.data;
               const isPromoted = Boolean(
                 ev.promotion 
-                  ? isItemActivelyPromoted(ev.promotion, 'dogodki')
+                  ? isItemPromotedInSection(ev, 'home')
                   : (ev.isPromoted && (!ev.promotedUntil || new Date(ev.promotedUntil).getTime() > Date.now()))
               );
               const resolvedDate = resolveEventDisplayDate(ev);

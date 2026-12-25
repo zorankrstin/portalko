@@ -193,7 +193,7 @@ export const AdPost: React.FC<AdPostProps> = ({
           price: effectivePrice,
           location,
           date,
-          description: cleanDescription || description,
+          description: description || cleanDescription,
           tags: normalizedTags.length > 0 ? normalizedTags : undefined,
           likesCount: typeof likesCount === 'number' ? likesCount : (parseInt(String(likesCount).replace(/\D/g, ''), 10) || 0),
           embedCode,

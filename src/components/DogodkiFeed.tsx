@@ -4,7 +4,7 @@ import { ShareMenu } from "./ShareMenu";
 import { ReportButton } from "./ReportButton";
 import { CalendarDays, MapPin, Search, Calendar, ChevronDown, PlusCircle, Star, Music, PartyPopper, Users, Sparkles, Flame, Tag, Layers, Globe, X } from 'lucide-react';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
-import { subscribeToEvents, FirestoreEvent } from '../services/firestoreService';
+import { subscribeToEvents, subscribeToPosts, subscribeToAds, FirestoreEvent, FirestorePost, FirestoreAd } from '../services/firestoreService';
 import { ComposeModal } from './ComposeModal';
 import { INITIAL_EVENTS, MockEventItem } from '../data/mockFeedData';
 import { PostDetailTarget } from '../types';
@@ -12,8 +12,10 @@ import { useCategories } from '../hooks/useCategories';
 import { SLOVENIA_REGIONS, POPULAR_SLOVENIA_TOWNS } from '../services/categoryService';
 import { PromotedBadge } from './common/PromotedBadge';
 import { EventPost } from './posts/EventPost';
-import { isItemActivelyPromoted } from '../services/promotionService';
-import { parseEventDateInfo, resolveEventDisplayDate } from '../utils/dateUtils';
+import { AdPost } from './posts/AdPost';
+import { FirestorePostCard } from './posts/FirestorePostCard';
+import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
+import { parseEventDateInfo, resolveEventDisplayDate, formatSlovenianDate } from '../utils/dateUtils';
 import { useEventFilter } from '../contexts/EventFilterContext';
 import { useEventReminders } from '../contexts/EventReminderContext';
 import { extractEventDateStrings } from '../utils/eventFilterUtils';
@@ -39,6 +41,8 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [firestoreEvents, setFirestoreEvents] = useState<FirestoreEvent[]>([]);
+  const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
+  const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [isCalendarExpanded, setIsCalendarExpanded] = useState(true);
   const [selectedTertiaryCategory, setSelectedTertiaryCategory] = useState<string>('all');
@@ -73,10 +77,20 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
   const { categories } = useCategories('events');
 
   useEffect(() => {
-    const unsub = subscribeToEvents((events) => {
+    const unsubEvents = subscribeToEvents((events) => {
       setFirestoreEvents(events);
     });
-    return () => unsub();
+    const unsubPosts = subscribeToPosts((posts) => {
+      setFirestorePosts(posts);
+    });
+    const unsubAds = subscribeToAds((ads) => {
+      setFirestoreAds(ads);
+    });
+    return () => {
+      unsubEvents();
+      unsubPosts();
+      unsubAds();
+    };
   }, []);
 
   // Active Category Object
@@ -280,17 +294,44 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
     hasReminder
   ]);
 
-  type UnifiedEvent = { type: 'firestore'; data: FirestoreEvent };
+  type UnifiedEvent =
+    | { type: 'firestore'; data: FirestoreEvent }
+    | { type: 'promo_post'; data: FirestorePost }
+    | { type: 'promo_ad'; data: FirestoreAd };
 
   const allEvents: UnifiedEvent[] = useMemo(() => {
-    return filteredFirestore.map(e => ({ type: 'firestore' as const, data: e }));
-  }, [filteredFirestore]);
+    const items: UnifiedEvent[] = filteredFirestore.map(e => ({ type: 'firestore' as const, data: e }));
+    const seenIds = new Set(filteredFirestore.map(e => e.id));
+
+    firestorePosts.forEach(post => {
+      if (post.status === 'osnutek' || post.status === 'rejected') return;
+      if (seenIds.has(post.id)) return;
+      if (isItemPromotedInSection(post, 'events')) {
+        seenIds.add(post.id);
+        items.push({ type: 'promo_post', data: post });
+      }
+    });
+
+    firestoreAds.forEach(ad => {
+      if (ad.status === 'rejected' || ad.status === 'sold' || ad.status === 'closed') return;
+      if (seenIds.has(ad.id)) return;
+      if (isItemPromotedInSection(ad, 'events')) {
+        seenIds.add(ad.id);
+        items.push({ type: 'promo_ad', data: ad });
+      }
+    });
+
+    return items;
+  }, [filteredFirestore, firestorePosts, firestoreAds]);
 
   // Helper to check promotion status
   const checkEventPromoted = (item: UnifiedEvent): boolean => {
+    if (item.type === 'promo_post' || item.type === 'promo_ad') {
+      return true;
+    }
     const event = item.data;
     if (event.promotion) {
-      return isItemActivelyPromoted(event.promotion, 'dogodki', selectedCategory, selectedSubcategory);
+      return isItemPromotedInSection(event, 'events', selectedCategory, selectedSubcategory);
     }
     if (event.isPromoted) {
       if (event.promotedUntil) {
@@ -309,6 +350,10 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
       const bPromoted = checkEventPromoted(b);
       if (aPromoted && !bPromoted) return -1;
       if (!aPromoted && bPromoted) return 1;
+      if (aPromoted && bPromoted) {
+        const promoCmp = comparePromotedItems(a.data as any, b.data as any);
+        if (promoCmp !== 0) return promoCmp;
+      }
 
       if (sortOption === 'popular') {
         const likesA = (a.data.likesCount || 0);
@@ -447,6 +492,56 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
           </div>
         ) : (
           visibleEvents.map((item, idx) => {
+            if (item.type === 'promo_post') {
+              return (
+                <div key={`promo-post-in-events-${item.data.id}-${idx}`} className={getFeedCardAnimationClass(idx)}>
+                  <FirestorePostCard
+                    post={item.data}
+                    feedSection="events"
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
+            if (item.type === 'promo_ad') {
+              const ad = item.data;
+              return (
+                <div key={`promo-ad-in-events-${ad.id}-${idx}`} className={getFeedCardAnimationClass(idx)}>
+                  <AdPost
+                    id={ad.id}
+                    title={ad.title}
+                    price={ad.price}
+                    author={ad.authorName}
+                    authorId={ad.authorId}
+                    authorAvatar={ad.authorAvatar}
+                    authorRole={ad.authorRole}
+                    authorInitials={(ad.authorName || 'A').slice(0, 2).toUpperCase()}
+                    location={ad.location || 'Slovenija'}
+                    date={formatSlovenianDate(ad.createdAt) || (ad as any).date || 'Ravno objavljeno'}
+                    description={ad.description}
+                    categoryName={ad.categoryName || ad.category || 'Mali oglas'}
+                    category="oglasi"
+                    image={ad.imageUrl}
+                    likesCount={ad.likesCount || 0}
+                    tags={ad.tags}
+                    isPromoted={true}
+                    promotionBadgeType={ad.promotionBadgeType || ad.promotion?.badgeType || 'PROMO'}
+                    isExternalEmbed={ad.isExternalEmbed}
+                    externalUrl={ad.externalUrl}
+                    embedCode={ad.embedCode}
+                    sourceName={ad.sourceName}
+                    sourceDomain={ad.sourceDomain}
+                    sourceFavicon={ad.sourceFavicon}
+                    fetchedAt={ad.fetchedAt}
+                    onNavigatePost={onNavigatePost}
+                    onTagClick={onTagClick}
+                  />
+                </div>
+              );
+            }
+
             const event = item.data;
             const isPromoted = checkEventPromoted(item);
             const badgeType = event.promotionBadgeType || event.promotion?.badgeType || 'PROMO';

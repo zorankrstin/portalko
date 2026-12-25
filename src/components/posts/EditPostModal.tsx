@@ -118,6 +118,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
   const [hasRemovedCoverImage, setHasRemovedCoverImage] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
   const pendingBlobUrlRef = useRef<string | null>(null);
+  const initializedItemKeyRef = useRef<string | null>(null);
   const [existingAttachments, setExistingAttachments] = useState<PostAttachment[]>([]);
   const [pendingAttachments, setPendingAttachments] = useState<{
     id: string;
@@ -352,6 +353,11 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
 
   useEffect(() => {
     if (isOpen && item) {
+      const nextItemKey = `${item.type}:${item.id}`;
+      if (initializedItemKeyRef.current === nextItemKey) {
+        return;
+      }
+      initializedItemKeyRef.current = nextItemKey;
       setTitle(item.title || '');
       setSubtitle(item.subtitle || '');
       setContent(item.content || '');
@@ -446,14 +452,17 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
       setRejectionReason(item.rejectionReason || '');
       setErrorMsg('');
       setSuccessMsg('');
-    } else if (!isOpen && pendingBlobUrlRef.current) {
-      try {
-        URL.revokeObjectURL(pendingBlobUrlRef.current);
-      } catch {
-        // ignore
+    } else if (!isOpen) {
+      initializedItemKeyRef.current = null;
+      if (pendingBlobUrlRef.current) {
+        try {
+          URL.revokeObjectURL(pendingBlobUrlRef.current);
+        } catch {
+          // ignore
+        }
+        pendingBlobUrlRef.current = null;
+        setPendingImageFile(null);
       }
-      pendingBlobUrlRef.current = null;
-      setPendingImageFile(null);
     }
   }, [isOpen, item]);
 
@@ -2127,6 +2136,7 @@ export const EditPostModal: React.FC<EditPostModalProps> = ({ isOpen, onClose, i
           <div className="flex flex-col gap-1.5">
             <label className="font-label-caps uppercase font-semibold text-outline">Vsebina / Opis</label>
             <RichTextEditor
+              key={item ? `${item.type}:${item.id}` : 'empty'}
               initialContent={content}
               onChange={setContent}
               placeholder="Vnesite celotno besedilo objave..."

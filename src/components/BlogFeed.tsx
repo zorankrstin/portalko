@@ -8,7 +8,7 @@ import { matchesSearchAndCategory } from '../utils/searchUtils';
 import { INITIAL_BLOG_POSTS, MockBlogItem } from '../data/mockFeedData';
 import type { PostDetailTarget } from '../types';
 import { useCategories } from '../hooks/useCategories';
-import { isItemActivelyPromoted } from '../services/promotionService';
+import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
 import { BlogCategoryLocationFilter } from './blog/BlogCategoryLocationFilter';
 import { slugify } from '../utils/urlUtils';
 import { usePageSeo } from '../services/seoSettingsService';
@@ -252,7 +252,7 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
   const checkBlogPromoted = (item: UnifiedBlogItem): boolean => {
     const post = item.data;
     if (post.promotion) {
-      return isItemActivelyPromoted(post.promotion, 'blog', selectedCategory, selectedSubcategory);
+      return isItemPromotedInSection(post, 'blog', selectedCategory, selectedSubcategory);
     }
     if (post.isPromoted) {
       if (post.promotedUntil) {
@@ -272,6 +272,10 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
       const bPromoted = checkBlogPromoted(b);
       if (aPromoted && !bPromoted) return -1;
       if (!aPromoted && bPromoted) return 1;
+      if (aPromoted && bPromoted) {
+        const promoCmp = comparePromotedItems(a.data, b.data);
+        if (promoCmp !== 0) return promoCmp;
+      }
 
       // Apply sorting option
       if (sortOption === 'popular') {
@@ -504,6 +508,7 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
             >
               <FirestorePostCard
                 post={item.data}
+                feedSection="blog"
                 onNavigatePost={onNavigatePost}
                 onTagClick={onTagClick}
               />

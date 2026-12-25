@@ -16,7 +16,7 @@ import { PromotedBadge } from "../common/PromotedBadge";
 import { UserDisplayName } from "../common/UserDisplayName";
 import { UserAvatar } from "../common/UserAvatar";
 import { resolveUserUploadedAvatar } from "../../utils/avatarUtils";
-import { isItemActivelyPromoted } from "../../services/promotionService";
+import { isItemPromotedInSection } from "../../services/promotionService";
 import { parseEventDateInfo, resolveEventDisplayDate, formatSlovenianDate } from "../../utils/dateUtils";
 import { getPlainTextSnippet, formatViewsCount } from "../../utils/textUtils";
 import { handleImageFallbackError, getActiveFallbackImage } from "../../services/portalSettingsService";
@@ -30,15 +30,16 @@ import {
   resolvePostExternalUrlCandidate,
   useResolvedExternalEmbedState,
 } from "../../services/externalEmbedService";
-import type { PostDetailTarget } from "../../types";
+import type { PostDetailTarget, PromotionTargetSection } from "../../types";
 
 export interface FirestorePostCardProps {
   post: FirestorePost;
+  feedSection?: PromotionTargetSection;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
 }
 
-export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNavigatePost, onTagClick }) => {
+export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feedSection, onNavigatePost, onTagClick }) => {
   const normalizedTags = parseTags(post.tags);
   const { currentUser, users } = useAuth();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -175,10 +176,12 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
     rejectionReason: post.rejectionReason,
   };
 
-  // If the Firestore post is specifically marked as an ad, deal, or event, render in that category's layout
+  // Evaluate promotion against the active feed section when provided
+  const resolvedPromoSection: PromotionTargetSection =
+    feedSection || (isDeal ? 'deals' : post.category === 'ad' ? 'ads' : post.category === 'event' ? 'events' : 'blog');
   const isPostPromoted = Boolean(
     post.promotion
-      ? isItemActivelyPromoted(post.promotion, isDeal ? 'deals' : post.category === 'ad' ? 'ads' : post.category === 'event' ? 'events' : 'blog')
+      ? isItemPromotedInSection(post, resolvedPromoSection)
       : (post.isPromoted && (!post.promotedUntil || new Date(post.promotedUntil).getTime() > Date.now()))
   );
   const promoBadge = post.promotionBadgeType || post.promotion?.badgeType || 'PROMO';
@@ -411,7 +414,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, onNa
     guest: 'Gost',
   };
 
-  const isActivelyPromoted = post.isPromoted && (!post.promotedUntil || new Date(post.promotedUntil).getTime() > Date.now());
+  const isActivelyPromoted = isPostPromoted;
   const badgeType = post.promotionBadgeType || post.promotion?.badgeType || 'PROMO';
 
   const postUrl = buildPostUrl({

@@ -301,11 +301,9 @@ export function PostDetailPage({
     let isCancelled = false;
     if (target.initialData) {
       setIsDirectLoading(false);
-      setDirectItem(null);
-      return;
+    } else {
+      setIsDirectLoading(true);
     }
-
-    setIsDirectLoading(true);
     setDirectItem(null);
 
     async function loadItem() {
@@ -699,20 +697,40 @@ export function PostDetailPage({
     };
 
     const resolveMatchedDoc = () => {
-      // 1. Check directItem from guaranteed fetch
-      if (directItem && directItem.data && (directItem.data.title || directItem.data.content || directItem.data.description)) {
-        if (directItem.type === 'event') return formatEventData(directItem.data);
-        if (directItem.type === 'deal') return formatDealData(directItem.data);
-        if (directItem.type === 'ad') return formatAdData(directItem.data);
-        if (directItem.type === 'blog') return formatBlogData(directItem.data);
-      }
+      const pickNewer = (liveDoc: any, directDoc: any) => {
+        if (!liveDoc) return directDoc;
+        if (!directDoc || directDoc.id !== liveDoc.id) return liveDoc;
+        const liveTs = liveDoc.updatedAt ? Date.parse(String(liveDoc.updatedAt)) : 0;
+        const directTs = directDoc.updatedAt ? Date.parse(String(directDoc.updatedAt)) : 0;
+        if (Number.isFinite(directTs) && directTs > (Number.isFinite(liveTs) ? liveTs : 0)) {
+          return directDoc;
+        }
+        return liveDoc;
+      };
+
+      const formatDirect = (d: { type: PostDetailType; data: any }) => {
+        if (d.type === 'event') return formatEventData(d.data);
+        if (d.type === 'deal') return formatDealData(d.data);
+        if (d.type === 'ad') return formatAdData(d.data);
+        return formatBlogData(d.data);
+      };
+
+      const hasDirect = Boolean(
+        directItem &&
+          directItem.data &&
+          (directItem.data.title || directItem.data.content || directItem.data.description)
+      );
 
       const titleSlug = target.titleSlug;
 
       if (type === 'deal') {
-        // Look in Firestore posts
+        // Look in Firestore posts (prefer newer between live snapshot and directItem)
         const fs = firestorePosts.find(p => itemMatches(p, id, titleSlug));
-        if (fs) return formatDealData(fs);
+        if (fs) {
+          return formatDealData(pickNewer(fs, hasDirect && directItem?.type === 'deal' ? directItem.data : null));
+        }
+
+        if (hasDirect && directItem) return formatDirect(directItem);
 
         // Cross-collection fallback
         const fsEvt = firestoreEvents.find(e => itemMatches(e, id, titleSlug));
@@ -735,9 +753,13 @@ export function PostDetailPage({
       }
 
       if (type === 'event') {
-        // Look in Firestore events
+        // Look in Firestore events (prefer newer between live snapshot and directItem)
         const fs = firestoreEvents.find(e => itemMatches(e, id, titleSlug));
-        if (fs) return formatEventData(fs);
+        if (fs) {
+          return formatEventData(pickNewer(fs, hasDirect && directItem?.type === 'event' ? directItem.data : null));
+        }
+
+        if (hasDirect && directItem) return formatDirect(directItem);
 
         // Cross-collection fallback: check posts (format as event)
         const fsPost = firestorePosts.find(p => itemMatches(p, id, titleSlug));
@@ -758,9 +780,13 @@ export function PostDetailPage({
       }
 
       if (type === 'ad') {
-        // Look in Firestore ads
+        // Look in Firestore ads (prefer newer between live snapshot and directItem)
         const fs = firestoreAds.find(a => itemMatches(a, id, titleSlug));
-        if (fs) return formatAdData(fs);
+        if (fs) {
+          return formatAdData(pickNewer(fs, hasDirect && directItem?.type === 'ad' ? directItem.data : null));
+        }
+
+        if (hasDirect && directItem) return formatDirect(directItem);
 
         // Cross-collection fallback: check events
         const fsEvt = firestoreEvents.find(e => itemMatches(e, id, titleSlug));
@@ -781,9 +807,13 @@ export function PostDetailPage({
       }
 
       if (type === 'blog' || type === 'post') {
-        // Look in Firestore posts
+        // Look in Firestore posts (prefer newer between live snapshot and directItem)
         const fs = firestorePosts.find(p => itemMatches(p, id, titleSlug));
-        if (fs) return formatBlogData(fs);
+        if (fs) {
+          return formatBlogData(pickNewer(fs, hasDirect && directItem?.type === 'blog' ? directItem.data : null));
+        }
+
+        if (hasDirect && directItem) return formatDirect(directItem);
 
         // Cross-collection fallback: check events
         const fsEvt = firestoreEvents.find(e => itemMatches(e, id, titleSlug));
@@ -807,6 +837,7 @@ export function PostDetailPage({
         };
       }
 
+      if (hasDirect && directItem) return formatDirect(directItem);
       return null;
     };
 
@@ -815,27 +846,31 @@ export function PostDetailPage({
     const resolvedTagsFromMatched = parseTags((matchedDoc as any)?.tags);
     const mergedTags = resolvedTagsFromMatched.length > 0 ? resolvedTagsFromMatched : resolvedTagsFromInitial;
 
-    const resolvedItem = initialData ? (
-      matchedDoc ? {
-        ...matchedDoc,
+    const resolvedItem = matchedDoc ? (
+      initialData ? {
         ...initialData,
+        ...matchedDoc,
         id: matchedDoc.id || initialData.id || target.id,
+        description: matchedDoc.description ?? initialData.description,
+        content: (matchedDoc as any).content ?? initialData.content,
         tags: mergedTags.length > 0 ? mergedTags : undefined,
         likesCount: (matchedDoc as any).likesCount ?? initialData.likesCount ?? 0,
         votes: (matchedDoc as any).votes ?? initialData.votes ?? (matchedDoc as any).likesCount ?? initialData.likesCount ?? 0,
-        image: initialData.image || matchedDoc.image || (matchedDoc as any).imageUrl,
-        imageUrl: initialData.imageUrl || (matchedDoc as any).imageUrl || initialData.image || matchedDoc.image,
-        images: (initialData.images && initialData.images.length > 0)
-          ? initialData.images
-          : (matchedDoc.images || ((matchedDoc as any).imageUrls) || (matchedDoc.image ? [matchedDoc.image] : undefined)),
-      } : {
-        ...initialData,
-        id: initialData.id || target.id,
-        tags: resolvedTagsFromInitial.length > 0 ? resolvedTagsFromInitial : undefined,
-        likesCount: initialData.likesCount ?? 0,
-        votes: initialData.votes ?? initialData.likesCount ?? 0,
-      }
-    ) : matchedDoc;
+        image: matchedDoc.image || (matchedDoc as any).imageUrl || (matchedDoc.image === '' ? '' : initialData.image),
+        imageUrl: (matchedDoc as any).imageUrl || matchedDoc.image || (matchedDoc.image === '' ? '' : (initialData.imageUrl || initialData.image)),
+        images: (matchedDoc.images && matchedDoc.images.length > 0)
+          ? matchedDoc.images
+          : ((matchedDoc as any).imageUrls && (matchedDoc as any).imageUrls.length > 0)
+          ? (matchedDoc as any).imageUrls
+          : (matchedDoc.image === '' ? undefined : (matchedDoc.image ? [matchedDoc.image] : (initialData.images && initialData.images.length > 0 ? initialData.images : undefined))),
+      } : matchedDoc
+    ) : initialData ? {
+      ...initialData,
+      id: initialData.id || target.id,
+      tags: resolvedTagsFromInitial.length > 0 ? resolvedTagsFromInitial : undefined,
+      likesCount: initialData.likesCount ?? 0,
+      votes: initialData.votes ?? initialData.likesCount ?? 0,
+    } : null;
 
     if (resolvedItem && (resolvedItem.type === 'event' || target.type === 'event')) {
       const resolvedDate = resolveEventDisplayDate(resolvedItem);
@@ -4010,7 +4045,16 @@ export function PostDetailPage({
           isOpen={isEditModalOpen}
           onClose={() => setIsEditModalOpen(false)}
           item={editableItem}
-          onSaved={() => setIsEditModalOpen(false)}
+          onSaved={() => {
+            setIsEditModalOpen(false);
+            fetchDocumentById(target.id, target.type)
+              .then((res) => {
+                if (res?.data && (res.data.title || res.data.content || res.data.description)) {
+                  setDirectItem(res as { type: PostDetailType; data: any });
+                }
+              })
+              .catch(() => {});
+          }}
         />
       )}
 
