@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Bookmark, Building, Navigation, MapPin } from 'lucide-react';
 import { PostDetailTarget } from '../types';
 import { scrollToPageTop } from '../utils/scrollUtils';
@@ -10,8 +10,6 @@ import { getUpcomingEvents, getTodayYmd } from '../utils/eventFilterUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { buildPostUrl, slugify } from '../utils/urlUtils';
-
-const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default: m.WeatherWidget })));
 
 interface RightSidebarEventsProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
@@ -84,11 +82,6 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
       {/* 1. Interaktivni Koledar prireditev (Date Filter) */}
       <EventCalendarWidget events={allEvents} />
-
-      {/* 2. Lokalna vremenska napoved za obiskovalce dogodkov (lazy-loaded) */}
-      <Suspense fallback={<div className="h-40 rounded-2xl bg-surface-container-low animate-pulse" aria-hidden="true" />}>
-        <WeatherWidget variant="events" />
-      </Suspense>
 
       {/* 2. Prihajajoči top dogodki v vaši bližini */}
       <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">

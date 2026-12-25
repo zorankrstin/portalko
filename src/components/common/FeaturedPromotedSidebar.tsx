@@ -291,14 +291,14 @@ export function FeaturedPromotedSidebar({
 
   return (
     <section
-      aria-label="Izspostavljene objave"
+      aria-label="Izpostavljene objave"
       className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-amber-500/35 ring-1 ring-amber-500/15 flex flex-col gap-space-sm"
     >
       <div className="flex items-center justify-between pb-1.5 border-b border-amber-500/20">
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
           <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate">
-            Izspostavljene objave
+            Izpostavljene objave
           </h3>
         </div>
       </div>
