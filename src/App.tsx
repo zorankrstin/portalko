@@ -22,6 +22,7 @@ const BlogFeed = lazy(() => import('./components/BlogFeed').then(m => ({ default
 const DealsFeed = lazy(() => import('./components/DealsFeed').then(m => ({ default: m.DealsFeed })));
 const DirectoryFeed = lazy(() => import('./components/DirectoryFeed').then(m => ({ default: m.DirectoryFeed })));
 const TagFeed = lazy(() => import('./components/TagFeed').then(m => ({ default: m.TagFeed })));
+const WeatherPage = lazy(() => import('./components/WeatherPage').then(m => ({ default: m.WeatherPage })));
 const UserProfile = lazy(() => import('./components/UserProfile').then(m => ({ default: m.UserProfile })));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const SavedView = lazy(() => import('./components/SavedView').then(m => ({ default: m.SavedView })));
@@ -36,7 +37,7 @@ import { parseSearchQuery, SearchCategory } from './utils/searchUtils';
 import { updatePageSeo } from './utils/seoUtils';
 import { usePageSeo, useTagSeo, resolveTagSeoConfig, DEFAULT_PAGE_SEO } from './services/seoSettingsService';
 import { initAnalyticsNavigationTracker } from './utils/analyticsUtils';
-import { parseUrlPath, buildPostUrl, buildTagUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
+import { parseUrlPath, buildPostUrl, buildTagUrl, buildWeatherUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
 import { openCookieSettingsModal } from './services/cookieConsentService';
 import { initEmbedCopyLinkDelegation } from './utils/embedUtils';
 
@@ -51,6 +52,7 @@ export default function App() {
   const [selectedPostTarget, setSelectedPostTarget] = useState<PostDetailTarget | null>(null);
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<AuthorProfileTarget | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('');
+  const [selectedWeatherCitySlug, setSelectedWeatherCitySlug] = useState<string | undefined>(undefined);
   const [previousView, setPreviousView] = useState<ViewMode>('main');
   const [postDetailTitle, setPostDetailTitle] = useState<string>('');
   const [postDetailMeta, setPostDetailMeta] = useState<{
@@ -249,6 +251,7 @@ export default function App() {
       if (parsed.view === 'tag') {
         setSelectedPostTarget(null);
         setSelectedAuthorProfile(null);
+        setSelectedWeatherCitySlug(undefined);
         setPostDetailMeta({});
         setPostDetailTitle('');
         setSelectedTag(parsed.tag ? parsed.tag.replace(/^#+/, '').trim() : '');
@@ -258,9 +261,23 @@ export default function App() {
         return;
       }
 
+      if (parsed.view === 'weather') {
+        setSelectedPostTarget(null);
+        setSelectedAuthorProfile(null);
+        setSelectedTag('');
+        setPostDetailMeta({});
+        setPostDetailTitle('');
+        setSelectedWeatherCitySlug(parsed.weatherCitySlug || undefined);
+        setCurrentView('weather');
+        scrollToPageTop();
+        scrollToSidebarsTop();
+        return;
+      }
+
       setSelectedPostTarget(null);
       setSelectedAuthorProfile(null);
       setSelectedTag('');
+      setSelectedWeatherCitySlug(undefined);
       setPostDetailMeta({});
       setPostDetailTitle('');
       setCurrentView(parsed.view);
@@ -344,6 +361,11 @@ export default function App() {
 
     if (currentView === 'directory') {
       // DirectoryFeed & DirectoryDetailPage manage Imenik feed, filter, and entry SEO + JSON-LD
+      return;
+    }
+
+    if (currentView === 'weather') {
+      // WeatherPage manages /vreme and /vreme/:city SEO, GEO, AEO & JSON-LD
       return;
     }
 
@@ -669,6 +691,9 @@ export default function App() {
     if (view !== 'tag') {
       setSelectedTag('');
     }
+    if (view !== 'weather') {
+      setSelectedWeatherCitySlug(undefined);
+    }
     if (view !== 'post-detail') {
       setPostDetailTitle('');
       setPostDetailMeta({});
@@ -683,6 +708,13 @@ export default function App() {
       setSelectedPostTarget(null);
       const cleanUrl = selectedTag ? buildTagUrl(selectedTag) : '/oznaka';
       if (window.location.pathname !== cleanUrl || window.location.hash) {
+        window.history.pushState(null, '', cleanUrl);
+      }
+    } else if (view === 'weather') {
+      setSelectedPostTarget(null);
+      setSelectedWeatherCitySlug(undefined);
+      const cleanUrl = buildWeatherUrl();
+      if (window.location.pathname !== cleanUrl || window.location.search || window.location.hash) {
         window.history.pushState(null, '', cleanUrl);
       }
     } else if (view !== 'post-detail') {
@@ -993,6 +1025,13 @@ export default function App() {
                 onNavigatePost={handleNavigatePost}
               />
             )}
+            {currentView === 'weather' && (
+              <WeatherPage
+                citySlug={selectedWeatherCitySlug}
+                onSelectCity={(slug) => navigateApp(buildWeatherUrl(slug))}
+                onBackToOverview={() => navigateApp(buildWeatherUrl())}
+              />
+            )}
             {currentView === 'profile' && (
               <UserProfile 
                 onViewChange={handleViewChange}
@@ -1074,7 +1113,10 @@ export default function App() {
               ) : currentView === 'news' ? (
                 <RightSidebarNews onNavigatePost={handleNavigatePost} />
               ) : (
-                <RightSidebar onNavigatePost={handleNavigatePost} />
+                <RightSidebar
+                  onNavigatePost={handleNavigatePost}
+                  hideWeather={currentView === 'weather'}
+                />
               )}
             </Suspense>
           )}

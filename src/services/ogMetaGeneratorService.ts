@@ -1,4 +1,8 @@
-import { slugify, buildPostUrl, buildTagUrl } from '../utils/urlUtils';
+import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl } from '../utils/urlUtils';
+import {
+  SLOVENIAN_WEATHER_CITIES,
+  findWeatherCityBySlug,
+} from '../data/weatherCities';
 import {
   AmpArticleData,
   generateAmpHtml,
@@ -31,6 +35,8 @@ export interface ResolvedOgMetadata {
   section?: string;
   isFeaturedImage: boolean;
   robots?: string;
+  geoPlacename?: string;
+  geoPosition?: string;
   jsonLd?: Record<string, any>;
 }
 
@@ -56,6 +62,19 @@ export interface ServerTagSeoEntry {
   canonicalUrl?: string;
 }
 
+export interface ServerWeatherSeoEntry {
+  slug?: string;
+  cityName?: string;
+  region?: string;
+  h1?: string;
+  h2?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+}
+
 export interface ServerDirectoryCategoryEntry {
   id: string;
   name?: string;
@@ -67,6 +86,7 @@ export interface OgLookupDeps {
   portalFallbackImage?: string;
   pageSeoMap?: Record<string, ServerPageSeoEntry>;
   tagSeoMap?: Record<string, ServerTagSeoEntry>;
+  weatherSeoMap?: Record<string, ServerWeatherSeoEntry>;
   directoryCategories?: ServerDirectoryCategoryEntry[];
   getCollectionDocs: (colName: OgCollectionName) => Promise<CachedOgDoc[]>;
   rehydrateShardedDoc?: (
@@ -146,6 +166,115 @@ export function resolveServerTagSeo(
     metaTitle: custom?.metaTitle?.trim() ? custom.metaTitle.trim() : defaultMetaTitle,
     metaDescription: custom?.metaDescription?.trim() ? custom.metaDescription.trim() : defaultMetaDesc,
     metaKeywords: custom?.metaKeywords?.trim() ? custom.metaKeywords.trim() : defaultKeywords,
+    ogImage: custom?.ogImage?.trim() || template?.ogImage?.trim() || undefined,
+    canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
+  };
+}
+
+function applyServerWeatherPlaceholders(
+  template: string,
+  cityName: string,
+  region: string,
+  inPhrase: string,
+  forPhrase: string
+): string {
+  if (!template) return '';
+  return template
+    .replace(/\{\{\s*inCity\s*\}\}|\{\s*inCity\s*\}/gi, inPhrase)
+    .replace(/\{\{\s*forCity\s*\}\}|\{\s*forCity\s*\}/gi, forPhrase)
+    .replace(/\{\{\s*city\s*\}\}|\{\s*city\s*\}/gi, cityName)
+    .replace(/\{\{\s*region\s*\}\}|\{\s*region\s*\}/gi, region || 'Slovenija');
+}
+
+export function resolveServerWeatherSeo(
+  citySlugOrEmpty: string,
+  pageSeoMap?: Record<string, ServerPageSeoEntry>,
+  weatherSeoMap?: Record<string, ServerWeatherSeoEntry>
+): {
+  city?: typeof SLOVENIAN_WEATHER_CITIES[number];
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+} {
+  const matchedCity = citySlugOrEmpty ? findWeatherCityBySlug(citySlugOrEmpty) : undefined;
+  if (!matchedCity) {
+    const base = pageSeoMap?.weather;
+    return {
+      h1: base?.h1?.trim() || 'Vreme v Sloveniji – Trenutne razmere in 4-dnevna napoved',
+      h2:
+        base?.h2?.trim() ||
+        'Preverite aktualno vreme, temperature, padavine, veter in vremenska opozorila za slovenske kraje v živo',
+      metaTitle: base?.metaTitle?.trim() || 'Vreme Slovenija – Napoved po krajih v živo | Portalko',
+      metaDescription:
+        base?.metaDescription?.trim() ||
+        'Aktualna vremenska napoved za Slovenijo v živo. Preverite temperature, padavine, veter, UV indeks in 4-dnevno napoved za Ljubljano, Maribor, Celje, Koper in druge kraje.',
+      metaKeywords:
+        base?.metaKeywords?.trim() ||
+        'vreme, vreme Slovenija, vremenska napoved, vreme danes, vreme jutri, ARSO, Ljubljana, Maribor, Celje, Koper, Portalko',
+      ogImage: base?.ogImage?.trim() || undefined,
+      canonicalUrl: base?.canonicalUrl?.trim() || undefined,
+    };
+  }
+
+  const template = pageSeoMap?.['weather-city'];
+  const custom = weatherSeoMap?.[matchedCity.slug];
+  const cityName = (custom?.cityName || matchedCity.name).trim();
+  const region = (custom?.region || matchedCity.region).trim();
+
+  return {
+    city: matchedCity,
+    h1:
+      custom?.h1?.trim() ||
+      applyServerWeatherPlaceholders(
+        template?.h1?.trim() || 'Vreme {{inCity}} – Trenutna napoved',
+        cityName,
+        region,
+        matchedCity.inPhrase,
+        matchedCity.forPhrase
+      ),
+    h2:
+      custom?.h2?.trim() ||
+      applyServerWeatherPlaceholders(
+        template?.h2?.trim() ||
+          'Aktualne temperature, verjetnost padavin, veter, vlažnost in 4-dnevna vremenska napoved za {{forCity}} ({{region}}).',
+        cityName,
+        region,
+        matchedCity.inPhrase,
+        matchedCity.forPhrase
+      ),
+    metaTitle:
+      custom?.metaTitle?.trim() ||
+      applyServerWeatherPlaceholders(
+        template?.metaTitle?.trim() || 'Vreme {{city}} – Danes in 4-dnevna napoved | Portalko',
+        cityName,
+        region,
+        matchedCity.inPhrase,
+        matchedCity.forPhrase
+      ),
+    metaDescription:
+      custom?.metaDescription?.trim() ||
+      applyServerWeatherPlaceholders(
+        template?.metaDescription?.trim() ||
+          'Preverite trenutno vreme {{inCity}}: temperatura, občutek mraza, padavine, veter, UV indeks in 4-dnevna napoved za {{forCity}} v regiji {{region}}.',
+        cityName,
+        region,
+        matchedCity.inPhrase,
+        matchedCity.forPhrase
+      ),
+    metaKeywords:
+      custom?.metaKeywords?.trim() ||
+      applyServerWeatherPlaceholders(
+        template?.metaKeywords?.trim() ||
+          'vreme {{city}}, vreme {{inCity}}, vremenska napoved {{city}}, {{city}} danes, {{city}} jutri, {{region}}, Slovenija, Portalko',
+        cityName,
+        region,
+        matchedCity.inPhrase,
+        matchedCity.forPhrase
+      ),
     ogImage: custom?.ogImage?.trim() || template?.ogImage?.trim() || undefined,
     canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
   };
@@ -860,6 +989,7 @@ export async function resolveOgMetadataFromLookup(
   const PATH_TO_SEO_PAGE_ID: Record<string, string> = {
     '/': 'main',
     '/novice': 'news',
+    '/vreme': 'weather',
     '/mali-oglasi': 'ads',
     '/dogodki': 'events',
     '/akcije': 'deals',
@@ -879,6 +1009,8 @@ export async function resolveOgMetadataFromLookup(
   let resolvedCanonical = canonicalUrl;
   let resolvedImage = portalFallback;
   let isFeaturedImage = false;
+  let geoPlacename: string | undefined;
+  let geoPosition: string | undefined;
 
   const imenikCatParam = pathname === '/imenik' ? (effectiveSearch.get('kategorija') || '').trim() : '';
 
@@ -957,6 +1089,21 @@ export async function resolveOgMetadataFromLookup(
   } else if (pathname === '/pravila-objavljanja') {
     title = 'Pravila objavljanja vsebin | Portalko';
     description = 'Smernice in pravila za varno objavljanje malih oglasov, dogodkov in prispevkov na portalu Portalko.';
+  } else if (pathname === '/vreme' || pathname === '/weather') {
+    const resolvedWeather = resolveServerWeatherSeo('', deps.pageSeoMap, deps.weatherSeoMap);
+    title = cleanServerHtmlText(resolvedWeather.metaTitle, 140);
+    description = cleanServerHtmlText(resolvedWeather.metaDescription, 220);
+    keywords = cleanServerHtmlText(resolvedWeather.metaKeywords, 260);
+    resolvedCanonical = resolvedWeather.canonicalUrl || `${origin}/vreme`;
+    geoPlacename = 'Slovenija';
+    geoPosition = '46.1512;14.9955';
+    if (resolvedWeather.ogImage) {
+      const normalizedWeatherImg = normalizeHttpOrOriginImageUrl(resolvedWeather.ogImage, origin);
+      if (normalizedWeatherImg) {
+        resolvedImage = normalizedWeatherImg;
+        isFeaturedImage = !isDummyOrFallbackOgImage(normalizedWeatherImg);
+      }
+    }
   } else if (pathname === '/oznaka' || pathname === '/oznake' || pathname === '/tag' || pathname === '/tags') {
     const resolvedTag = resolveServerTagSeo('', deps.pageSeoMap, deps.tagSeoMap);
     title = cleanServerHtmlText(resolvedTag.metaTitle, 140);
@@ -978,7 +1125,28 @@ export async function resolveOgMetadataFromLookup(
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(' ');
 
-    if (section === 'oznaka' || section === 'oznake' || section === 'tag' || section === 'tags') {
+    if (section === 'vreme' || section === 'weather') {
+      const resolvedWeather = resolveServerWeatherSeo(lastSegment, deps.pageSeoMap, deps.weatherSeoMap);
+      title = cleanServerHtmlText(resolvedWeather.metaTitle, 140);
+      description = cleanServerHtmlText(resolvedWeather.metaDescription, 220);
+      keywords = cleanServerHtmlText(resolvedWeather.metaKeywords, 260);
+      resolvedCanonical =
+        resolvedWeather.canonicalUrl ||
+        `${origin}${buildWeatherUrl(resolvedWeather.city?.slug)}`;
+      geoPlacename = resolvedWeather.city
+        ? `${resolvedWeather.city.name}, ${resolvedWeather.city.region}, Slovenija`
+        : 'Slovenija';
+      geoPosition = resolvedWeather.city
+        ? `${resolvedWeather.city.lat.toFixed(4)};${resolvedWeather.city.lon.toFixed(4)}`
+        : '46.1512;14.9955';
+      if (resolvedWeather.ogImage) {
+        const normalizedWeatherImg = normalizeHttpOrOriginImageUrl(resolvedWeather.ogImage, origin);
+        if (normalizedWeatherImg) {
+          resolvedImage = normalizedWeatherImg;
+          isFeaturedImage = !isDummyOrFallbackOgImage(normalizedWeatherImg);
+        }
+      }
+    } else if (section === 'oznaka' || section === 'oznake' || section === 'tag' || section === 'tags') {
       const resolvedTag = resolveServerTagSeo(humanTitle, deps.pageSeoMap, deps.tagSeoMap);
       title = cleanServerHtmlText(resolvedTag.metaTitle, 140);
       description = cleanServerHtmlText(resolvedTag.metaDescription, 220);
@@ -1086,6 +1254,8 @@ export async function resolveOgMetadataFromLookup(
     imageType: guessImageMimeTypeFromUrl(resolvedImage) || 'image/png',
     isFeaturedImage,
     robots: isPrivateRobotsRoute ? 'noindex, nofollow' : 'index, follow',
+    ...(geoPlacename ? { geoPlacename } : {}),
+    ...(geoPosition ? { geoPosition } : {}),
   };
 }
 
@@ -1139,6 +1309,14 @@ export function injectOgTagsIntoSpaHtml(
     html = html.replace(/<link\s+[^>]*rel=["']canonical["'][^>]*>/i, `<link rel="canonical" href="${safeCanonical}" />`);
   } else {
     html = html.replace(/(<\/head>)/i, `    <link rel="canonical" href="${safeCanonical}" />\n$1`);
+  }
+
+  if (meta.geoPlacename) {
+    html = upsertHeadMetaTag(html, 'name', 'geo.placename', meta.geoPlacename);
+  }
+  if (meta.geoPosition) {
+    html = upsertHeadMetaTag(html, 'name', 'geo.position', meta.geoPosition);
+    html = upsertHeadMetaTag(html, 'name', 'ICBM', meta.geoPosition.replace(';', ', '));
   }
 
   if (meta.ampHtmlUrl) {

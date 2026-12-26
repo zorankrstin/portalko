@@ -1,5 +1,6 @@
-import { slugify, buildPostUrl, buildTagUrl } from '../utils/urlUtils';
+import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl } from '../utils/urlUtils';
 import { isLiveSitemapDoc } from '../utils/sitemapGenerator';
+import { SLOVENIAN_WEATHER_CITIES, getWeatherCitiesByRegion } from '../data/weatherCities';
 import {
   OgCollectionName,
   CachedOgDoc,
@@ -12,6 +13,7 @@ import {
   resolveBestOgImageUrl,
   resolveOgMetadataFromLookup,
   resolveServerTagSeo,
+  resolveServerWeatherSeo,
   extractExternalUrlCandidateFromDoc,
   guessImageMimeTypeFromUrl,
 } from './ogMetaGeneratorService';
@@ -235,6 +237,7 @@ function renderSsrShell(params: {
   const navItems = [
     { label: 'Domov', href: '/', key: 'main' },
     { label: 'Novice', href: '/novice', key: 'news' },
+    { label: 'Vreme', href: '/vreme', key: 'weather' },
     { label: 'Mali oglasi', href: '/mali-oglasi', key: 'ads' },
     { label: 'Dogodki', href: '/dogodki', key: 'events' },
     { label: 'Akcije', href: '/akcije', key: 'deals' },
@@ -551,7 +554,7 @@ export async function resolvePrerenderedPublicPage(
     !queryIdTarget &&
     !isShareProxyPath &&
     segments.length === 2 &&
-    ['novice', 'mali-oglasi', 'oglasi', 'dogodki', 'prireditve', 'akcije', 'ugodnosti', 'blog', 'oznaka', 'oznake', 'tag', 'tags', 'avtor'].includes(
+    ['novice', 'vreme', 'weather', 'mali-oglasi', 'oglasi', 'dogodki', 'prireditve', 'akcije', 'ugodnosti', 'blog', 'oznaka', 'oznake', 'tag', 'tags', 'avtor'].includes(
       sectionSeg
     );
 
@@ -560,7 +563,7 @@ export async function resolvePrerenderedPublicPage(
     Boolean(queryIdTarget) ||
     isShareProxyPath ||
     segments.length >= 3 ||
-    (segments.length === 2 && !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'novice'].includes(sectionSeg));
+    (segments.length === 2 && !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'novice', 'vreme', 'weather'].includes(sectionSeg));
 
   if (shouldAttemptPostMatch) {
     const lastSegment = queryIdTarget || segments[segments.length - 1] || '';
@@ -815,6 +818,156 @@ export async function resolvePrerenderedPublicPage(
         origin,
         breadcrumbs: [{ label: 'Domov', href: '/' }, { label: meta.title.split('|')[0].trim() }],
         contentHtml: staticBody,
+      }),
+    };
+  }
+
+  // 3b. Weather overview & town sub-pages (/vreme, /vreme/:citySlug)
+  if (sectionSeg === 'vreme' || sectionSeg === 'weather') {
+    const citySeg = segments.length >= 2 ? segments[1] : '';
+    const resolvedWeather = resolveServerWeatherSeo(citySeg, deps.pageSeoMap, deps.weatherSeoMap);
+    const city = resolvedWeather.city;
+    const lat = city ? city.lat : 46.1512;
+    const lon = city ? city.lon : 14.9955;
+    const canonical = city
+      ? resolvedWeather.canonicalUrl || `${origin}${buildWeatherUrl(city.slug)}`
+      : resolvedWeather.canonicalUrl || `${origin}/vreme`;
+
+    const breadcrumbs: Array<{ label: string; href?: string }> = [
+      { label: 'Domov', href: '/' },
+      { label: 'Vreme', href: city ? '/vreme' : undefined },
+      ...(city ? [{ label: city.name }] : []),
+    ];
+
+    const faqItems = city
+      ? [
+          {
+            question: `Kakšno je trenutno vreme ${city.inPhrase}?`,
+            answer: `Na portalu Portalko spremljajte trenutno temperaturo, občutek, verjetnost padavin, veter, vlažnost, UV indeks in vremenska opozorila ${city.inPhrase} (${city.region}).`,
+          },
+          {
+            question: `Kakšna je 4-dnevna vremenska napoved za ${city.forPhrase}?`,
+            answer: `Za ${city.forPhrase} je na voljo ažurna 4-dnevna napoved z najnižjimi in najvišjimi dnevnimi temperaturami ter verjetnostjo padavin.`,
+          },
+        ]
+      : [
+          {
+            question: 'Za katere slovenske kraje je na voljo vremenska napoved?',
+            answer: `Na portalu Portalko lahko v živo preverite vremensko napoved za ${SLOVENIAN_WEATHER_CITIES.length} slovenskih krajev, vključno z Ljubljano, Mariborom, Celjem, Kranjem, Koprom in Novim Mestom.`,
+          },
+          {
+            question: 'Katere vremenske podatke prikazuje Portalko?',
+            answer:
+              'Prikazujemo trenutne temperature, občutek temperature, padavine, relativno vlažnost, veter, UV indeks, vremenska opozorila in 4-dnevno napoved.',
+          },
+        ];
+
+    const placeNode: Record<string, any> = {
+      '@type': 'Place',
+      name: city ? `${city.name}, Slovenija` : 'Slovenija',
+      address: {
+        '@type': 'PostalAddress',
+        addressCountry: 'SI',
+        ...(city ? { addressLocality: city.name, addressRegion: city.region } : {}),
+      },
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: lat,
+        longitude: lon,
+      },
+    };
+
+    const weatherJsonLd: Record<string, any> = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebPage',
+          url: canonical,
+          name: resolvedWeather.metaTitle,
+          description: resolvedWeather.metaDescription,
+          inLanguage: 'sl-SI',
+          about: placeNode,
+          spatialCoverage: placeNode,
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbs.map((b, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: b.label,
+            ...(b.href ? { item: `${origin}${b.href}` } : { item: canonical }),
+          })),
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: faqItems.map((f) => ({
+            '@type': 'Question',
+            name: f.question,
+            acceptedAnswer: { '@type': 'Answer', text: f.answer },
+          })),
+        },
+      ],
+    };
+
+    const regionGroupsHtml = getWeatherCitiesByRegion()
+      .map(
+        ({ region, cities }) => `
+        <div class="p-3 rounded-xl bg-surface-container-low/50 border border-surface-container/50">
+          <div class="text-xs font-bold uppercase text-outline mb-2">${escapeText(region)}</div>
+          <div class="flex flex-wrap gap-2">
+            ${cities
+              .map(
+                (c) =>
+                  `<a href="${escapeText(buildWeatherUrl(c.slug))}" class="px-3 py-1 rounded-lg bg-surface-container-lowest border border-surface-container text-xs font-semibold text-on-surface hover:text-primary">${escapeText(c.name)}</a>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      )
+      .join('');
+
+    const faqHtml = faqItems
+      .map(
+        (f) =>
+          `<article class="py-2.5 border-t border-surface-container-low first:border-t-0">
+            <h3 class="text-sm font-bold text-on-surface">${escapeText(f.question)}</h3>
+            <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">${escapeText(f.answer)}</p>
+          </article>`
+      )
+      .join('');
+
+    const weatherHtml = `<section class="flex flex-col gap-4">
+      <div class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-on-surface">${escapeText(resolvedWeather.h1)}</h1>
+        <h2 class="text-sm text-on-surface-variant mt-2 leading-relaxed font-normal">${escapeText(resolvedWeather.h2)}</h2>
+      </div>
+      <div class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6">
+        <h2 class="text-lg font-bold text-on-surface mb-3">Vreme po slovenskih krajih</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${regionGroupsHtml}</div>
+      </div>
+      <div class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6">
+        <h2 class="text-lg font-bold text-on-surface mb-2">Pogosta vprašanja</h2>
+        ${faqHtml}
+      </div>
+    </section>`;
+
+    return {
+      isPublicRoute: true,
+      meta: {
+        ...meta,
+        title: resolvedWeather.metaTitle,
+        description: resolvedWeather.metaDescription,
+        keywords: resolvedWeather.metaKeywords,
+        canonicalUrl: canonical,
+        geoPlacename: city ? `${city.name}, ${city.region}, Slovenija` : 'Slovenija',
+        geoPosition: `${lat.toFixed(4)};${lon.toFixed(4)}`,
+        jsonLd: weatherJsonLd,
+      },
+      bodyHtml: renderSsrShell({
+        origin,
+        activeSection: 'weather',
+        breadcrumbs,
+        contentHtml: weatherHtml,
       }),
     };
   }

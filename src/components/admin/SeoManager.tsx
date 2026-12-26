@@ -23,22 +23,28 @@ import {
   Plus,
   Trash2,
   RefreshCw,
+  CloudSun,
+  MapPin,
 } from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import {
   usePageSeo,
   useTagSeo,
+  useWeatherCitySeo,
   PageSeoConfig,
   TagSeoConfig,
+  WeatherCitySeoConfig,
   DEFAULT_PAGE_SEO,
   resolveTagSeoConfig,
+  resolveWeatherCitySeoConfig,
 } from '../../services/seoSettingsService';
+import { SLOVENIAN_WEATHER_CITIES } from '../../data/weatherCities';
 import { useAuth } from '../../contexts/AuthContext';
 import { logAdminActivity } from '../../services/activityLogService';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { parseTags } from '../../utils/tagUtils';
-import { slugify, buildTagUrl } from '../../utils/urlUtils';
+import { slugify, buildTagUrl, buildWeatherUrl } from '../../utils/urlUtils';
 
 interface SeoManagerProps {
   currentUserId?: string;
@@ -55,10 +61,16 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
   const { currentUser } = useAuth();
   const { seoMap, loading: pagesLoading, saveSeo, resetSeo } = usePageSeo();
   const { tagSeoMap, loading: tagsLoading, saveTagSeo, deleteTagSeo } = useTagSeo();
+  const {
+    weatherSeoMap,
+    loading: weatherLoading,
+    saveWeatherSeo,
+    deleteWeatherSeo,
+  } = useWeatherCitySeo();
 
   const isAuthorized = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
-  const [editorMode, setEditorMode] = useState<'pages' | 'tags'>('pages');
+  const [editorMode, setEditorMode] = useState<'pages' | 'tags' | 'weather'>('pages');
 
   // --- Page SEO State ---
   const pageKeys = Object.keys(DEFAULT_PAGE_SEO);
@@ -81,6 +93,20 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     resolveTagSeoConfig('', seoMap, tagSeoMap)
   );
   const [confirmDeleteTagOpen, setConfirmDeleteTagOpen] = useState(false);
+
+  // --- Per-City Weather SEO State ---
+  const [weatherSearchQuery, setWeatherSearchQuery] = useState('');
+  const [selectedWeatherSlug, setSelectedWeatherSlug] = useState<string>(SLOVENIAN_WEATHER_CITIES[0].slug);
+  const selectedWeatherCity = useMemo(
+    () =>
+      SLOVENIAN_WEATHER_CITIES.find((c) => c.slug === selectedWeatherSlug) ||
+      SLOVENIAN_WEATHER_CITIES[0],
+    [selectedWeatherSlug]
+  );
+  const [weatherFormState, setWeatherFormState] = useState<WeatherCitySeoConfig>(() =>
+    resolveWeatherCitySeoConfig(SLOVENIAN_WEATHER_CITIES[0], seoMap, weatherSeoMap)
+  );
+  const [confirmDeleteWeatherOpen, setConfirmDeleteWeatherOpen] = useState(false);
 
   // Sync page form state when selected page or seoMap changes
   useEffect(() => {
@@ -201,6 +227,24 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     setFeedback(null);
   }, [selectedTagSlug, seoMap, tagSeoMap, discoveredTagsMap]);
 
+  // Keep weatherFormState synced with selectedWeatherCity, template, and overrides
+  useEffect(() => {
+    const resolved = resolveWeatherCitySeoConfig(selectedWeatherCity, seoMap, weatherSeoMap);
+    setWeatherFormState({ ...resolved });
+    setFeedback(null);
+  }, [selectedWeatherCity, seoMap, weatherSeoMap]);
+
+  const filteredWeatherCities = useMemo(() => {
+    const q = weatherSearchQuery.trim().toLowerCase();
+    if (!q) return SLOVENIAN_WEATHER_CITIES;
+    return SLOVENIAN_WEATHER_CITIES.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.region.toLowerCase().includes(q) ||
+        c.slug.includes(slugify(q) || q)
+    );
+  }, [weatherSearchQuery]);
+
   const handleChange = (field: keyof PageSeoConfig, value: string) => {
     setFormState((prev) => ({
       ...prev,
@@ -210,6 +254,13 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
 
   const handleTagFieldChange = (field: keyof TagSeoConfig, value: string) => {
     setTagFormState((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleWeatherFieldChange = (field: keyof WeatherCitySeoConfig, value: string) => {
+    setWeatherFormState((prev) => ({
       ...prev,
       [field]: value,
     }));
@@ -396,12 +447,104 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     }
   };
 
+  const handleSaveWeatherSeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthorized) {
+      setFeedback({
+        type: 'error',
+        message: 'Za urejanje SEO nastavitev vremena morate imeti vlogo superadmin ali admin.',
+      });
+      return;
+    }
+
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      const saved = await saveWeatherSeo(
+        selectedWeatherCity,
+        weatherFormState,
+        currentUser?.email || currentUser?.name
+      );
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-weather-${saved.slug}`,
+        targetTitle: `SEO vreme: ${saved.cityName}`,
+        details: `Posodobljene SEO nastavitve za vremensko stran ${saved.cityName} (/vreme/${saved.slug}).`,
+        metadata: {
+          citySlug: saved.slug,
+          cityName: saved.cityName,
+          h1: saved.h1,
+          metaTitle: saved.metaTitle,
+        },
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `SEO nastavitve za vreme (${saved.cityName}) so bile uspešno shranjene.`,
+      });
+      setTimeout(() => setFeedback(null), 4500);
+    } catch (err: any) {
+      console.error('Napaka pri shranjevanju SEO za vreme:', err);
+      setFeedback({
+        type: 'error',
+        message: 'Prišlo je do napake pri shranjevanju SEO nastavitev za kraj. Poskusite znova.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteWeatherSeo = async () => {
+    if (!isAuthorized) return;
+    setIsSaving(true);
+    try {
+      await deleteWeatherSeo(selectedWeatherCity.slug, currentUser?.email || currentUser?.name);
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-weather-${selectedWeatherCity.slug}`,
+        targetTitle: `Ponastavitev SEO vreme: ${selectedWeatherCity.name}`,
+        details: `Odstranjena prilagoditev SEO za /vreme/${selectedWeatherCity.slug} (vrnjeno na globalno predlogo krajev).`,
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `Prilagoditev za ${selectedWeatherCity.name} je odstranjena. Stran zdaj uporablja privzeto predlogo krajev.`,
+      });
+      setTimeout(() => setFeedback(null), 4000);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Napaka pri odstranjevanju prilagoditve za kraj.',
+      });
+    } finally {
+      setIsSaving(false);
+      setConfirmDeleteWeatherOpen(false);
+    }
+  };
+
   const getPageIcon = (id: string) => {
     switch (id) {
       case 'main':
         return <Globe className="w-4 h-4 text-primary" />;
       case 'news':
         return <FileText className="w-4 h-4 text-primary" />;
+      case 'weather':
+        return <CloudSun className="w-4 h-4 text-primary" />;
+      case 'weather-city':
+        return <MapPin className="w-4 h-4 text-primary" />;
       case 'ads':
         return <ShoppingBag className="w-4 h-4 text-primary" />;
       case 'events':
@@ -421,21 +564,33 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     }
   };
 
-  const activePreviewState = editorMode === 'pages' ? formState : tagFormState;
+  const activePreviewState =
+    editorMode === 'pages'
+      ? formState
+      : editorMode === 'weather'
+        ? weatherFormState
+        : tagFormState;
   const activePreviewPath =
     editorMode === 'pages'
       ? formState.path || '/'
-      : selectedTagSlug
-        ? buildTagUrl(selectedTagSlug)
-        : '/oznaka';
+      : editorMode === 'weather'
+        ? buildWeatherUrl(selectedWeatherCity.slug)
+        : selectedTagSlug
+          ? buildTagUrl(selectedTagSlug)
+          : '/oznaka';
   const activePreviewLabel =
-    editorMode === 'pages' ? formState.pageName : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
+    editorMode === 'pages'
+      ? formState.pageName
+      : editorMode === 'weather'
+        ? `Vreme ${selectedWeatherCity.name}`
+        : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
 
   const titleLength = (activePreviewState.metaTitle || '').length;
   const descLength = (activePreviewState.metaDescription || '').length;
   const customTagOverridesCount = Object.keys(tagSeoMap || {}).length;
+  const customWeatherOverridesCount = Object.keys(weatherSeoMap || {}).length;
 
-  if (pagesLoading || tagsLoading) {
+  if (pagesLoading || tagsLoading || weatherLoading) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-outline gap-3">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -524,6 +679,29 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
             {customTagOverridesCount} prilagojenih
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditorMode('weather');
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+            editorMode === 'weather'
+              ? 'bg-primary text-on-primary border-primary shadow-xs'
+              : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+          }`}
+        >
+          <CloudSun className="w-4 h-4" />
+          <span>Vreme po krajih (/vreme/...)</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+              editorMode === 'weather' ? 'bg-white/20 text-on-primary' : 'bg-primary/10 text-primary'
+            }`}
+          >
+            {customWeatherOverridesCount} prilagojenih
+          </span>
+        </button>
       </div>
 
       {feedback && (
@@ -567,6 +745,60 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                   {getPageIcon(key)}
                   <span>{pageInfo.pageName}</span>
                   <span className="text-[10px] opacity-75 font-mono">{pageInfo.path}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : editorMode === 'weather' ? (
+        /* Weather Towns Selector Bar */
+        <div className="flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-lowest border border-surface-container/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <CloudSun className="w-4 h-4 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface">
+                Izberite slovenski kraj (/vreme/...) za SEO/GEO/AEO urejanje
+              </span>
+            </div>
+            <span className="text-xs text-outline">
+              {SLOVENIAN_WEATHER_CITIES.length} krajev
+            </span>
+          </div>
+
+          <div className="relative max-w-md">
+            <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              aria-label="Iskanje slovenskega kraja"
+              value={weatherSearchQuery}
+              onChange={(e) => setWeatherSearchQuery(e.target.value)}
+              placeholder="Išči kraj ali regijo (npr. Ljubljana, Gorenjska)..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 max-h-60 overflow-y-auto pt-1">
+            {filteredWeatherCities.map((city) => {
+              const isSelected = selectedWeatherCity.slug === city.slug;
+              const hasCustomSeo = Boolean(weatherSeoMap?.[city.slug]);
+              return (
+                <button
+                  key={city.slug}
+                  type="button"
+                  onClick={() => setSelectedWeatherSlug(city.slug)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-primary text-on-primary border-primary shadow-xs'
+                      : hasCustomSeo
+                        ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20'
+                        : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+                  }`}
+                >
+                  <MapPin className={`w-3 h-3 shrink-0 ${isSelected ? 'text-on-primary' : 'text-primary'}`} />
+                  <span>{city.name}</span>
+                  {hasCustomSeo && !isSelected && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Prilagojen SEO" />
+                  )}
                 </button>
               );
             })}
@@ -709,6 +941,18 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                 Meta naslovu, Meta opisu ali Ključnih besedah — sistem jo samodejno zamenja z imenom posamezne oznake
                 (npr. <span className="font-semibold text-on-surface">Ljubljana</span>), razen če za posamezno oznako
                 določite lasten SEO v zavihku <span className="font-semibold text-on-surface">Posamezne oznake</span>.
+              </div>
+            )}
+
+            {selectedPageId === 'weather-city' && (
+              <div className="p-3 rounded-xl bg-primary/8 border border-primary/20 text-xs text-on-surface-variant leading-relaxed">
+                Uporabite oznake{' '}
+                <code className="font-mono font-bold text-primary">{'{{city}}'}</code> (npr. Ljubljana),{' '}
+                <code className="font-mono font-bold text-primary">{'{{inCity}}'}</code> (npr. v Ljubljani),{' '}
+                <code className="font-mono font-bold text-primary">{'{{forCity}}'}</code> (npr. Ljubljano) in{' '}
+                <code className="font-mono font-bold text-primary">{'{{region}}'}</code> (npr. Osrednjeslovenska). Za
+                posamezen kraj lahko nastavitve prilagodite v zavihku{' '}
+                <span className="font-semibold text-on-surface">Vreme po krajih</span>.
               </div>
             )}
 
@@ -879,6 +1123,227 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                   <>
                     <Save className="w-4 h-4" />
                     <span>Shrani SEO za {formState.pageName}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        ) : editorMode === 'weather' ? (
+          <form
+            onSubmit={handleSaveWeatherSeo}
+            className="lg:col-span-7 flex flex-col gap-5 bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs"
+          >
+            <div className="flex items-center justify-between border-b border-surface-container-low pb-3 gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-on-surface text-base">
+                  SEO za vreme: <span className="text-primary">{selectedWeatherCity.name}</span>
+                </span>
+                <span className="text-xs font-mono text-outline bg-surface-container px-2 py-0.5 rounded">
+                  {buildWeatherUrl(selectedWeatherCity.slug)}
+                </span>
+                <span className="text-[11px] text-outline">
+                  {selectedWeatherCity.region} ({selectedWeatherCity.lat.toFixed(2)}°, {selectedWeatherCity.lon.toFixed(2)}°)
+                </span>
+                {Boolean(weatherSeoMap?.[selectedWeatherCity.slug]) ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    Prilagojen SEO
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-outline">
+                    Uporablja predlogo krajev
+                  </span>
+                )}
+              </div>
+
+              {Boolean(weatherSeoMap?.[selectedWeatherCity.slug]) && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteWeatherOpen(true)}
+                  disabled={isSaving}
+                  className="text-xs text-outline hover:text-error flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Odstrani prilagoditev in uporabi globalno predlogo krajev"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Odstrani prilagoditev</span>
+                </button>
+              )}
+            </div>
+
+            {/* Weather H1 */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="weather-seo-h1" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Glavni naslov (H1)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h1&gt; na vrhu strani kraja</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(weatherFormState.h1 || '').length} znakov</span>
+              </div>
+              <input
+                id="weather-seo-h1"
+                type="text"
+                value={weatherFormState.h1 || ''}
+                onChange={(e) => handleWeatherFieldChange('h1', e.target.value)}
+                placeholder={`Vreme ${selectedWeatherCity.inPhrase} – Trenutna napoved`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* Weather H2 */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="weather-seo-h2" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Podnaslov (H2)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h2&gt; pod H1</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(weatherFormState.h2 || '').length} znakov</span>
+              </div>
+              <textarea
+                id="weather-seo-h2"
+                rows={2}
+                value={weatherFormState.h2 || ''}
+                onChange={(e) => handleWeatherFieldChange('h2', e.target.value)}
+                placeholder="Opisni podnaslov za vremensko napoved kraja..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+            </div>
+
+            {/* Weather Meta Title */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="weather-seo-title" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta naslov (Title Tag)</span>
+                  <span className="text-[11px] font-normal text-outline">| V zavihku in Googlu</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    titleLength >= 45 && titleLength <= 65
+                      ? 'text-emerald-600 font-bold'
+                      : titleLength > 65
+                        ? 'text-amber-600'
+                        : 'text-outline'
+                  }`}
+                >
+                  {titleLength} / 60 znakov
+                </span>
+              </div>
+              <input
+                id="weather-seo-title"
+                type="text"
+                value={weatherFormState.metaTitle || ''}
+                onChange={(e) => handleWeatherFieldChange('metaTitle', e.target.value)}
+                placeholder={`Vreme ${selectedWeatherCity.name} | Portalko`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* Weather Meta Description */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="weather-seo-desc" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta opis (Meta Description)</span>
+                  <span className="text-[11px] font-normal text-outline">| Izvleček za iskalnike &amp; AEO</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'text-emerald-600 font-bold'
+                      : descLength > 160
+                        ? 'text-error'
+                        : 'text-amber-600'
+                  }`}
+                >
+                  {descLength} / 160 znakov
+                </span>
+              </div>
+              <textarea
+                id="weather-seo-desc"
+                rows={3}
+                value={weatherFormState.metaDescription || ''}
+                onChange={(e) => handleWeatherFieldChange('metaDescription', e.target.value)}
+                placeholder="Opis vremenske strani kraja med 120 in 160 znaki..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+              <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden mt-0.5">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'bg-emerald-500'
+                      : descLength > 160
+                        ? 'bg-error'
+                        : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${Math.min(100, (descLength / 160) * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Weather Keywords */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="weather-seo-keywords" className="text-xs font-bold text-on-surface">
+                Ključne besede (Keywords)
+              </label>
+              <input
+                id="weather-seo-keywords"
+                type="text"
+                value={weatherFormState.metaKeywords || ''}
+                onChange={(e) => handleWeatherFieldChange('metaKeywords', e.target.value)}
+                placeholder={`vreme ${selectedWeatherCity.name}, vremenska napoved...`}
+                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+              />
+            </div>
+
+            {/* Weather OG Image & Optional Canonical */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="weather-seo-image" className="text-xs font-bold text-on-surface">
+                  Slika za družbena omrežja (OG Image URL)
+                </label>
+                <input
+                  id="weather-seo-image"
+                  type="text"
+                  value={weatherFormState.ogImage || ''}
+                  onChange={(e) => handleWeatherFieldChange('ogImage', e.target.value)}
+                  placeholder="/favicon.png ali https://..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="weather-seo-canonical" className="text-xs font-bold text-on-surface">
+                  Kanonični URL (neobvezno)
+                </label>
+                <input
+                  id="weather-seo-canonical"
+                  type="text"
+                  value={weatherFormState.canonicalUrl || ''}
+                  onChange={(e) => handleWeatherFieldChange('canonicalUrl', e.target.value)}
+                  placeholder={`https://portalko.net${buildWeatherUrl(selectedWeatherCity.slug)}`}
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-between border-t border-surface-container-low gap-3">
+              <span className="text-xs text-outline">
+                Prilagoditev velja takoj na portalu, v GEO oznakah in v SSR predogledih.
+              </span>
+              <button
+                type="submit"
+                disabled={isSaving || !isAuthorized}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Shranjujem...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Shrani SEO za {selectedWeatherCity.name}</span>
                   </>
                 )}
               </button>
@@ -1260,6 +1725,19 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         onConfirm={handleConfirmDeleteTagSeo}
         title={`Odstrani prilagoditev za #${tagFormState.tagName || selectedTagSlug}?`}
         message={`Prilagojene SEO nastavitve za oznako #${tagFormState.tagName || selectedTagSlug} bodo odstranjene in stran oznake bo ponovno uporabljala globalno predlogo oznak.`}
+        confirmLabel="Odstrani prilagoditev"
+        cancelLabel="Prekliči"
+        variant="warning"
+        isLoading={isSaving}
+      />
+
+      {/* Confirmation Modal for Deleting Per-City Weather Override */}
+      <ConfirmationModal
+        isOpen={confirmDeleteWeatherOpen}
+        onClose={() => setConfirmDeleteWeatherOpen(false)}
+        onConfirm={handleConfirmDeleteWeatherSeo}
+        title={`Odstrani prilagoditev za ${selectedWeatherCity.name}?`}
+        message={`Prilagojene SEO nastavitve za stran /vreme/${selectedWeatherCity.slug} bodo odstranjene in stran bo ponovno uporabljala globalno predlogo krajev.`}
         confirmLabel="Odstrani prilagoditev"
         cancelLabel="Prekliči"
         variant="warning"

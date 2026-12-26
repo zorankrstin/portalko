@@ -1,4 +1,4 @@
-import { Home, ShoppingBag, CalendarDays, User, Bookmark, Percent, FileText } from 'lucide-react';
+import { Home, CloudSun, ShoppingBag, CalendarDays, User, Bookmark, Percent, FileText } from 'lucide-react';
 import type { ViewMode } from '../types';
 
 interface BottomNavProps {
@@ -12,7 +12,7 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
       aria-label="Mobilna navigacija"
       className="lg:hidden fixed bottom-0 left-0 right-0 w-full max-w-full bg-white/95 backdrop-blur-md border-t border-surface-container/60 shadow-lg z-50 overflow-x-hidden touch-manipulation"
     >
-      <div className="w-full max-w-2xl mx-auto flex items-center justify-between px-0.5 sm:px-2 pt-1 pb-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div className="w-full max-w-3xl mx-auto flex items-center justify-between px-0.5 sm:px-2 pt-1 pb-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
         <a 
           href="#domov"
           aria-current={currentView === 'main' ? 'page' : undefined}
@@ -22,9 +22,23 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Domov"
         >
-          <Home className={`w-5 h-5 shrink-0 ${currentView === 'main' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <Home className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'main' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Domov
+          </span>
+        </a>
+        <a 
+          href="/vreme"
+          aria-current={currentView === 'weather' ? 'page' : undefined}
+          onClick={(e) => { e.preventDefault(); onViewChange('weather'); }}
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all ${
+            currentView === 'weather' ? 'text-primary font-bold' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+          }`}
+          title="Vreme"
+        >
+          <CloudSun className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'weather' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+            Vreme
           </span>
         </a>
         <a 
@@ -36,8 +50,8 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Akcije"
         >
-          <Percent className={`w-5 h-5 shrink-0 ${currentView === 'deals' ? 'stroke-[2.5]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <Percent className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'deals' ? 'stroke-[2.5]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Akcije
           </span>
         </a>
@@ -50,8 +64,8 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Mali oglasi"
         >
-          <ShoppingBag className={`w-5 h-5 shrink-0 ${currentView === 'ads' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <ShoppingBag className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'ads' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Oglasi
           </span>
         </a>
@@ -64,8 +78,8 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Dogodki"
         >
-          <CalendarDays className={`w-5 h-5 shrink-0 ${currentView === 'events' ? 'fill-tertiary-container/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <CalendarDays className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'events' ? 'fill-tertiary-container/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Dogodki
           </span>
         </a>
@@ -78,8 +92,8 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Blog"
         >
-          <FileText className={`w-5 h-5 shrink-0 ${currentView === 'blog' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <FileText className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'blog' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Blog
           </span>
         </a>
@@ -92,8 +106,8 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Shranjeno"
         >
-          <Bookmark className={`w-5 h-5 shrink-0 ${currentView === 'saved' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <Bookmark className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'saved' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Shranjeno
           </span>
         </a>
@@ -106,8 +120,8 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
           }`}
           title="Profil"
         >
-          <User className={`w-5 h-5 shrink-0 ${currentView === 'profile' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
-          <span className="text-[9px] xs:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
+          <User className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 ${currentView === 'profile' ? 'fill-primary/20 stroke-[2.2]' : ''}`} aria-hidden="true" />
+          <span className="text-[8.5px] sm:text-[10px] font-label-caps font-semibold leading-tight truncate max-w-full mt-0.5 text-center">
             Profil
           </span>
         </a>

@@ -49,6 +49,7 @@ export const SECTION_TO_SLUG: Record<string, string> = {
   deal: 'akcije',
   blog: 'blog',
   post: 'blog',
+  weather: 'vreme',
   saved: 'shranjeno',
   directory: 'imenik',
   tag: 'oznaka',
@@ -86,6 +87,8 @@ export const SLUG_TO_VIEW: Record<string, ViewMode> = {
   deals: 'deals',
   blog: 'blog',
   clanki: 'blog',
+  vreme: 'weather',
+  weather: 'weather',
   shranjeno: 'saved',
   zaznamki: 'saved',
   saved: 'saved',
@@ -251,12 +254,23 @@ export function buildTagUrl(tag: string): string {
   return `/oznaka/${slug || encodeURIComponent(clean.toLowerCase())}`;
 }
 
+/**
+ * Builds a clean weather page URL: /vreme or /vreme/<city-slug>
+ */
+export function buildWeatherUrl(citySlugOrName?: string): string {
+  const clean = (citySlugOrName || '').trim();
+  if (!clean) return '/vreme';
+  const slug = slugify(clean);
+  return slug ? `/vreme/${slug}` : '/vreme';
+}
+
 export interface ParsedRouteResult {
   view: ViewMode;
   target?: PostDetailTarget;
   author?: AuthorProfileTarget;
   tag?: string;
   directorySlug?: string;
+  weatherCitySlug?: string;
   categorySlug?: string;
   subcategorySlug?: string;
   titleSlug?: string;
@@ -386,6 +400,17 @@ export function parseUrlPath(pathname: string, hash: string = '', search: string
     return {
       view: 'tag',
       tag: tagPart,
+      isPostDetail: false,
+      isAmp: isAmpRoute,
+    };
+  }
+
+  // Check Weather town sub-page routes: /vreme/:citySlug or /weather/:citySlug
+  if (segments.length === 2 && ['vreme', 'weather'].includes(segments[0].toLowerCase())) {
+    const citySlug = slugify(segments[1].trim());
+    return {
+      view: 'weather',
+      weatherCitySlug: citySlug || undefined,
       isPostDetail: false,
       isAmp: isAmpRoute,
     };

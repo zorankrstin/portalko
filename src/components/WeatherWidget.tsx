@@ -22,36 +22,16 @@ import { useEventFilter } from '../contexts/EventFilterContext';
 import { useAuth } from '../contexts/AuthContext';
 import { SLOVENIA_REGIONS } from '../services/categoryService';
 import { WeatherVisualIcon, getWeatherVisualMeta } from './WeatherVisualIcon';
+import {
+  SLOVENIAN_WEATHER_CITIES,
+  findWeatherCityBySlug,
+  getWeatherCitySlug,
+  type SlovenianCityWeatherConfig,
+} from '../data/weatherCities';
+import { buildWeatherUrl, navigateApp } from '../utils/urlUtils';
 
-export interface SlovenianCityWeatherConfig {
-  name: string;
-  region: string;
-  lat: number;
-  lon: number;
-}
-
-export const SLOVENIAN_WEATHER_CITIES: SlovenianCityWeatherConfig[] = [
-  { name: 'Ljubljana', region: 'Osrednjeslovenska', lat: 46.0569, lon: 14.5058 },
-  { name: 'Maribor', region: 'Podravska', lat: 46.5547, lon: 15.6459 },
-  { name: 'Celje', region: 'Savinjska', lat: 46.2360, lon: 15.2677 },
-  { name: 'Kranj', region: 'Gorenjska', lat: 46.2389, lon: 14.3556 },
-  { name: 'Koper', region: 'Obalno-kraška', lat: 45.5481, lon: 13.7302 },
-  { name: 'Novo Mesto', region: 'Jugovzhodna', lat: 45.8039, lon: 15.1689 },
-  { name: 'Nova Gorica', region: 'Goriška', lat: 45.9553, lon: 13.6493 },
-  { name: 'Murska Sobota', region: 'Pomurska', lat: 46.6625, lon: 16.1664 },
-  { name: 'Velenje', region: 'Savinjska', lat: 46.3625, lon: 15.1144 },
-  { name: 'Ptuj', region: 'Podravska', lat: 46.4200, lon: 15.8700 },
-  { name: 'Bled', region: 'Gorenjska', lat: 46.3683, lon: 14.1146 },
-  { name: 'Portorož', region: 'Obalno-kraška', lat: 45.5143, lon: 13.5921 },
-  { name: 'Kamnik', region: 'Osrednjeslovenska', lat: 46.2259, lon: 14.6121 },
-  { name: 'Domžale', region: 'Osrednjeslovenska', lat: 46.1377, lon: 14.5937 },
-  { name: 'Škofja Loka', region: 'Gorenjska', lat: 46.1655, lon: 14.3063 },
-  { name: 'Postojna', region: 'Primorsko-notranjska', lat: 45.7744, lon: 14.2153 },
-  { name: 'Slovenj Gradec', region: 'Koroška', lat: 46.5103, lon: 15.0806 },
-  { name: 'Krško', region: 'Posavska', lat: 45.9592, lon: 15.4917 },
-  { name: 'Ajdovščina', region: 'Goriška', lat: 45.8860, lon: 13.9095 },
-  { name: 'Bovec', region: 'Goriška', lat: 46.3381, lon: 13.5524 },
-];
+export { SLOVENIAN_WEATHER_CITIES, findWeatherCityBySlug, getWeatherCitySlug };
+export type { SlovenianCityWeatherConfig };
 
 export interface ForecastDay {
   date: string;
@@ -105,7 +85,10 @@ export interface SavedWeatherLocation {
 }
 
 export interface WeatherWidgetProps {
-  variant?: 'default' | 'events';
+  variant?: 'default' | 'events' | 'page';
+  forcedCity?: SlovenianCityWeatherConfig;
+  onSelectCityNavigate?: (city: SlovenianCityWeatherConfig) => void;
+  onWeatherDataChange?: (data: WeatherWidgetData, location: WeatherLocationState) => void;
 }
 
 const LOCATION_STORAGE_KEY = 'portalko_weather_location_v2';
@@ -445,12 +428,28 @@ function generateFallbackWeather(locationName: string): WeatherWidgetData {
   };
 }
 
-export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
+export function WeatherWidget({
+  variant = 'default',
+  forcedCity,
+  onSelectCityNavigate,
+  onWeatherDataChange,
+}: WeatherWidgetProps) {
   const { locationFilter, selectedRegion } = useEventFilter();
   const { currentUser } = useAuth();
   const favStorageKey = `${FAVORITES_STORAGE_PREFIX}${currentUser?.id || 'guest'}`;
+  const isPageVariant = variant === 'page';
 
   const [locationState, setLocationState] = useState<WeatherLocationState>(() => {
+    if (forcedCity) {
+      return {
+        mode: 'manual',
+        name: forcedCity.name,
+        region: forcedCity.region,
+        lat: forcedCity.lat,
+        lon: forcedCity.lon,
+        detectedVia: 'manual',
+      };
+    }
     try {
       const saved = localStorage.getItem(LOCATION_STORAGE_KEY);
       if (saved) {
@@ -686,18 +685,52 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
     [persistLocationState]
   );
 
-  // On mount: if mode is 'auto', detect current user location automatically once
+  // Sync forcedCity when viewing /vreme/:citySlug sub-pages without overwriting sidebar preference
   useEffect(() => {
-    if (locationState.mode === 'auto' && !hasAutoLocatedRef.current) {
+    if (!forcedCity) return;
+    setLocationState((prev) => {
+      if (
+        prev.mode === 'manual' &&
+        prev.name === forcedCity.name &&
+        Math.abs(prev.lat - forcedCity.lat) < 0.001 &&
+        Math.abs(prev.lon - forcedCity.lon) < 0.001
+      ) {
+        return prev;
+      }
+      const cached = getCachedWeatherForCoords(forcedCity.lat, forcedCity.lon);
+      if (cached) {
+        setWeatherData({ ...cached, city: forcedCity.name });
+      } else {
+        setWeatherData(generateFallbackWeather(forcedCity.name));
+      }
+      return {
+        mode: 'manual',
+        name: forcedCity.name,
+        region: forcedCity.region,
+        lat: forcedCity.lat,
+        lon: forcedCity.lon,
+        detectedVia: 'manual',
+      };
+    });
+  }, [forcedCity]);
+
+  // On mount: if mode is 'auto' (and not locked to a town sub-page), detect user location once
+  useEffect(() => {
+    if (!forcedCity && locationState.mode === 'auto' && !hasAutoLocatedRef.current) {
       hasAutoLocatedRef.current = true;
       void detectUserLocation(false);
     }
-  }, [locationState.mode, detectUserLocation]);
+  }, [forcedCity, locationState.mode, detectUserLocation]);
 
   // Fetch weather whenever active coordinates change
   useEffect(() => {
     void fetchLiveWeather(locationState);
   }, [locationState, fetchLiveWeather]);
+
+  // Report live weather updates to parent (used by WeatherPage for AEO summaries & FAQPage JSON-LD)
+  useEffect(() => {
+    onWeatherDataChange?.(weatherData, locationState);
+  }, [weatherData, locationState, onWeatherDataChange]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -717,6 +750,15 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
   const handleSelectCity = (city: { name: string; region?: string; lat: number; lon: number }) => {
     setIsDropdownOpen(false);
     setLocationStatusMsg(null);
+    if (onSelectCityNavigate) {
+      const matched =
+        findWeatherCityBySlug(city.name) ||
+        SLOVENIAN_WEATHER_CITIES.find((c) => c.name === city.name);
+      if (matched) {
+        onSelectCityNavigate(matched);
+        return;
+      }
+    }
     persistLocationState({
       mode: 'manual',
       name: city.name,
@@ -818,8 +860,10 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
 
   return (
     <section
-      aria-label="Lokalna vremenska napoved"
-      className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm border border-surface-container/60 flex flex-col gap-3 relative transition-all duration-200"
+      aria-label={`Vremenska napoved – ${locationState.name}`}
+      className={`bg-surface-container-lowest rounded-2xl border border-surface-container/60 flex flex-col relative transition-all duration-200 ${
+        isPageVariant ? 'p-5 sm:p-6 shadow-sm gap-4' : 'p-4 shadow-sm gap-3'
+      }`}
     >
       {/* Header Row: Location Dropdown, Locate Me & Refresh */}
       <div className="flex items-center justify-between pb-2 border-b border-surface-container-low gap-2 relative z-20">
@@ -1092,10 +1136,10 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
       )}
 
       {/* Current Temperature & Conditions */}
-      <div className="flex items-center justify-between gap-2.5 pt-0.5">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className={`flex ${isPageVariant ? 'flex-col sm:flex-row sm:items-center gap-4 pt-1' : 'items-center justify-between gap-2.5 pt-0.5'}`}>
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div
-            className={`p-2 rounded-2xl border shrink-0 transition-colors duration-300 ${weatherInfo.backdropClass}`}
+            className={`${isPageVariant ? 'p-3.5' : 'p-2'} rounded-2xl border shrink-0 transition-colors duration-300 ${weatherInfo.backdropClass}`}
             title={weatherInfo.description}
           >
             <WeatherVisualIcon
@@ -1107,18 +1151,18 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-1">
-              <span className="font-headline-lg text-2xl sm:text-3xl font-black text-on-surface tracking-tight tabular-nums">
+              <span className={`font-black text-on-surface tracking-tight tabular-nums ${isPageVariant ? 'text-4xl sm:text-5xl leading-none' : 'font-headline-lg text-2xl sm:text-3xl'}`}>
                 {weatherData.currentTemp}°
               </span>
-              <span className="text-xs text-outline font-semibold">C</span>
+              <span className={`${isPageVariant ? 'text-base' : 'text-xs'} text-outline font-semibold`}>C</span>
             </div>
             <p
-              className="font-label-md text-xs font-semibold text-on-surface-variant leading-tight truncate"
+              className={`${isPageVariant ? 'text-sm sm:text-base mt-1' : 'font-label-md text-xs'} font-semibold text-on-surface-variant leading-tight truncate`}
               title={weatherInfo.description}
             >
               {weatherInfo.description}
             </p>
-            <p className="text-[11px] text-outline tabular-nums mt-0.5 flex items-center gap-1">
+            <p className={`${isPageVariant ? 'text-xs' : 'text-[11px]'} text-outline tabular-nums mt-0.5 flex items-center gap-1`}>
               <Thermometer className="w-3 h-3 shrink-0" />
               <span>Občutek {weatherData.apparentTemp}°C</span>
             </p>
@@ -1126,19 +1170,28 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
         </div>
 
         {/* Precipitation, Humidity & Wind metrics */}
-        <div className="flex flex-col gap-1 text-[11px] text-on-surface-variant font-medium text-right shrink-0 pl-2.5 border-l border-surface-container-low tabular-nums">
-          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap" title="Verjetnost padavin danes">
+        <div className={isPageVariant
+          ? 'grid grid-cols-2 sm:grid-cols-2 gap-2.5 sm:gap-3 text-xs text-on-surface-variant font-medium shrink-0 sm:pl-5 sm:border-l border-surface-container-low tabular-nums'
+          : 'flex flex-col gap-1 text-[11px] text-on-surface-variant font-medium text-right shrink-0 pl-2.5 border-l border-surface-container-low tabular-nums'
+        }>
+          <div className={`flex items-center ${isPageVariant ? 'gap-2 bg-surface-container-low/60 rounded-xl px-3 py-2 border border-surface-container/40' : 'justify-end gap-1.5'} whitespace-nowrap`} title="Verjetnost padavin danes">
             <Umbrella className="w-3.5 h-3.5 text-primary shrink-0" />
             <span>{weatherData.precipProbToday}% padavin</span>
           </div>
-          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap" title="Zračna vlaga">
+          <div className={`flex items-center ${isPageVariant ? 'gap-2 bg-surface-container-low/60 rounded-xl px-3 py-2 border border-surface-container/40' : 'justify-end gap-1.5'} whitespace-nowrap`} title="Zračna vlaga">
             <Droplets className="w-3.5 h-3.5 text-sky-500 shrink-0" />
             <span>{weatherData.humidity}% vlaga</span>
           </div>
-          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap" title="Hitrost vetra">
+          <div className={`flex items-center ${isPageVariant ? 'gap-2 bg-surface-container-low/60 rounded-xl px-3 py-2 border border-surface-container/40' : 'justify-end gap-1.5'} whitespace-nowrap`} title="Hitrost vetra">
             <Wind className="w-3.5 h-3.5 text-teal-500 shrink-0" />
             <span>{weatherData.windSpeed} km/h</span>
           </div>
+          {isPageVariant && typeof weatherData.uvIndexToday === 'number' && (
+            <div className="flex items-center gap-2 bg-surface-container-low/60 rounded-xl px-3 py-2 border border-surface-container/40 whitespace-nowrap" title="Maksimalni UV indeks danes">
+              <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>UV {Math.round(weatherData.uvIndexToday * 10) / 10}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1213,20 +1266,20 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
       )}
 
       {/* 4-Day Local Forecast */}
-      <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-surface-container-low">
+      <div className={`grid grid-cols-4 ${isPageVariant ? 'gap-2.5 sm:gap-3 pt-3' : 'gap-1.5 pt-2'} border-t border-surface-container-low`}>
         {safeForecast.map((fc, i) => {
           const info = getWeatherInfo(fc.weatherCode, i === 0 ? currentIsDay : true);
           return (
             <div
               key={fc.date || i}
               title={info.description}
-              className={`flex flex-col items-center justify-between p-1.5 rounded-xl border text-center gap-1 min-w-0 ${
+              className={`flex flex-col items-center justify-between ${isPageVariant ? 'p-3 sm:p-3.5 gap-1.5' : 'p-1.5 gap-1'} rounded-xl border text-center min-w-0 ${
                 i === 0
                   ? 'bg-primary/6 border-primary/20'
                   : 'bg-surface-container-low/60 border-surface-container/40'
               }`}
             >
-              <span className={`text-[10px] font-bold truncate w-full ${i === 0 ? 'text-primary' : 'text-on-surface'}`}>
+              <span className={`${isPageVariant ? 'text-xs' : 'text-[10px]'} font-bold truncate w-full ${i === 0 ? 'text-primary' : 'text-on-surface'}`}>
                 {fc.dayLabel}
               </span>
               <div className="flex items-center justify-center">
@@ -1237,13 +1290,18 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
                   animated={false}
                 />
               </div>
-              <div className="flex items-center justify-center gap-0.5 text-[10px] tabular-nums">
+              {isPageVariant && (
+                <span className="text-[11px] text-on-surface-variant line-clamp-1 leading-tight">
+                  {info.description}
+                </span>
+              )}
+              <div className={`flex items-center justify-center gap-1 ${isPageVariant ? 'text-xs sm:text-sm' : 'text-[10px]'} tabular-nums`}>
                 <span className="font-bold text-on-surface">{fc.tempMax}°</span>
-                <span className="text-outline text-[9px]">{fc.tempMin}°</span>
+                <span className={`text-outline ${isPageVariant ? 'text-xs' : 'text-[9px]'}`}>{fc.tempMin}°</span>
               </div>
               {typeof fc.precipProb === 'number' && (
-                <span className="text-[9px] text-sky-600 dark:text-sky-400 font-semibold tabular-nums leading-none">
-                  {fc.precipProb}%
+                <span className={`${isPageVariant ? 'text-[11px]' : 'text-[9px]'} text-sky-600 dark:text-sky-400 font-semibold tabular-nums leading-none`}>
+                  {isPageVariant ? `${fc.precipProb}% padavin` : `${fc.precipProb}%`}
                 </span>
               )}
             </div>
@@ -1252,21 +1310,36 @@ export function WeatherWidget({ variant = 'default' }: WeatherWidgetProps) {
       </div>
 
       {/* Footer attribution */}
-      <div className="flex items-center justify-between text-[10px] text-outline pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-outline pt-1">
         <span className="flex items-center gap-1 tabular-nums">
           <Compass className="w-3 h-3 text-outline" aria-hidden="true" />
           <span>Posodobljeno {weatherData.updatedAt}</span>
         </span>
-        <a
-          href="https://meteo.arso.gov.si"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary hover:underline flex items-center gap-0.5 font-medium"
-          title="Uradni vremenski podatki ARSO Vreme Slovenija"
-        >
-          <span>ARSO vreme</span>
-          <ExternalLink className="w-2.5 h-2.5" />
-        </a>
+        <div className="flex items-center gap-2.5">
+          {!isPageVariant && (
+            <a
+              href={buildWeatherUrl()}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateApp(buildWeatherUrl());
+              }}
+              className="text-on-surface-variant hover:text-primary font-medium transition-colors"
+              title="Vremenska napoved po vseh slovenskih krajih"
+            >
+              Vsi kraji →
+            </a>
+          )}
+          <a
+            href="https://meteo.arso.gov.si"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline flex items-center gap-0.5 font-medium"
+            title="Uradni vremenski podatki ARSO Vreme Slovenija"
+          >
+            <span>ARSO vreme</span>
+            <ExternalLink className="w-2.5 h-2.5" />
+          </a>
+        </div>
       </div>
     </section>
   );

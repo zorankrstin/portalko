@@ -6,7 +6,8 @@
  */
 
 import { DEFAULT_CATEGORIES } from '../services/categoryService';
-import { slugify, SECTION_TO_SLUG, buildPostUrl, buildTagUrl } from './urlUtils';
+import { slugify, SECTION_TO_SLUG, buildPostUrl, buildTagUrl, buildWeatherUrl } from './urlUtils';
+import { SLOVENIAN_WEATHER_CITIES } from '../data/weatherCities';
 
 export const SITE_URL = 'https://portalko.net';
 
@@ -227,11 +228,17 @@ export function getBaseSitemapEntries(): SitemapEntry[] {
 
   // 2. Primary Feeds
   addEntry('/novice', 0.9, 'hourly');
+  addEntry('/vreme', 0.9, 'hourly');
   addEntry('/mali-oglasi', 0.9, 'hourly');
   addEntry('/dogodki', 0.9, 'hourly');
   addEntry('/akcije', 0.9, 'hourly');
   addEntry('/blog', 0.8, 'daily');
   addEntry('/imenik', 0.8, 'daily');
+
+  // 2b. Weather Town Sub-pages
+  for (const city of SLOVENIAN_WEATHER_CITIES) {
+    addEntry(buildWeatherUrl(city.slug), 0.8, 'hourly');
+  }
 
   // 3. News Categories
   const newsCategories = [

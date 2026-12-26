@@ -38,8 +38,24 @@ export interface TagSeoConfig {
   updatedBy?: string;
 }
 
+export interface WeatherCitySeoConfig {
+  slug: string;
+  cityName: string;
+  region?: string;
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export type PageSeoMap = Record<string, PageSeoConfig>;
 export type TagSeoMap = Record<string, TagSeoConfig>;
+export type WeatherCitySeoMap = Record<string, WeatherCitySeoConfig>;
 
 export const DEFAULT_PAGE_SEO: PageSeoMap = {
   main: {
@@ -62,6 +78,28 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
     metaTitle: 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko',
     metaDescription: 'Zadnje novice iz osrednjih slovenskih medijev in RSS virov v živo. Preverite aktualna dogajanja v Sloveniji in po svetu na portalu Portalko.',
     metaKeywords: 'novice, novice v živo, RSS viri, Slovenija, svet, politika, gospodarstvo, šport, kultura',
+    ogImage: '/favicon.png',
+  },
+  weather: {
+    pageId: 'weather',
+    path: '/vreme',
+    pageName: 'Vreme v Sloveniji',
+    h1: 'Vreme v Sloveniji – Trenutne razmere in 4-dnevna napoved',
+    h2: 'Preverite aktualno vreme, temperature, padavine, veter in vremenska opozorila za slovenske kraje v živo',
+    metaTitle: 'Vreme Slovenija – Napoved po krajih v živo | Portalko',
+    metaDescription: 'Aktualna vremenska napoved za Slovenijo v živo. Preverite temperature, padavine, veter, UV indeks in 4-dnevno napoved za Ljubljano, Maribor, Celje, Koper in druge kraje.',
+    metaKeywords: 'vreme, vreme Slovenija, vremenska napoved, vreme danes, vreme jutri, ARSO, Open-Meteo, Ljubljana, Maribor, Celje, Koper, Portalko',
+    ogImage: '/favicon.png',
+  },
+  'weather-city': {
+    pageId: 'weather-city',
+    path: '/vreme/ljubljana',
+    pageName: 'Predloga za kraje (/vreme/...)',
+    h1: 'Vreme {{inCity}} – Trenutna napoved',
+    h2: 'Aktualne temperature, verjetnost padavin, veter, vlažnost in 4-dnevna vremenska napoved za {{forCity}} ({{region}}).',
+    metaTitle: 'Vreme {{city}} – Danes in 4-dnevna napoved | Portalko',
+    metaDescription: 'Preverite trenutno vreme {{inCity}}: temperatura, občutek mraza, padavine, veter, UV indeks in 4-dnevna napoved za {{forCity}} v regiji {{region}}.',
+    metaKeywords: 'vreme {{city}}, vreme {{inCity}}, vremenska napoved {{city}}, {{city}} danes, {{city}} jutri, {{region}}, Slovenija, Portalko',
     ogImage: '/favicon.png',
   },
   ads: {
@@ -200,6 +238,7 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
 
 const LOCAL_STORAGE_KEY = 'portalko_page_seo_cache';
 const TAG_LOCAL_STORAGE_KEY = 'portalko_tag_seo_cache';
+const WEATHER_LOCAL_STORAGE_KEY = 'portalko_weather_seo_cache';
 
 // In-memory cache for synchronous reads
 let cachedPageSeo: PageSeoMap = (() => {
@@ -221,6 +260,23 @@ let cachedTagSeo: TagSeoMap = (() => {
   try {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem(TAG_LOCAL_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return {};
+})();
+
+let cachedWeatherSeo: WeatherCitySeoMap = (() => {
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem(WEATHER_LOCAL_STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && typeof parsed === 'object') {
@@ -324,13 +380,80 @@ export function getPageSeoConfig(pageId: string): PageSeoConfig {
   };
 }
 
+function applyWeatherPlaceholders(
+  template: string,
+  cityName: string,
+  region: string,
+  inPhrase?: string,
+  forPhrase?: string
+): string {
+  if (!template) return '';
+  return template
+    .replace(/\{\{\s*inCity\s*\}\}|\{\s*inCity\s*\}/gi, inPhrase || `v ${cityName}`)
+    .replace(/\{\{\s*forCity\s*\}\}|\{\s*forCity\s*\}/gi, forPhrase || cityName)
+    .replace(/\{\{\s*city\s*\}\}|\{\s*city\s*\}/gi, cityName)
+    .replace(/\{\{\s*region\s*\}\}|\{\s*region\s*\}/gi, region || 'Slovenija');
+}
+
+/**
+ * Resolves effective SEO metadata for a specific weather town page (/vreme/:citySlug),
+ * merging per-city overrides (`settings/seo -> weather.<slug>`) over the global
+ * `weather-city` template (`settings/seo -> pages.weather-city`).
+ */
+export function resolveWeatherCitySeoConfig(
+  city: { slug: string; name: string; region?: string; inPhrase?: string; forPhrase?: string },
+  pageSeoMap?: PageSeoMap,
+  weatherSeoMap?: WeatherCitySeoMap
+): WeatherCitySeoConfig & { isCustomOverride: boolean } {
+  const citySlug = slugify(city.slug || city.name);
+  const template =
+    pageSeoMap?.['weather-city'] || DEFAULT_PAGE_SEO['weather-city'];
+  const custom = citySlug ? weatherSeoMap?.[citySlug] : undefined;
+  const cityName = (custom?.cityName || city.name).trim();
+  const region = (custom?.region || city.region || 'Slovenija').trim();
+  const inPhrase = city.inPhrase || `v ${cityName}`;
+  const forPhrase = city.forPhrase || cityName;
+
+  const defaultH1 = applyWeatherPlaceholders(template.h1, cityName, region, inPhrase, forPhrase);
+  const defaultH2 = applyWeatherPlaceholders(template.h2, cityName, region, inPhrase, forPhrase);
+  const defaultMetaTitle = applyWeatherPlaceholders(template.metaTitle, cityName, region, inPhrase, forPhrase);
+  const defaultMetaDesc = applyWeatherPlaceholders(template.metaDescription, cityName, region, inPhrase, forPhrase);
+  const defaultKeywords = applyWeatherPlaceholders(
+    template.metaKeywords || 'vreme {{city}}, vremenska napoved {{city}}, Slovenija, Portalko',
+    cityName,
+    region,
+    inPhrase,
+    forPhrase
+  );
+
+  return {
+    slug: citySlug,
+    cityName,
+    region,
+    h1: custom?.h1?.trim() ? custom.h1.trim() : defaultH1,
+    h2: custom?.h2?.trim() ? custom.h2.trim() : defaultH2,
+    metaTitle: custom?.metaTitle?.trim() ? custom.metaTitle.trim() : defaultMetaTitle,
+    metaDescription: custom?.metaDescription?.trim() ? custom.metaDescription.trim() : defaultMetaDesc,
+    metaKeywords: custom?.metaKeywords?.trim() ? custom.metaKeywords.trim() : defaultKeywords,
+    ogImage: custom?.ogImage?.trim() || template.ogImage || '/favicon.png',
+    canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
+    updatedAt: custom?.updatedAt,
+    updatedBy: custom?.updatedBy,
+    isCustomOverride: Boolean(custom),
+  };
+}
+
 // Shared Firestore listener across all components to avoid duplicate onSnapshot subscriptions
-type SeoSnapshotPayload = { pages: PageSeoMap; tags: TagSeoMap };
+type SeoSnapshotPayload = { pages: PageSeoMap; tags: TagSeoMap; weather: WeatherCitySeoMap };
 const seoListeners = new Set<(payload: SeoSnapshotPayload) => void>();
 let sharedSeoUnsub: (() => void) | null = null;
 
 function notifySeoListeners() {
-  const payload: SeoSnapshotPayload = { pages: cachedPageSeo, tags: cachedTagSeo };
+  const payload: SeoSnapshotPayload = {
+    pages: cachedPageSeo,
+    tags: cachedTagSeo,
+    weather: cachedWeatherSeo,
+  };
   seoListeners.forEach((cb) => cb(payload));
 }
 
@@ -344,6 +467,8 @@ function ensureSharedSeoSubscription() {
           const data = snap.data() || {};
           const remotePages: PageSeoMap = data?.pages || {};
           const remoteTags: TagSeoMap = data?.tags && typeof data.tags === 'object' ? data.tags : {};
+          const remoteWeather: WeatherCitySeoMap =
+            data?.weather && typeof data.weather === 'object' ? data.weather : {};
 
           const mergedPages: PageSeoMap = {};
           Object.keys(DEFAULT_PAGE_SEO).forEach((key) => {
@@ -355,11 +480,13 @@ function ensureSharedSeoSubscription() {
 
           cachedPageSeo = mergedPages;
           cachedTagSeo = remoteTags;
+          cachedWeatherSeo = remoteWeather;
 
           try {
             if (typeof window !== 'undefined') {
               localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedPages));
               localStorage.setItem(TAG_LOCAL_STORAGE_KEY, JSON.stringify(remoteTags));
+              localStorage.setItem(WEATHER_LOCAL_STORAGE_KEY, JSON.stringify(remoteWeather));
             }
           } catch {}
 
@@ -635,5 +762,161 @@ export function useTagSeo(rawTag?: string) {
     loading,
     saveTagSeo: saveTagSeoConfig,
     deleteTagSeo: deleteTagSeoConfig,
+  };
+}
+
+/**
+ * Real-time listener for per-city weather SEO overrides (/vreme/:citySlug).
+ */
+export function subscribeToWeatherSeoSettings(
+  callback: (weatherMap: WeatherCitySeoMap) => void
+): () => void {
+  const wrapper = (payload: SeoSnapshotPayload) => callback(payload.weather);
+  seoListeners.add(wrapper);
+  ensureSharedSeoSubscription();
+  callback(cachedWeatherSeo);
+
+  return () => {
+    seoListeners.delete(wrapper);
+    if (seoListeners.size === 0 && sharedSeoUnsub) {
+      sharedSeoUnsub();
+      sharedSeoUnsub = null;
+    }
+  };
+}
+
+/**
+ * Saves custom SEO settings for a specific weather town page (/vreme/:citySlug) into Firestore settings/seo.
+ */
+export async function saveWeatherCitySeoConfig(
+  city: { slug: string; name: string; region?: string; inPhrase?: string; forPhrase?: string },
+  config: Partial<WeatherCitySeoConfig>,
+  userEmail?: string
+): Promise<WeatherCitySeoConfig> {
+  const citySlug = slugify(city.slug || city.name);
+  if (!citySlug) {
+    throw new Error('Neveljaven kraj za shranjevanje SEO nastavitev.');
+  }
+
+  const base = resolveWeatherCitySeoConfig(city, cachedPageSeo, cachedWeatherSeo);
+  const updated: WeatherCitySeoConfig = {
+    slug: citySlug,
+    cityName: (config.cityName ?? base.cityName ?? city.name).trim(),
+    region: (config.region ?? base.region ?? city.region ?? 'Slovenija').trim(),
+    h1: (config.h1 ?? base.h1).trim(),
+    h2: (config.h2 ?? base.h2).trim(),
+    metaTitle: (config.metaTitle ?? base.metaTitle).trim(),
+    metaDescription: (config.metaDescription ?? base.metaDescription).trim(),
+    metaKeywords: (config.metaKeywords ?? base.metaKeywords ?? '').trim(),
+    ogImage: (config.ogImage ?? base.ogImage ?? '/favicon.png').trim() || '/favicon.png',
+    ...(config.canonicalUrl?.trim() ? { canonicalUrl: config.canonicalUrl.trim() } : {}),
+    updatedAt: new Date().toISOString(),
+    updatedBy: userEmail || 'Administrator',
+  };
+
+  const newWeatherMap: WeatherCitySeoMap = {
+    ...cachedWeatherSeo,
+    [citySlug]: updated,
+  };
+
+  cachedWeatherSeo = newWeatherMap;
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(WEATHER_LOCAL_STORAGE_KEY, JSON.stringify(newWeatherMap));
+    }
+  } catch {}
+  notifySeoListeners();
+
+  try {
+    await setDoc(
+      SEO_DOC_REF(),
+      {
+        weather: newWeatherMap,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userEmail || 'Administrator',
+      },
+      { merge: true }
+    );
+    return updated;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
+    throw error;
+  }
+}
+
+/**
+ * Deletes a custom per-city weather SEO override so the town page falls back to the weather-city template.
+ */
+export async function deleteWeatherCitySeoConfig(
+  citySlugOrName: string,
+  userEmail?: string
+): Promise<void> {
+  const citySlug = slugify(citySlugOrName);
+  if (!citySlug) return;
+
+  const newWeatherMap: WeatherCitySeoMap = { ...cachedWeatherSeo };
+  delete newWeatherMap[citySlug];
+  cachedWeatherSeo = newWeatherMap;
+
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(WEATHER_LOCAL_STORAGE_KEY, JSON.stringify(newWeatherMap));
+    }
+  } catch {}
+  notifySeoListeners();
+
+  try {
+    await updateDoc(SEO_DOC_REF(), {
+      [`weather.${citySlug}`]: deleteField(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: userEmail || 'Administrator',
+    });
+  } catch {
+    try {
+      await setDoc(
+        SEO_DOC_REF(),
+        {
+          weather: newWeatherMap,
+          updatedAt: new Date().toISOString(),
+          updatedBy: userEmail || 'Administrator',
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
+      throw error;
+    }
+  }
+}
+
+/**
+ * React hook to access and manage per-city weather (/vreme/:citySlug) SEO settings.
+ */
+export function useWeatherCitySeo() {
+  const [seoMap, setSeoMap] = useState<PageSeoMap>(cachedPageSeo);
+  const [weatherSeoMap, setWeatherSeoMap] = useState<WeatherCitySeoMap>(cachedWeatherSeo);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubPages = subscribeToPageSeoSettings((pages) => {
+      setSeoMap(pages);
+      setLoading(false);
+    });
+    const unsubWeather = subscribeToWeatherSeoSettings((weather) => {
+      setWeatherSeoMap(weather);
+      setLoading(false);
+    });
+    return () => {
+      unsubPages();
+      unsubWeather();
+    };
+  }, []);
+
+  return {
+    seoMap,
+    weatherSeoMap,
+    loading,
+    saveWeatherSeo: saveWeatherCitySeoConfig,
+    deleteWeatherSeo: deleteWeatherCitySeoConfig,
   };
 }

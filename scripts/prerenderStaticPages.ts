@@ -11,13 +11,15 @@ import { fileURLToPath } from 'url';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore, collection, getDocs, doc, getDoc } from 'firebase/firestore';
 import { SITE_URL, isLiveSitemapDoc } from '../src/utils/sitemapGenerator';
-import { buildPostUrl, buildTagUrl, slugify } from '../src/utils/urlUtils';
+import { buildPostUrl, buildTagUrl, buildWeatherUrl, slugify } from '../src/utils/urlUtils';
+import { SLOVENIAN_WEATHER_CITIES } from '../src/data/weatherCities';
 import {
   CachedOgDoc,
   OgCollectionName,
   OgLookupDeps,
   ServerPageSeoEntry,
   ServerTagSeoEntry,
+  ServerWeatherSeoEntry,
   injectOgTagsIntoSpaHtml,
 } from '../src/services/ogMetaGeneratorService';
 import {
@@ -157,6 +159,8 @@ async function runStaticPrerender() {
     seoData?.pages && typeof seoData.pages === 'object' ? seoData.pages : undefined;
   const tagSeoMap: Record<string, ServerTagSeoEntry> | undefined =
     seoData?.tags && typeof seoData.tags === 'object' ? seoData.tags : undefined;
+  const weatherSeoMap: Record<string, ServerWeatherSeoEntry> | undefined =
+    seoData?.weather && typeof seoData.weather === 'object' ? seoData.weather : undefined;
 
   const collectionsMap: Record<OgCollectionName, CachedOgDoc[]> = {
     posts: postDocs,
@@ -201,6 +205,7 @@ async function runStaticPrerender() {
     portalFallbackImage,
     pageSeoMap,
     tagSeoMap,
+    weatherSeoMap,
     directoryCategories,
     getCollectionDocs: async (colName) => collectionsMap[colName] || [],
     rehydrateShardedDoc,
@@ -214,6 +219,8 @@ async function runStaticPrerender() {
     '/novice/sport',
     '/novice/kultura',
     '/novice/tehnologija',
+    '/vreme',
+    ...SLOVENIAN_WEATHER_CITIES.map((c) => buildWeatherUrl(c.slug)),
     '/mali-oglasi',
     '/dogodki',
     '/akcije',

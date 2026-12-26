@@ -8,9 +8,10 @@ const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default:
 
 export interface RightSidebarProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
+  hideWeather?: boolean;
 }
 
-export function RightSidebar({ onNavigatePost }: RightSidebarProps = {}) {
+export function RightSidebar({ onNavigatePost, hideWeather = false }: RightSidebarProps = {}) {
   const [isDesktop, setIsDesktop] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
   );
@@ -38,7 +39,7 @@ export function RightSidebar({ onNavigatePost }: RightSidebarProps = {}) {
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
 
       {/* VREME WIDGET - Lazy-loaded only on desktop viewports */}
-      {isDesktop && (
+      {isDesktop && !hideWeather && (
         <Suspense fallback={<div className="h-44 rounded-2xl bg-surface-container-low animate-pulse" aria-hidden="true" />}>
           <WeatherWidget />
         </Suspense>

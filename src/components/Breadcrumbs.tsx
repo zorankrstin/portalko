@@ -17,7 +17,8 @@ import {
   X,
   Tag,
   Layers,
-  Network
+  Network,
+  CloudSun
 } from 'lucide-react';
 import { ViewMode, PostDetailTarget, AuthorProfileTarget } from '../types';
 import { buildTagUrl, slugify } from '../utils/urlUtils';
@@ -110,6 +111,15 @@ export function Breadcrumbs({
         isCurrent: true,
       });
     }
+  } else if (currentView === 'weather') {
+    crumbs.push({
+      id: 'weather',
+      label: 'Vreme',
+      href: '/vreme',
+      icon: CloudSun,
+      isCurrent: true,
+      onClick: () => onViewChange('weather'),
+    });
   } else if (currentView === 'ads') {
     crumbs.push({
       id: 'ads',

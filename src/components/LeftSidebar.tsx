@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react';
-import { Settings, LayoutList, Store, Percent, Calendar, FileText, Rss, Network, PlusCircle, ChevronDown, Tag, CalendarPlus, PiggyBank, Bookmark } from 'lucide-react';
+import { Settings, LayoutList, Store, Percent, Calendar, FileText, Rss, Network, PlusCircle, ChevronDown, Tag, CalendarPlus, PiggyBank, Bookmark, CloudSun } from 'lucide-react';
 import type { ViewMode } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
@@ -58,6 +58,17 @@ export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
           <span className="flex items-center gap-2.5">
             <Rss className={`w-[1em] h-[1em] text-lg ${currentView === 'news' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
             <span>Novice</span>
+          </span>
+        </a>
+        <a 
+          className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-label-lg text-label-lg transition-colors cursor-pointer ${currentView === 'weather' ? 'bg-primary text-on-primary shadow-sm font-semibold' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'}`} 
+          aria-current={currentView === 'weather' ? 'page' : undefined}
+          onClick={(e) => { e.preventDefault(); onViewChange('weather'); }}
+          href="/vreme"
+        >
+          <span className="flex items-center gap-2.5">
+            <CloudSun className={`w-[1em] h-[1em] text-lg ${currentView === 'weather' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
+            <span>Vreme</span>
           </span>
         </a>
         <a 
