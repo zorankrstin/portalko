@@ -1183,7 +1183,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                 type="text"
                 value={weatherFormState.h1 || ''}
                 onChange={(e) => handleWeatherFieldChange('h1', e.target.value)}
-                placeholder={`Vreme ${selectedWeatherCity.inPhrase} – Trenutna napoved`}
+                placeholder={`Vreme ${selectedWeatherCity.name}`}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
                 required
               />

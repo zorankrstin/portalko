@@ -95,7 +95,7 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
     pageId: 'weather-city',
     path: '/vreme/ljubljana',
     pageName: 'Predloga za kraje (/vreme/...)',
-    h1: 'Vreme {{inCity}} – Trenutna napoved',
+    h1: 'Vreme {{city}}',
     h2: 'Aktualne temperature, verjetnost padavin, veter, vlažnost in 4-dnevna vremenska napoved za {{forCity}} ({{region}}).',
     metaTitle: 'Vreme {{city}} – Danes in 4-dnevna napoved | Portalko',
     metaDescription: 'Preverite trenutno vreme {{inCity}}: temperatura, občutek mraza, padavine, veter, UV indeks in 4-dnevna napoved za {{forCity}} v regiji {{region}}.',

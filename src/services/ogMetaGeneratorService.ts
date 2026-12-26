@@ -230,7 +230,7 @@ export function resolveServerWeatherSeo(
     h1:
       custom?.h1?.trim() ||
       applyServerWeatherPlaceholders(
-        template?.h1?.trim() || 'Vreme {{inCity}} – Trenutna napoved',
+        template?.h1?.trim() || 'Vreme {{city}}',
         cityName,
         region,
         matchedCity.inPhrase,
