@@ -1,11 +1,56 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+
+function deferRenderBlockingAssets(): Plugin {
+  return {
+    name: 'defer-render-blocking-assets',
+    enforce: 'post',
+    transformIndexHtml(html) {
+      const noscriptCssTags: string[] = [];
+      let transformed = html.replace(
+        /<link\s+rel=["']stylesheet["']([^>]*href=["']([^"']+\.css)["'][^>]*)>/gi,
+        (_match, attrs: string, href: string) => {
+          const isCrossOrigin = /\bcrossorigin\b/i.test(attrs);
+          const coAttr = isCrossOrigin ? ' crossorigin' : '';
+          noscriptCssTags.push(`<link rel="stylesheet"${coAttr} href="${href}">`);
+          return `<link rel="preload" as="style"${coAttr} href="${href}"><link rel="stylesheet"${coAttr} href="${href}" media="print" onload="this.media='all'">`;
+        }
+      );
+
+      // Keep <head> free of module script tags by placing Vite's entry module script before </body>
+      const moduleScripts: string[] = [];
+      transformed = transformed.replace(
+        /<script\s+type=["']module["'][^>]*src=["']\/assets\/[^"']+["'][^>]*><\/script>\s*/gi,
+        (match) => {
+          moduleScripts.push(match.trim());
+          return '';
+        }
+      );
+
+      if (noscriptCssTags.length > 0) {
+        transformed = transformed.replace(
+          /(<body\b[^>]*>)/i,
+          `$1\n    <noscript>${noscriptCssTags.join('')}</noscript>`
+        );
+      }
+
+      if (moduleScripts.length > 0) {
+        transformed = transformed.replace(
+          /(<\/body>)/i,
+          `    ${moduleScripts.join('\n    ')}\n$1`
+        );
+      }
+
+      return transformed;
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), deferRenderBlockingAssets()],
     resolve: {
       dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
       alias: {

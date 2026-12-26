@@ -41,6 +41,65 @@
     <meta name="ICBM" content="46.1512, 14.9955" />
     <meta name="geo.country" content="SI" />
 
+    <!-- Schema.org JSON-LD Structured Data for Portalko -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://portalko.net/#website",
+          "url": "https://portalko.net",
+          "name": "Portalko",
+          "alternateName": "Portalko.net",
+          "description": "Slovenski spletni portal za novice, brezplačne male oglase, lokalne dogodke in ugodnosti.",
+          "inLanguage": "sl-SI",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://portalko.net/?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "NewsMediaOrganization",
+          "@id": "https://portalko.net/#organization",
+          "name": "Portalko",
+          "url": "https://portalko.net",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://portalko.net/favicon.png"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressCountry": "SI",
+            "addressLocality": "Ljubljana"
+          },
+          "areaServed": {
+            "@type": "Country",
+            "name": "Slovenija"
+          }
+        }
+      ]
+    }
+    </script>
+
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#006194" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Portalko" />
+    <!-- Non-blocking Google Fonts stylesheet -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'" />
+    <!-- Critical above-the-fold base styles -->
+    <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;background:#faf8ff;color:#131b2e;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}#root{min-height:100vh}img{max-width:100%}.bg-surface{background:#faf8ff}.text-on-surface{color:#131b2e}.bg-surface-container-lowest{background:#fff}.text-primary{color:#006194}</style>
+  </head>
+  <body class="bg-surface font-body-md text-on-surface antialiased min-h-screen overflow-x-clip">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" /></noscript>
+    <div id="root"><!--SSR_ROOT_START--><!--SSR_ROOT_END--></div>
     <script>
       (function() {
         try {
@@ -211,56 +270,6 @@
         } catch (e) {}
       })();
     </script>
-
-    <!-- Schema.org JSON-LD Structured Data for Portalko -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          "@id": "https://portalko.net/#website",
-          "url": "https://portalko.net",
-          "name": "Portalko",
-          "alternateName": "Portalko.net",
-          "description": "Slovenski spletni portal za novice, brezplačne male oglase, lokalne dogodke in ugodnosti.",
-          "inLanguage": "sl-SI",
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": "https://portalko.net/?q={search_term_string}",
-            "query-input": "required name=search_term_string"
-          }
-        },
-        {
-          "@type": "NewsMediaOrganization",
-          "@id": "https://portalko.net/#organization",
-          "name": "Portalko",
-          "url": "https://portalko.net",
-          "logo": {
-            "@type": "ImageObject",
-            "url": "https://portalko.net/favicon.png"
-          },
-          "address": {
-            "@type": "PostalAddress",
-            "addressCountry": "SI",
-            "addressLocality": "Ljubljana"
-          },
-          "areaServed": {
-            "@type": "Country",
-            "name": "Slovenija"
-          }
-        }
-      ]
-    }
-    </script>
-
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
-    <style>html,body{margin:0;background:#f8f9fc;color:#111827;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow-x:clip}#root{min-height:100vh}</style>
-  </head>
-  <body class="bg-surface font-body-md text-on-surface antialiased min-h-screen overflow-x-clip">
-    <div id="root"><!--SSR_ROOT_START--><!--SSR_ROOT_END--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

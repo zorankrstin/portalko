@@ -2737,7 +2737,7 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
       pathname.startsWith("/api") ||
       pathname.startsWith("/@") ||
       pathname.startsWith("/src") ||
-      /\.(js|css|png|jpe?g|gif|svg|ico|json|woff2?|ttf|eot|webp|avif|map|xml|txt)$/i.test(pathname)
+      /\.(js|css|png|jpe?g|gif|svg|ico|json|webmanifest|woff2?|ttf|eot|webp|avif|map|xml|txt)$/i.test(pathname)
     ) {
       return next();
     }
@@ -2838,7 +2838,7 @@ Vrni strogo JSON z natančnim ID-jem izbrane kategorije iz zgornjega seznama.`;
       }
 
       // Only skip actual static file assets with file extensions (e.g. .js, .css, .png, etc.)
-      if (/\.(js|css|png|jpe?g|gif|svg|ico|json|woff2?|ttf|eot|webp|avif|map|xml|txt)$/i.test(pathname)) {
+      if (/\.(js|css|png|jpe?g|gif|svg|ico|json|webmanifest|woff2?|ttf|eot|webp|avif|map|xml|txt)$/i.test(pathname)) {
         return next();
       }
 
