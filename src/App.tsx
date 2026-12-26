@@ -918,15 +918,6 @@ export default function App() {
               <PromotionBannerZone position="main_container" />
             )}
 
-            {/* Zgornja pasica desne stranske vrstice (3rd party banner) nad feedi in objavami na mobilnih zaslonih */}
-            {currentView !== 'admin' && (
-              <PromotionBannerZone
-                position="right_sidebar"
-                viewportVisibility="mobile-only"
-                className="lg:hidden"
-              />
-            )}
-
             {currentView === 'main' && (
               <MainFeed 
                 searchQuery={searchQuery} 
@@ -1065,6 +1056,15 @@ export default function App() {
               />
             )}
             </Suspense>
+
+            {/* Spodnja pasica desne stranske vrstice (3rd party banner) pod feedi in objavami na mobilnih in tabličnih zaslonih */}
+            {currentView !== 'admin' && (
+              <PromotionBannerZone
+                position="right_sidebar"
+                viewportVisibility="mobile-only"
+                className="lg:hidden"
+              />
+            )}
           </main>
 
           {/* Right sidebar column (hidden in admin view) */}
