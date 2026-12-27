@@ -506,13 +506,22 @@ export function generateAmpHtml(article: AmpArticleData, baseUrl?: string): stri
   const subcategoryClean = cleanPlainText(article.subcategoryName || '');
   const subcategoryLabel = subcategoryClean ? ` • ${subcategoryClean}` : '';
 
-  const parsedPublished = article.publishedAt ? new Date(article.publishedAt) : new Date();
-  const isoPublished = Number.isNaN(parsedPublished.getTime()) ? new Date().toISOString() : parsedPublished.toISOString();
-  const parsedModified = article.updatedAt ? new Date(article.updatedAt) : parsedPublished;
-  const isoModified = Number.isNaN(parsedModified.getTime()) ? isoPublished : parsedModified.toISOString();
+  const normalizeIso = (val: unknown): string | undefined => {
+    if (!val) return undefined;
+    if (val instanceof Date) return Number.isNaN(val.getTime()) ? undefined : val.toISOString();
+    if (typeof val === 'string' && /^\d{10,13}$/.test(val.trim())) {
+      const n = Number(val.trim());
+      const d = new Date(val.trim().length <= 10 ? n * 1000 : n);
+      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+    }
+    const d = new Date(val as string | number);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  };
+  const isoPublished = normalizeIso(article.publishedAt) || new Date().toISOString();
+  const isoModified = normalizeIso(article.updatedAt) || isoPublished;
   const readingTime = estimateReadingTime(cleanPlainText(article.content));
 
-  const schemaType = article.type === 'news' ? 'NewsArticle' : 'BlogPosting';
+  const schemaType = 'NewsArticle';
 
   const schemaJsonLd = {
     '@context': 'https://schema.org',
@@ -673,17 +682,28 @@ export function generateAmpHtmlFromResolvedMeta(
   const authorName = cleanPlainText(meta.author || '') || 'Uredništvo Portalko.net';
   const sectionLabel = cleanPlainText(meta.section || '') || 'Portalko';
 
+  const isoPublishedMeta = (() => {
+    if (!meta.publishedTime) return undefined;
+    const d = new Date(meta.publishedTime);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  })();
+  const isoModifiedMeta = (() => {
+    if (!meta.modifiedTime) return isoPublishedMeta;
+    const d = new Date(meta.modifiedTime);
+    return Number.isNaN(d.getTime()) ? isoPublishedMeta : d.toISOString();
+  })();
+
   const schemaJsonLd =
     meta.ogType === 'article'
       ? {
           '@context': 'https://schema.org',
-          '@type': 'Article',
+          '@type': 'NewsArticle',
           mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
           headline: cleanTitle,
           description: cleanDesc,
           image: [safeImg],
-          ...(meta.publishedTime ? { datePublished: meta.publishedTime } : {}),
-          ...(meta.modifiedTime ? { dateModified: meta.modifiedTime } : {}),
+          ...(isoPublishedMeta ? { datePublished: isoPublishedMeta } : {}),
+          ...(isoModifiedMeta ? { dateModified: isoModifiedMeta } : {}),
           author: { '@type': 'Person', name: authorName },
           publisher: {
             '@type': 'Organization',

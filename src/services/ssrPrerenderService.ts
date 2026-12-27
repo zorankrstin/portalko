@@ -17,6 +17,9 @@ import {
   resolveServerWeatherSeo,
   extractExternalUrlCandidateFromDoc,
   guessImageMimeTypeFromUrl,
+  resolveFirstIso8601,
+  buildNewsArticleJsonLd,
+  composePostJsonLd,
 } from './ogMetaGeneratorService';
 
 export interface PrerenderedPublicPageResult {
@@ -673,17 +676,47 @@ export async function resolvePrerenderedPublicPage(
           .sort((a, b) => b.timestampMs - a.timestampMs)
           .slice(0, 3);
 
-        // Rich JSON-LD for single detail item if not already provided
-        const itemJsonLd: Record<string, any> =
+        const publishedIso = resolveFirstIso8601(
+          meta.publishedTime,
+          data.publishedAt,
+          data.createdAt,
+          data.timestamp,
+          data.date,
+          data.updatedAt
+        );
+        const modifiedIso =
+          resolveFirstIso8601(
+            meta.modifiedTime,
+            data.updatedAt,
+            data.modifiedAt,
+            data.editedAt
+          ) || publishedIso;
+
+        const hasSecondaryEntity = colName === 'events' || colName === 'ads' || isDeal;
+        const newsArticleNode = buildNewsArticleJsonLd({
+          url: meta.canonicalUrl,
+          headline: title,
+          description: meta.description,
+          image: featuredImg || meta.image,
+          authorName,
+          datePublished: publishedIso,
+          dateModified: modifiedIso,
+          origin,
+          section: catLabel || undefined,
+          keywords: tags,
+          idSuffix: hasSecondaryEntity ? '#newsarticle' : '',
+        });
+
+        // Preserve Event / Product rich snippets alongside NewsArticle via @graph
+        const secondaryEntityNode: Record<string, any> | undefined =
           colName === 'events'
             ? {
-                '@context': 'https://schema.org',
                 '@type': 'Event',
-                '@id': meta.canonicalUrl,
+                '@id': `${meta.canonicalUrl}#event`,
                 url: meta.canonicalUrl,
                 name: title,
                 description: meta.description,
-                image: [meta.image],
+                image: [featuredImg || meta.image],
                 ...(data.eventDate ? { startDate: String(data.eventDate) } : {}),
                 ...(data.location || data.city
                   ? {
@@ -697,13 +730,12 @@ export async function resolvePrerenderedPublicPage(
               }
             : colName === 'ads' || isDeal
             ? {
-                '@context': 'https://schema.org',
                 '@type': 'Product',
-                '@id': meta.canonicalUrl,
+                '@id': `${meta.canonicalUrl}#product`,
                 url: meta.canonicalUrl,
                 name: title,
                 description: meta.description,
-                image: [meta.image],
+                image: [featuredImg || meta.image],
                 offers: {
                   '@type': 'Offer',
                   price: data.price ? String(data.price).replace(/[^0-9.,]/g, '') || '0' : '0',
@@ -711,28 +743,14 @@ export async function resolvePrerenderedPublicPage(
                   availability: 'https://schema.org/InStock',
                 },
               }
-            : {
-                '@context': 'https://schema.org',
-                '@type': activeSection === 'news' ? 'NewsArticle' : 'BlogPosting',
-                '@id': meta.canonicalUrl,
-                mainEntityOfPage: { '@type': 'WebPage', '@id': meta.canonicalUrl },
-                url: meta.canonicalUrl,
-                headline: title,
-                description: meta.description,
-                image: [meta.image],
-                ...(meta.publishedTime ? { datePublished: meta.publishedTime } : {}),
-                ...(meta.modifiedTime ? { dateModified: meta.modifiedTime } : {}),
-                author: { '@type': 'Person', name: authorName },
-                publisher: {
-                  '@type': 'Organization',
-                  name: 'Portalko',
-                  logo: { '@type': 'ImageObject', url: `${origin}/favicon.png` },
-                },
-                inLanguage: 'sl-SI',
-              };
+            : undefined;
+
+        const itemJsonLd = composePostJsonLd(newsArticleNode, secondaryEntityNode);
 
         const detailMeta: ResolvedOgMetadata = {
           ...meta,
+          ...(publishedIso ? { publishedTime: publishedIso } : {}),
+          ...(modifiedIso ? { modifiedTime: modifiedIso } : {}),
           ...(featuredImg
             ? {
                 image: featuredImg,

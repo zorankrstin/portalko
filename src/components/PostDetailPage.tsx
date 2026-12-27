@@ -56,6 +56,9 @@ import {
   guessImageMimeTypeFromUrl,
   normalizeHttpOrOriginImageUrl,
   resolveBestOgImageUrl,
+  resolveFirstIso8601,
+  buildNewsArticleJsonLd,
+  composePostJsonLd,
 } from '../services/ogMetaGeneratorService';
 import { buildPostUrl, buildTagUrl, navigateApp, slugify, isCurrentPathValidForPost } from '../utils/urlUtils';
 import { parseTags } from '../utils/tagUtils';
@@ -1259,18 +1262,39 @@ export function PostDetailPage({
       guessImageMimeTypeFromUrl(finalOgImage) ||
       (finalOgImage.includes('/api/og-image/') ? 'image/jpeg' : isFeaturedImage ? undefined : 'image/png');
 
-    const toIso = (val: any): string | undefined => {
-      if (!val) return undefined;
-      const d = typeof val?.toDate === 'function' ? val.toDate() : new Date(val);
-      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-    };
+    const publishedIso = resolveFirstIso8601(
+      itemData.publishedAt,
+      itemData.createdAt,
+      itemData.timestamp,
+      itemData.date,
+      itemData.updatedAt
+    );
+    const modifiedIso =
+      resolveFirstIso8601(itemData.updatedAt, itemData.modifiedAt, itemData.editedAt) ||
+      publishedIso;
 
-    let jsonLd: Record<string, any>;
+    const hasSecondaryEntity =
+      resolvedType === 'event' || resolvedType === 'deal' || resolvedType === 'ad';
+
+    const newsArticleNode = buildNewsArticleJsonLd({
+      url: fullUrl,
+      headline: rawItemTitle,
+      description: ogDescription,
+      image: finalOgImage,
+      authorName: postAuthorName !== 'Avtor' ? postAuthorName : 'Uredništvo Portalko.net',
+      datePublished: publishedIso,
+      dateModified: modifiedIso,
+      origin,
+      section: catLabel || undefined,
+      keywords: Array.isArray(itemData.tags) ? itemData.tags : undefined,
+      idSuffix: hasSecondaryEntity ? '#newsarticle' : '',
+    });
+
+    let secondaryEntityNode: Record<string, any> | undefined;
     if (resolvedType === 'event') {
-      jsonLd = {
-        '@context': 'https://schema.org',
+      secondaryEntityNode = {
         '@type': 'Event',
-        '@id': fullUrl,
+        '@id': `${fullUrl}#event`,
         url: fullUrl,
         name: rawItemTitle,
         description: ogDescription,
@@ -1299,10 +1323,9 @@ export function PostDetailPage({
         },
       };
     } else if (resolvedType === 'deal') {
-      jsonLd = {
-        '@context': 'https://schema.org',
+      secondaryEntityNode = {
         '@type': 'Offer',
-        '@id': fullUrl,
+        '@id': `${fullUrl}#offer`,
         url: fullUrl,
         name: rawItemTitle,
         description: ogDescription,
@@ -1316,10 +1339,9 @@ export function PostDetailPage({
         },
       };
     } else if (resolvedType === 'ad') {
-      jsonLd = {
-        '@context': 'https://schema.org',
+      secondaryEntityNode = {
         '@type': 'Product',
-        '@id': fullUrl,
+        '@id': `${fullUrl}#product`,
         url: fullUrl,
         name: rawItemTitle,
         description: ogDescription,
@@ -1332,31 +1354,9 @@ export function PostDetailPage({
           availability: 'https://schema.org/InStock',
         },
       };
-    } else {
-      jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': 'BlogPosting',
-        '@id': fullUrl,
-        mainEntityOfPage: fullUrl,
-        url: fullUrl,
-        headline: rawItemTitle,
-        description: ogDescription,
-        image: [finalOgImage],
-        inLanguage: 'sl-SI',
-        author: {
-          '@type': 'Person',
-          name: postAuthorName || 'Avtor Portalko',
-        },
-        publisher: {
-          '@type': 'Organization',
-          name: 'Portalko',
-          logo: {
-            '@type': 'ImageObject',
-            url: `${origin}/favicon.png`,
-          },
-        },
-      };
     }
+
+    const jsonLd = composePostJsonLd(newsArticleNode, secondaryEntityNode);
 
     const isArticleForAmp = resolvedType === 'news' || resolvedType === 'blog' || resolvedType === 'post';
     const ampHtmlUrl =
@@ -1379,8 +1379,8 @@ export function PostDetailPage({
       imageHeight: isFeaturedImage ? 630 : undefined,
       imageType: inferredMime,
       author: postAuthorName !== 'Avtor' ? postAuthorName : undefined,
-      publishedTime: toIso(itemData.publishedAt || itemData.createdAt),
-      modifiedTime: toIso(itemData.updatedAt),
+      publishedTime: publishedIso,
+      modifiedTime: modifiedIso,
       section: catLabel || undefined,
       ampHtmlUrl,
       jsonLd,

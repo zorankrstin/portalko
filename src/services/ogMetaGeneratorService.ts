@@ -12,6 +12,179 @@ import {
 
 export type OgCollectionName = 'posts' | 'ads' | 'events' | 'directory';
 
+/**
+ * Normalizes Firestore Timestamp, plain { seconds, nanoseconds } / { _seconds, _nanoseconds },
+ * Date instances, Unix epoch seconds/ms, or date strings into an exact ISO 8601 UTC timestamp.
+ */
+export function toIso8601Timestamp(val: unknown): string | undefined {
+  if (val === null || val === undefined || val === '') return undefined;
+
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? undefined : val.toISOString();
+  }
+
+  if (typeof (val as { toDate?: () => Date })?.toDate === 'function') {
+    try {
+      const d = (val as { toDate: () => Date }).toDate();
+      return d instanceof Date && !Number.isNaN(d.getTime()) ? d.toISOString() : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    const rawSec =
+      typeof obj.seconds === 'number'
+        ? obj.seconds
+        : typeof obj._seconds === 'number'
+          ? obj._seconds
+          : undefined;
+    if (rawSec !== undefined && Number.isFinite(rawSec)) {
+      const rawNs =
+        typeof obj.nanoseconds === 'number'
+          ? obj.nanoseconds
+          : typeof obj._nanoseconds === 'number'
+            ? obj._nanoseconds
+            : 0;
+      const d = new Date(rawSec * 1000 + Math.floor((Number.isFinite(rawNs) ? rawNs : 0) / 1e6));
+      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+    }
+    return undefined;
+  }
+
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || val <= 0) return undefined;
+    const ms = Math.abs(val) < 1e12 ? val * 1000 : val;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return undefined;
+    if (/^\d{10,13}$/.test(trimmed)) {
+      const num = Number(trimmed);
+      const ms = trimmed.length <= 10 ? num * 1000 : num;
+      const d = new Date(ms);
+      return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+    }
+    const d = new Date(trimmed);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+
+  return undefined;
+}
+
+/**
+ * Returns the first valid ISO 8601 timestamp found among candidate values.
+ */
+export function resolveFirstIso8601(...values: unknown[]): string | undefined {
+  for (const val of values) {
+    const iso = toIso8601Timestamp(val);
+    if (iso) return iso;
+  }
+  return undefined;
+}
+
+export interface NewsArticleJsonLdInput {
+  url: string;
+  headline: string;
+  description?: string;
+  image?: string | string[];
+  authorName?: string;
+  datePublished?: string;
+  dateModified?: string;
+  origin: string;
+  section?: string;
+  keywords?: string[];
+  idSuffix?: string;
+}
+
+/**
+ * Builds a complete Schema.org NewsArticle JSON-LD node with headline, author name,
+ * and exact ISO 8601 datePublished / dateModified timestamps.
+ */
+export function buildNewsArticleJsonLd(input: NewsArticleJsonLdInput): Record<string, any> {
+  const safeUrl = input.url.trim();
+  const safeOrigin = input.origin.replace(/\/+$/, '');
+  const cleanHeadline = cleanServerHtmlText(input.headline || 'Portalko objava', 160);
+  const cleanDesc = input.description ? cleanServerHtmlText(input.description, 220) : cleanHeadline;
+  const rawAuthor = input.authorName ? cleanServerHtmlText(input.authorName, 80) : '';
+  const safeAuthorName =
+    rawAuthor && rawAuthor.toLowerCase() !== 'avtor' ? rawAuthor : 'Uredništvo Portalko.net';
+  const images = (Array.isArray(input.image) ? input.image : [input.image || `${safeOrigin}/favicon.png`])
+    .filter((img): img is string => typeof img === 'string' && img.trim().length > 0);
+  const publishedIso = toIso8601Timestamp(input.datePublished);
+  const modifiedIso = toIso8601Timestamp(input.dateModified) || publishedIso;
+  const keywords = Array.isArray(input.keywords)
+    ? input.keywords
+        .map((k) => cleanServerHtmlText(String(k).replace(/^#/, ''), 60))
+        .filter(Boolean)
+    : [];
+
+  const node: Record<string, any> = {
+    '@type': 'NewsArticle',
+    '@id': `${safeUrl}${input.idSuffix ?? ''}`,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': safeUrl,
+    },
+    url: safeUrl,
+    headline: cleanHeadline,
+    description: cleanDesc,
+    image: images.length > 0 ? images : [`${safeOrigin}/favicon.png`],
+    ...(publishedIso ? { datePublished: publishedIso } : {}),
+    ...(modifiedIso ? { dateModified: modifiedIso } : {}),
+    author: {
+      '@type': 'Person',
+      name: safeAuthorName,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Portalko',
+      logo: {
+        '@type': 'ImageObject',
+        url: `${safeOrigin}/favicon.png`,
+      },
+    },
+    inLanguage: 'sl-SI',
+  };
+
+  if (input.section && input.section.trim()) {
+    node.articleSection = cleanServerHtmlText(input.section, 60);
+  }
+  if (keywords.length > 0) {
+    node.keywords = keywords.join(', ');
+  }
+
+  return node;
+}
+
+/**
+ * Emits a standalone NewsArticle JSON-LD object, or wraps NewsArticle alongside a
+ * rich entity node (Event, Product, Offer) in a Schema.org @graph array.
+ */
+export function composePostJsonLd(
+  newsArticleNode: Record<string, any>,
+  additionalNode?: Record<string, any>
+): Record<string, any> {
+  if (!additionalNode) {
+    return {
+      '@context': 'https://schema.org',
+      ...newsArticleNode,
+    };
+  }
+  const cleanArticle = { ...newsArticleNode };
+  delete cleanArticle['@context'];
+  const cleanAdditional = { ...additionalNode };
+  delete cleanAdditional['@context'];
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [cleanArticle, cleanAdditional],
+  };
+}
+
 export interface CachedOgDoc {
   id: string;
   data: Record<string, any>;
@@ -915,11 +1088,15 @@ export async function resolveOgMetadataFromLookup(
             80
           );
 
-          const toIso = (val: any): string | undefined => {
-            if (!val) return undefined;
-            const d = typeof val?.toDate === 'function' ? val.toDate() : new Date(val);
-            return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-          };
+          const publishedTime = resolveFirstIso8601(
+            data.publishedAt,
+            data.createdAt,
+            data.timestamp,
+            data.date,
+            data.updatedAt
+          );
+          const modifiedTime =
+            resolveFirstIso8601(data.updatedAt, data.modifiedAt, data.editedAt) || publishedTime;
 
           const catLower = String(data.category || '').toLowerCase();
           const catNameLower = String(data.categoryName || '').toLowerCase();
@@ -974,8 +1151,8 @@ export async function resolveOgMetadataFromLookup(
             imageHeight: featuredImg ? 630 : undefined,
             imageType: featuredImg ? guessImageMimeTypeFromUrl(featuredImg) : 'image/png',
             author: authorName || undefined,
-            publishedTime: toIso(data.publishedAt || data.createdAt),
-            modifiedTime: toIso(data.updatedAt),
+            publishedTime,
+            modifiedTime,
             section: catLabel || undefined,
             isFeaturedImage: Boolean(featuredImg),
             robots: 'index, follow',
@@ -1381,6 +1558,17 @@ export function injectOgTagsIntoSpaHtml(
     html = removeHeadMetaTag(html, 'property', 'article:published_time');
   }
 
+  if (meta.ogType === 'article' && (meta.modifiedTime || meta.publishedTime)) {
+    html = upsertHeadMetaTag(
+      html,
+      'property',
+      'article:modified_time',
+      meta.modifiedTime || meta.publishedTime || ''
+    );
+  } else {
+    html = removeHeadMetaTag(html, 'property', 'article:modified_time');
+  }
+
   html = upsertHeadMetaTag(html, 'name', 'twitter:card', 'summary_large_image');
   html = upsertHeadMetaTag(html, 'name', 'twitter:title', meta.title);
   html = upsertHeadMetaTag(html, 'name', 'twitter:description', meta.description);
@@ -1443,19 +1631,17 @@ export function buildPreRenderedCrawlerHtml(
     : meta.ogType === 'article'
       ? {
           '@context': 'https://schema.org',
-          '@type': 'NewsArticle',
-          mainEntityOfPage: { '@type': 'WebPage', '@id': meta.canonicalUrl },
-          headline: meta.imageAlt || meta.title,
-          description: meta.description,
-          image: [meta.image],
-          ...(meta.publishedTime ? { datePublished: meta.publishedTime } : {}),
-          ...(meta.modifiedTime ? { dateModified: meta.modifiedTime } : {}),
-          ...(meta.author ? { author: { '@type': 'Person', name: meta.author } } : {}),
-          publisher: {
-            '@type': 'Organization',
-            name: 'Portalko',
-            logo: { '@type': 'ImageObject', url: `${origin}/favicon.png` },
-          },
+          ...buildNewsArticleJsonLd({
+            url: meta.canonicalUrl,
+            headline: meta.imageAlt || meta.title,
+            description: meta.description,
+            image: meta.image,
+            authorName: meta.author,
+            datePublished: meta.publishedTime,
+            dateModified: meta.modifiedTime || meta.publishedTime,
+            origin,
+            section: meta.section,
+          }),
         }
       : {
           '@context': 'https://schema.org',
@@ -1502,6 +1688,7 @@ export function buildPreRenderedCrawlerHtml(
     <meta property="og:image:alt" content="${safeImgAlt}" />
     ${meta.ogType === 'article' && meta.author ? `<meta property="article:author" content="${escapeHtmlAttr(meta.author)}" />` : ''}
     ${meta.ogType === 'article' && meta.publishedTime ? `<meta property="article:published_time" content="${escapeHtmlAttr(meta.publishedTime)}" />` : ''}
+    ${meta.ogType === 'article' && (meta.modifiedTime || meta.publishedTime) ? `<meta property="article:modified_time" content="${escapeHtmlAttr(meta.modifiedTime || meta.publishedTime || '')}" />` : ''}
     ${meta.ogType === 'article' && meta.section ? `<meta property="article:section" content="${escapeHtmlAttr(meta.section)}" />` : ''}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="${safeUrl}" />
@@ -1663,11 +1850,15 @@ export async function resolveAmpPageHtmlFromLookup(
             String(data.richContent || data.content || data.description || '').trim() ||
             cleanServerHtmlText(data.subtitle || data.title || data.name || '', 300);
 
-          const toIso = (val: any): string | undefined => {
-            if (!val) return undefined;
-            const d = typeof val?.toDate === 'function' ? val.toDate() : new Date(val);
-            return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-          };
+          const publishedAtIso = resolveFirstIso8601(
+            data.publishedAt,
+            data.createdAt,
+            data.timestamp,
+            data.date,
+            data.updatedAt
+          );
+          const updatedAtIso =
+            resolveFirstIso8601(data.updatedAt, data.modifiedAt, data.editedAt) || publishedAtIso;
 
           const ampArticle: AmpArticleData = {
             id: matched.id,
@@ -1702,8 +1893,8 @@ export async function resolveAmpPageHtmlFromLookup(
             subcategory: data.subcategory,
             subcategoryName: data.subcategoryName,
             image: featuredImg || undefined,
-            publishedAt: toIso(data.publishedAt || data.createdAt),
-            updatedAt: toIso(data.updatedAt || data.publishedAt || data.createdAt),
+            publishedAt: publishedAtIso,
+            updatedAt: updatedAtIso,
             location: data.location || data.city || data.region,
             tags: Array.isArray(data.tags) ? data.tags : undefined,
             canonicalUrl: resolvedCanonical,
