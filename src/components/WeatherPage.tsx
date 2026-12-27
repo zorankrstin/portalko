@@ -8,10 +8,12 @@ import {
   HelpCircle,
   Sparkles,
   Compass,
+  LocateFixed,
 } from 'lucide-react';
 import {
   WeatherWidget,
   getWeatherInfo,
+  savePreferredWeatherLocation,
   type WeatherWidgetData,
   type WeatherLocationState,
 } from './WeatherWidget';
@@ -59,6 +61,7 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
   const [cityFilter, setCityFilter] = useState('');
   const [liveWeather, setLiveWeather] = useState<WeatherWidgetData | null>(null);
   const [liveLocation, setLiveLocation] = useState<WeatherLocationState | null>(null);
+  const [locateTrigger, setLocateTrigger] = useState(0);
 
   const handleWeatherDataChange = useCallback(
     (data: WeatherWidgetData, location: WeatherLocationState) => {
@@ -341,8 +344,26 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
 
   const handleCityLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, slug: string) => {
     e.preventDefault();
+    const matched = findWeatherCityBySlug(slug);
+    if (matched) {
+      savePreferredWeatherLocation({
+        mode: 'manual',
+        name: matched.name,
+        region: matched.region,
+        lat: matched.lat,
+        lon: matched.lon,
+        detectedVia: 'manual',
+      });
+    }
     onSelectCity(slug);
   };
+
+  const handleUseCurrentLocation = useCallback(() => {
+    if (selectedCity) {
+      onBackToOverview();
+    }
+    setLocateTrigger((prev) => prev + 1);
+  }, [selectedCity, onBackToOverview]);
 
   return (
     <div className="flex flex-col gap-space-md w-full">
@@ -431,6 +452,7 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
       <WeatherWidget
         variant="page"
         forcedCity={selectedCity}
+        locateTrigger={locateTrigger}
         onSelectCityNavigate={handleSelectCityNavigate}
         onWeatherDataChange={handleWeatherDataChange}
       />
@@ -467,19 +489,30 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
               Kliknite kraj za podrobno napoved, opozorila in 4-dnevne obete na lastni podstrani.
             </p>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={cityFilter}
-              onChange={(e) => setCityFilter(e.target.value)}
-              placeholder="Poišči kraj ali regijo..."
-              aria-label="Poišči kraj ali regijo"
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
-            />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={handleUseCurrentLocation}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              title="Zaznaj mojo trenutno lokacijo"
+            >
+              <LocateFixed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Zaznaj mojo trenutno lokacijo</span>
+            </button>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={cityFilter}
+                onChange={(e) => setCityFilter(e.target.value)}
+                placeholder="Poišči kraj ali regijo..."
+                aria-label="Poišči kraj ali regijo"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
+              />
+            </div>
           </div>
         </div>
 

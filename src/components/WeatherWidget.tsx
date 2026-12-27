@@ -87,6 +87,7 @@ export interface SavedWeatherLocation {
 export interface WeatherWidgetProps {
   variant?: 'default' | 'events' | 'page';
   forcedCity?: SlovenianCityWeatherConfig;
+  locateTrigger?: number;
   onSelectCityNavigate?: (city: SlovenianCityWeatherConfig) => void;
   onWeatherDataChange?: (data: WeatherWidgetData, location: WeatherLocationState) => void;
 }
@@ -94,6 +95,44 @@ export interface WeatherWidgetProps {
 const LOCATION_STORAGE_KEY = 'portalko_weather_location_v2';
 const WEATHER_CACHE_PREFIX = 'portalko_weather_v2_';
 const FAVORITES_STORAGE_PREFIX = 'portalko_weather_favorites_v1_';
+
+export function loadPreferredWeatherLocation(): WeatherLocationState | null {
+  try {
+    const saved = localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number' && parsed.name) {
+        return parsed;
+      }
+    }
+    const legacyCityName = localStorage.getItem('portalko_weather_city');
+    if (legacyCityName) {
+      const matched = SLOVENIAN_WEATHER_CITIES.find((c) => c.name === legacyCityName);
+      if (matched) {
+        return {
+          mode: 'manual',
+          name: matched.name,
+          region: matched.region,
+          lat: matched.lat,
+          lon: matched.lon,
+          detectedVia: 'manual',
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function savePreferredWeatherLocation(loc: WeatherLocationState): void {
+  try {
+    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(loc));
+    localStorage.setItem('portalko_weather_city', loc.name);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const DEFAULT_FAVORITE_LOCATIONS: SavedWeatherLocation[] = [
   { id: 'ljubljana', name: 'Ljubljana', region: 'Osrednjeslovenska', lat: 46.0569, lon: 14.5058 },
@@ -431,6 +470,7 @@ function generateFallbackWeather(locationName: string): WeatherWidgetData {
 export function WeatherWidget({
   variant = 'default',
   forcedCity,
+  locateTrigger,
   onSelectCityNavigate,
   onWeatherDataChange,
 }: WeatherWidgetProps) {
@@ -450,30 +490,9 @@ export function WeatherWidget({
         detectedVia: 'manual',
       };
     }
-    try {
-      const saved = localStorage.getItem(LOCATION_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number' && parsed.name) {
-          return parsed;
-        }
-      }
-      const legacyCityName = localStorage.getItem('portalko_weather_city');
-      if (legacyCityName) {
-        const matched = SLOVENIAN_WEATHER_CITIES.find(c => c.name === legacyCityName);
-        if (matched) {
-          return {
-            mode: 'manual',
-            name: matched.name,
-            region: matched.region,
-            lat: matched.lat,
-            lon: matched.lon,
-            detectedVia: 'manual',
-          };
-        }
-      }
-    } catch {
-      // ignore storage errors
+    const preferred = loadPreferredWeatherLocation();
+    if (preferred) {
+      return preferred;
     }
     const def = SLOVENIAN_WEATHER_CITIES[0];
     return {
@@ -528,12 +547,7 @@ export function WeatherWidget({
     if (cached) {
       setWeatherData({ ...cached, city: next.name });
     }
-    try {
-      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(next));
-      localStorage.setItem('portalko_weather_city', next.name);
-    } catch {
-      // ignore
-    }
+    savePreferredWeatherLocation(next);
   }, []);
 
   const fetchLiveWeather = useCallback(async (loc: WeatherLocationState) => {
@@ -685,42 +699,78 @@ export function WeatherWidget({
     [persistLocationState]
   );
 
-  // Sync forcedCity when viewing /vreme/:citySlug sub-pages without overwriting sidebar preference
-  useEffect(() => {
-    if (!forcedCity) return;
-    setLocationState((prev) => {
-      if (
-        prev.mode === 'manual' &&
-        prev.name === forcedCity.name &&
-        Math.abs(prev.lat - forcedCity.lat) < 0.001 &&
-        Math.abs(prev.lon - forcedCity.lon) < 0.001
-      ) {
-        return prev;
-      }
-      const cached = getCachedWeatherForCoords(forcedCity.lat, forcedCity.lon);
-      if (cached) {
-        setWeatherData({ ...cached, city: forcedCity.name });
-      } else {
-        setWeatherData(generateFallbackWeather(forcedCity.name));
-      }
-      return {
-        mode: 'manual',
-        name: forcedCity.name,
-        region: forcedCity.region,
-        lat: forcedCity.lat,
-        lon: forcedCity.lon,
-        detectedVia: 'manual',
-      };
-    });
-  }, [forcedCity]);
+  const prevLocateTriggerRef = useRef<number>(locateTrigger ?? 0);
 
-  // On mount: if mode is 'auto' (and not locked to a town sub-page), detect user location once
+  // Sync forcedCity when viewing /vreme/:citySlug sub-pages without overwriting saved preference;
+  // when returning to /vreme (forcedCity becomes undefined), restore preferred/last-used location or auto-detect.
   useEffect(() => {
-    if (!forcedCity && locationState.mode === 'auto' && !hasAutoLocatedRef.current) {
+    if (forcedCity) {
+      setLocationState((prev) => {
+        if (
+          prev.mode === 'manual' &&
+          prev.name === forcedCity.name &&
+          Math.abs(prev.lat - forcedCity.lat) < 0.001 &&
+          Math.abs(prev.lon - forcedCity.lon) < 0.001
+        ) {
+          return prev;
+        }
+        const cached = getCachedWeatherForCoords(forcedCity.lat, forcedCity.lon);
+        if (cached) {
+          setWeatherData({ ...cached, city: forcedCity.name });
+        } else {
+          setWeatherData(generateFallbackWeather(forcedCity.name));
+        }
+        return {
+          mode: 'manual',
+          name: forcedCity.name,
+          region: forcedCity.region,
+          lat: forcedCity.lat,
+          lon: forcedCity.lon,
+          detectedVia: 'manual',
+        };
+      });
+      return;
+    }
+
+    const preferred = loadPreferredWeatherLocation();
+    if (preferred) {
+      setLocationState((prev) => {
+        if (
+          prev.mode === preferred.mode &&
+          prev.name === preferred.name &&
+          Math.abs(prev.lat - preferred.lat) < 0.001 &&
+          Math.abs(prev.lon - preferred.lon) < 0.001
+        ) {
+          return prev;
+        }
+        const cached = getCachedWeatherForCoords(preferred.lat, preferred.lon);
+        if (cached) {
+          setWeatherData({ ...cached, city: preferred.name });
+        }
+        return preferred;
+      });
+      if (preferred.mode === 'auto' && !hasAutoLocatedRef.current) {
+        hasAutoLocatedRef.current = true;
+        void detectUserLocation(false);
+      }
+      return;
+    }
+
+    // No preferred location saved yet — detect current location by default
+    if (!hasAutoLocatedRef.current) {
       hasAutoLocatedRef.current = true;
       void detectUserLocation(false);
     }
-  }, [forcedCity, locationState.mode, detectUserLocation]);
+  }, [forcedCity, detectUserLocation]);
+
+  // Allow parent page (/vreme) to trigger "Zaznaj mojo trenutno lokacijo" directly
+  useEffect(() => {
+    if (typeof locateTrigger !== 'number') return;
+    if (locateTrigger !== prevLocateTriggerRef.current) {
+      prevLocateTriggerRef.current = locateTrigger;
+      void detectUserLocation(true);
+    }
+  }, [locateTrigger, detectUserLocation]);
 
   // Fetch weather whenever active coordinates change
   useEffect(() => {
@@ -750,23 +800,24 @@ export function WeatherWidget({
   const handleSelectCity = (city: { name: string; region?: string; lat: number; lon: number }) => {
     setIsDropdownOpen(false);
     setLocationStatusMsg(null);
-    if (onSelectCityNavigate) {
-      const matched =
-        findWeatherCityBySlug(city.name) ||
-        SLOVENIAN_WEATHER_CITIES.find((c) => c.name === city.name);
-      if (matched) {
-        onSelectCityNavigate(matched);
-        return;
-      }
-    }
-    persistLocationState({
+    const nextLocation: WeatherLocationState = {
       mode: 'manual',
       name: city.name,
       region: city.region,
       lat: city.lat,
       lon: city.lon,
       detectedVia: 'manual',
-    });
+    };
+    // Always remember the user's last selected (preferred) town for /vreme and sidebar
+    persistLocationState(nextLocation);
+    if (onSelectCityNavigate) {
+      const matched =
+        findWeatherCityBySlug(city.name) ||
+        SLOVENIAN_WEATHER_CITIES.find((c) => c.name === city.name);
+      if (matched) {
+        onSelectCityNavigate(matched);
+      }
+    }
   };
 
   const isLocationFavorited = useCallback(
