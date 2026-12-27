@@ -384,6 +384,16 @@ export function parseUrlPath(pathname: string, hash: string = '', search: string
     return { view: 'main', isPostDetail: false, isAmp: isAmpRoute };
   }
 
+  // Never treat RSS/XML feed endpoints as post-detail or directory routes
+  const cleanLower = cleanPath.toLowerCase();
+  if (
+    /(^|\/)(rss|feed)(\.xml)?$/i.test(cleanLower) ||
+    cleanLower.endsWith('/rss.xml') ||
+    cleanLower.endsWith('/feed.xml')
+  ) {
+    return { view: 'rss-feeds', isPostDetail: false, isAmp: false };
+  }
+
   const segments = cleanPath.split('/').map(s => decodeURIComponent(s).trim());
 
   // Check 1-segment routes

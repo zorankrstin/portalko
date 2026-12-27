@@ -420,9 +420,16 @@ export default function App() {
         }
 
         const href = anchor.getAttribute('href') || '';
+        const anchorTarget = (anchor.getAttribute('target') || '').toLowerCase();
         
-        // Skip external or special protocol links
-        if (href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) {
+        // Skip external, new-tab, download, or special protocol links
+        if (
+          anchorTarget === '_blank' ||
+          anchor.hasAttribute('download') ||
+          href.startsWith('mailto:') ||
+          href.startsWith('tel:') ||
+          href.startsWith('javascript:')
+        ) {
           return;
         }
         if ((href.startsWith('http://') || href.startsWith('https://')) && !href.startsWith(window.location.origin)) {
@@ -440,8 +447,20 @@ export default function App() {
           }
         }
 
-        const pathPart = path.split('#')[0] || '/';
+        const pathPart = (path.split('#')[0] || '/').split('?')[0] || '/';
+        const pathPartLower = pathPart.toLowerCase();
         const hashPart = path.includes('#') ? '#' + path.split('#')[1] : '';
+
+        // Never SPA-intercept API endpoints, XML/RSS/TXT/JSON assets, or feed URLs
+        if (
+          pathPartLower.startsWith('/api/') ||
+          pathPartLower === '/sitemap.xml' ||
+          pathPartLower === '/robots.txt' ||
+          /\.(xml|rss|json|txt|pdf|webmanifest)$/i.test(pathPartLower) ||
+          /(^|\/)(rss|feed)\/?$/i.test(pathPartLower)
+        ) {
+          return;
+        }
 
         // Parse path and hash
         const parsed = parseUrlPath(pathPart, hashPart);
