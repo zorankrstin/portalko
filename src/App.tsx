@@ -23,6 +23,7 @@ const DealsFeed = lazy(() => import('./components/DealsFeed').then(m => ({ defau
 const DirectoryFeed = lazy(() => import('./components/DirectoryFeed').then(m => ({ default: m.DirectoryFeed })));
 const TagFeed = lazy(() => import('./components/TagFeed').then(m => ({ default: m.TagFeed })));
 const WeatherPage = lazy(() => import('./components/WeatherPage').then(m => ({ default: m.WeatherPage })));
+const RssFeedsPage = lazy(() => import('./components/RssFeedsPage').then(m => ({ default: m.RssFeedsPage })));
 const UserProfile = lazy(() => import('./components/UserProfile').then(m => ({ default: m.UserProfile })));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const SavedView = lazy(() => import('./components/SavedView').then(m => ({ default: m.SavedView })));
@@ -1023,6 +1024,7 @@ export default function App() {
                 onBackToOverview={() => navigateApp(buildWeatherUrl())}
               />
             )}
+            {currentView === 'rss-feeds' && <RssFeedsPage />}
             {currentView === 'profile' && (
               <UserProfile 
                 onViewChange={handleViewChange}
@@ -1140,7 +1142,18 @@ export default function App() {
                 Piškotki
               </button>
               <span aria-hidden="true">•</span>
-              <a className="hover:text-primary transition-colors" href="/novice">RSS viri</a>
+              <a
+                className="hover:text-primary transition-colors"
+                href="/rss-viri"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    handleViewChange('rss-feeds');
+                  }
+                }}
+              >
+                RSS viri
+              </a>
               <span aria-hidden="true">•</span>
               <a className="hover:text-primary transition-colors" href="/o-nas">O nas</a>
             </div>

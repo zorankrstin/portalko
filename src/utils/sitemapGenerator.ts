@@ -271,6 +271,7 @@ export function getBaseSitemapEntries(): SitemapEntry[] {
   addEntry('/zasebnost', 0.5, 'monthly');
   addEntry('/kontakt', 0.5, 'monthly');
   addEntry('/pravila-objavljanja', 0.5, 'monthly');
+  addEntry('/rss-viri', 0.6, 'weekly');
 
   return entries;
 }

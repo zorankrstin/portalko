@@ -1089,6 +1089,13 @@ export async function resolveOgMetadataFromLookup(
   } else if (pathname === '/pravila-objavljanja') {
     title = 'Pravila objavljanja vsebin | Portalko';
     description = 'Smernice in pravila za varno objavljanje malih oglasov, dogodkov in prispevkov na portalu Portalko.';
+  } else if (pathname === '/rss-viri' || pathname === '/rss-feeds') {
+    title = 'RSS viri portala Portalko | Portalko';
+    description =
+      'Naročite se na RSS 2.0 vire za vse rubrike portala Portalko.net: blog, mali oglasi, dogodki, akcije in ugodnosti, imenik in novice.';
+    keywords =
+      'RSS, RSS viri, RSS feed, Portalko RSS, XML feed, mali oglasi RSS, dogodki RSS, blog RSS, akcije RSS';
+    resolvedCanonical = `${origin}/rss-viri`;
   } else if (pathname === '/vreme' || pathname === '/weather') {
     const resolvedWeather = resolveServerWeatherSeo('', deps.pageSeoMap, deps.weatherSeoMap);
     title = cleanServerHtmlText(resolvedWeather.metaTitle, 140);

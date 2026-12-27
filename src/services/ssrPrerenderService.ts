@@ -1,5 +1,6 @@
 import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl } from '../utils/urlUtils';
 import { isLiveSitemapDoc } from '../utils/sitemapGenerator';
+import { PORTAL_RSS_FEEDS } from '../utils/rssFeedGenerator';
 import { SLOVENIAN_WEATHER_CITIES, getWeatherCitiesByRegion } from '../data/weatherCities';
 import {
   OgCollectionName,
@@ -399,6 +400,14 @@ function buildStaticPageHtml(pathname: string, title: string, description: strin
         },
       ],
     },
+    '/rss-viri': {
+      heading: 'RSS viri portala Portalko',
+      lead: 'Naročite se na samodejno posodobljene RSS 2.0 vire za vse rubrike portala Portalko.net.',
+      sections: PORTAL_RSS_FEEDS.map((f) => ({
+        h: f.title,
+        p: `${f.description} Vir: ${f.path}`,
+      })),
+    },
   };
 
   const entry = staticPages[pathname];
@@ -563,7 +572,7 @@ export async function resolvePrerenderedPublicPage(
     Boolean(queryIdTarget) ||
     isShareProxyPath ||
     segments.length >= 3 ||
-    (segments.length === 2 && !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'novice', 'vreme', 'weather'].includes(sectionSeg));
+    (segments.length === 2 && !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'novice', 'vreme', 'weather', 'rss-viri', 'rss-feeds'].includes(sectionSeg));
 
   if (shouldAttemptPostMatch) {
     const lastSegment = queryIdTarget || segments[segments.length - 1] || '';

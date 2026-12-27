@@ -241,7 +241,18 @@ export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
           Piškotki
         </button>
         <span aria-hidden="true">•</span>
-        <a className="hover:text-primary transition-colors" href="/novice">RSS viri</a>
+        <a
+          className="hover:text-primary transition-colors"
+          href="/rss-viri"
+          onClick={(e) => {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+              e.preventDefault();
+              onViewChange('rss-feeds');
+            }
+          }}
+        >
+          RSS viri
+        </a>
         <span aria-hidden="true">•</span>
         <a className="hover:text-primary transition-colors" href="/o-nas">O nas</a>
         <p className="w-full text-outline font-label-caps text-label-caps pt-1">© 2026 Portalko • Vse pravice pridržane</p>

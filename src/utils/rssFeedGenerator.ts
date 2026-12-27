@@ -2,13 +2,97 @@
  * Dynamic RSS 2.0 XML Feed Generator for Portalko (portalko.net)
  * Produces standards-compliant RSS 2.0 XML with Atom self-links, Dublin Core
  * authorship, Content:Encoded full HTML bodies, and Media RSS / Enclosure tags
- * for maximum compatibility with external news aggregators and feed readers.
+ * across all portal sections (combined feed, blog, news, classifieds, events,
+ * deals/discounts, and web directory).
  */
 
-import { buildPostUrl } from './urlUtils';
-import { SITE_URL } from './sitemapGenerator';
+import { buildPostUrl, slugify } from './urlUtils';
+import { isLiveSitemapDoc, SITE_URL } from './sitemapGenerator';
 
-export type SiteRssFeedType = 'all' | 'blog' | 'news';
+export type SiteRssFeedType = 'all' | 'blog' | 'news' | 'ads' | 'events' | 'deals' | 'directory';
+export type SiteRssItemType = 'blog' | 'news' | 'ad' | 'event' | 'deal' | 'directory';
+
+export interface PortalRssFeedDefinition {
+  id: SiteRssFeedType;
+  title: string;
+  shortTitle: string;
+  description: string;
+  path: string;
+  altPath: string;
+  channelLink: string;
+}
+
+export const PORTAL_RSS_FEEDS: PortalRssFeedDefinition[] = [
+  {
+    id: 'all',
+    title: 'Portalko – Vse objave',
+    shortTitle: 'Vse objave',
+    description: 'Najnovejše objave z vseh rubrik portala Portalko.net: blog, novice, mali oglasi, dogodki, akcije in imenik.',
+    path: '/rss.xml',
+    altPath: '/feed.xml',
+    channelLink: SITE_URL,
+  },
+  {
+    id: 'blog',
+    title: 'Portalko – Blog in zgodbe skupnosti',
+    shortTitle: 'Blog',
+    description: 'Najnovejši avtorski blog zapisi, potopisi, vodiči in razmišljanja skupnosti na portalu Portalko.net.',
+    path: '/blog/rss.xml',
+    altPath: '/blog/feed',
+    channelLink: `${SITE_URL}/blog`,
+  },
+  {
+    id: 'ads',
+    title: 'Portalko – Mali oglasi',
+    shortTitle: 'Mali oglasi',
+    description: 'Sveži mali oglasi za vozila, nepremičnine, elektroniko, dom in storitve po vsej Sloveniji.',
+    path: '/mali-oglasi/rss.xml',
+    altPath: '/mali-oglasi/feed',
+    channelLink: `${SITE_URL}/mali-oglasi`,
+  },
+  {
+    id: 'events',
+    title: 'Portalko – Dogodki in prireditve',
+    shortTitle: 'Dogodki',
+    description: 'Aktualni koncerti, festivali, delavnice, športni in kulturni dogodki po Sloveniji.',
+    path: '/dogodki/rss.xml',
+    altPath: '/dogodki/feed',
+    channelLink: `${SITE_URL}/dogodki`,
+  },
+  {
+    id: 'deals',
+    title: 'Portalko – Akcije in ugodnosti',
+    shortTitle: 'Akcije & ugodnosti',
+    description: 'Preverjene akcije, popusti, kuponi in posebne ponudbe slovenskih trgovcev in ponudnikov.',
+    path: '/akcije/rss.xml',
+    altPath: '/akcije/feed',
+    channelLink: `${SITE_URL}/akcije`,
+  },
+  {
+    id: 'directory',
+    title: 'Portalko – Spletni imenik',
+    shortTitle: 'Imenik',
+    description: 'Novo dodana slovenska podjetja, spletne trgovine, obrti in uporabne spletne strani v imeniku Portalko.',
+    path: '/imenik/rss.xml',
+    altPath: '/imenik/feed',
+    channelLink: `${SITE_URL}/imenik`,
+  },
+  {
+    id: 'news',
+    title: 'Portalko – Aktualne novice',
+    shortTitle: 'Novice',
+    description: 'Uredniške novice in aktualni prispevki objavljeni neposredno na portalu Portalko.net.',
+    path: '/novice/rss.xml',
+    altPath: '/novice/feed',
+    channelLink: `${SITE_URL}/novice`,
+  },
+];
+
+export const PORTAL_RSS_FEED_MAP: Record<SiteRssFeedType, PortalRssFeedDefinition> =
+  PORTAL_RSS_FEEDS.reduce((acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  }, {} as Record<SiteRssFeedType, PortalRssFeedDefinition>);
 
 export interface SiteRssItem {
   id: string;
@@ -23,7 +107,7 @@ export interface SiteRssItem {
   category: string;
   categories?: string[];
   imageUrl?: string;
-  itemType: 'blog' | 'news';
+  itemType: SiteRssItemType;
 }
 
 export interface GenerateSiteRssOptions {
@@ -41,7 +125,7 @@ export interface GenerateSiteRssOptions {
  */
 export function escapeXml(unsafe: string): string {
   if (!unsafe) return '';
-  const cleaned = unsafe.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+  const cleaned = String(unsafe).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
   return cleaned.replace(/[<>&'"]/g, (c) => {
     switch (c) {
       case '<': return '&lt;';
@@ -76,6 +160,8 @@ export function toRfc822Date(value: any): { rfc822: string; timestampMs: number 
       date = value.toDate();
     } else if (typeof value === 'object' && typeof value.seconds === 'number') {
       date = new Date(value.seconds * 1000);
+    } else if (typeof value === 'object' && typeof value._seconds === 'number') {
+      date = new Date(value._seconds * 1000);
     } else if (typeof value === 'number' || typeof value === 'string') {
       const parsed = new Date(value);
       if (!isNaN(parsed.getTime())) {
@@ -125,18 +211,19 @@ function truncateAtWordBoundary(text: string, maxLength = 360): string {
 
 /**
  * Cleans HTML body for RSS `<content:encoded>`: removes scripts, inline base64 data URIs
- * (which break external RSS aggregators), and optionally prepends a cover image.
+ * (which break external RSS aggregators), dangerous event handlers, and optionally prepends a cover image.
  */
 function sanitizeHtmlForFeed(rawHtml: string, coverImageUrl?: string, title?: string): string {
   let html = (rawHtml || '').trim();
-  // Strip script/style blocks and inline data:image payloads to keep feed XML lightweight & valid
   html = html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/<embed[\s\S]*?>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[\s\S]*?"|'[\s\S]*?'|[^\s>]+)/gi, '')
     .replace(/<img[^>]+src=["']data:[^"']*["'][^>]*>/gi, '')
     .trim();
 
-  // If plain text without block tags, wrap paragraphs cleanly
   if (html && !/<(p|h[1-6]|div|ul|ol|blockquote|figure)\b/i.test(html)) {
     const paragraphs = html
       .split(/\n{2,}/)
@@ -158,6 +245,9 @@ function sanitizeHtmlForFeed(rawHtml: string, coverImageUrl?: string, title?: st
 function resolveHttpImageUrl(docData: any): string | undefined {
   const candidates: unknown[] = [
     docData?.imageUrl,
+    docData?.logoUrl,
+    docData?.coverImage,
+    docData?.thumbnail,
     ...(Array.isArray(docData?.images) ? docData.images : []),
     ...(Array.isArray(docData?.imageUrls) ? docData.imageUrls : []),
   ];
@@ -182,26 +272,49 @@ function guessImageMimeType(url: string): string {
   return 'image/jpeg';
 }
 
+function collectCategories(docData: any, fallbackLabel: string): { primary: string; all: string[] } {
+  const primary =
+    String(docData?.categoryName || docData?.category || fallbackLabel).trim() || fallbackLabel;
+  const set = new Set<string>([primary]);
+  if (docData?.subcategoryName || docData?.subcategory) {
+    const sub = String(docData.subcategoryName || docData.subcategory).trim();
+    if (sub) set.add(sub);
+  }
+  if (Array.isArray(docData?.tags)) {
+    for (const t of docData.tags) {
+      if (typeof t === 'string') {
+        const clean = t.replace(/^#+/, '').trim();
+        if (clean) set.add(clean);
+      }
+    }
+  }
+  return { primary, all: Array.from(set) };
+}
+
+function formatPriceLabel(rawPrice: unknown): string {
+  if (rawPrice === undefined || rawPrice === null || rawPrice === '') return '';
+  const str = String(rawPrice).trim();
+  if (!str) return '';
+  return /€|eur|po dogovoru|brezplačno/i.test(str) ? str : `${str} €`;
+}
+
 /**
- * Determines whether a Firestore `posts` document is a published news item or blog post
- * (filtering out drafts, pending items, rejected/archived posts, and deals/classifieds).
+ * Determines whether a Firestore `posts` document is a published blog post, news item, or deal.
  */
 export function formatFirestoreDocToRssItem(
   docData: any,
   docId: string,
   feedFilter: SiteRssFeedType = 'all'
 ): SiteRssItem | null {
-  if (!docData || !docData.title) return null;
-
-  // Strictly include published posts only (exclude drafts 'osnutek', pending, rejected, archived)
-  const status = typeof docData.status === 'string' ? docData.status.toLowerCase().trim() : '';
-  if (status && status !== 'published' && status !== 'active') {
-    return null;
-  }
+  if (!docData || !docData.title || !isLiveSitemapDoc(docData)) return null;
 
   const rawType = typeof docData.type === 'string' ? docData.type.toLowerCase().trim() : '';
-  const catLower = (docData.category || '').toLowerCase();
-  const catNameLower = (docData.categoryName || '').toLowerCase();
+  const catLower = String(docData.category || '').toLowerCase();
+  const catNameLower = String(docData.categoryName || '').toLowerCase();
+
+  if (rawType === 'ad' || rawType === 'event') {
+    return null;
+  }
 
   const isDeal =
     rawType === 'deal' ||
@@ -211,13 +324,16 @@ export function formatFirestoreDocToRssItem(
     Boolean(docData.discount) ||
     Boolean(docData.promoCode);
 
-  if (isDeal || rawType === 'ad' || rawType === 'event') {
-    return null;
-  }
+  const itemType: 'blog' | 'news' | 'deal' = isDeal
+    ? 'deal'
+    : rawType === 'news'
+    ? 'news'
+    : 'blog';
 
-  const itemType: 'blog' | 'news' = rawType === 'news' ? 'news' : 'blog';
   if (feedFilter === 'blog' && itemType !== 'blog') return null;
   if (feedFilter === 'news' && itemType !== 'news') return null;
+  if (feedFilter === 'deals' && itemType !== 'deal') return null;
+  if (feedFilter === 'ads' || feedFilter === 'events' || feedFilter === 'directory') return null;
 
   const cleanPath = buildPostUrl({
     type: itemType,
@@ -233,34 +349,39 @@ export function formatFirestoreDocToRssItem(
   const title = stripHtmlToPlainText(String(docData.title));
   if (!title) return null;
 
-  const rawBody = String(docData.content || docData.description || docData.subtitle || '');
+  const rawBody = String(docData.richContent || docData.content || docData.description || docData.subtitle || '');
   const cleanSubtitle = typeof docData.subtitle === 'string' ? stripHtmlToPlainText(docData.subtitle) : '';
   const cleanBodyText = stripHtmlToPlainText(rawBody);
-  const plainSummarySource = cleanSubtitle
+
+  const metaParts: string[] = [];
+  if (itemType === 'deal') {
+    if (docData.discount) metaParts.push(`Popust: ${String(docData.discount).trim()}`);
+    if (docData.price) metaParts.push(`Cena: ${formatPriceLabel(docData.price)}`);
+    if (docData.promoCode) metaParts.push(`Koda: ${String(docData.promoCode).trim()}`);
+    if (docData.partner || docData.store) metaParts.push(`Ponudnik: ${String(docData.partner || docData.store).trim()}`);
+  }
+
+  const summaryBase = cleanSubtitle
     ? `${cleanSubtitle}${/[.!?…]$/.test(cleanSubtitle) ? '' : '.'}${cleanBodyText ? ` ${cleanBodyText}` : ''}`
     : cleanBodyText;
-  const summary = truncateAtWordBoundary(plainSummarySource || title, 360);
+  const metaPrefix = metaParts.length > 0 ? `${metaParts.join(' • ')}. ` : '';
+  const summary = truncateAtWordBoundary(`${metaPrefix}${summaryBase || title}`, 360);
 
   const imageUrl = resolveHttpImageUrl(docData);
-  const contentHtml = sanitizeHtmlForFeed(rawBody || `<p>${escapeXml(summary)}</p>`, imageUrl, title);
+  const metaHtml =
+    metaParts.length > 0
+      ? `<p><strong>${metaParts.map(p => escapeXml(p)).join(' • ')}</strong></p>\n`
+      : '';
+  const contentHtml = sanitizeHtmlForFeed(
+    `${metaHtml}${rawBody || `<p>${escapeXml(summary)}</p>`}`,
+    imageUrl,
+    title
+  );
 
   const dateSource = docData.publishedAt || docData.createdAt || docData.updatedAt;
   const { rfc822, timestampMs } = toRfc822Date(dateSource);
-
-  const primaryCategory =
-    String(docData.categoryName || docData.category || (itemType === 'news' ? 'Novice' : 'Blog')).trim() ||
-    (itemType === 'news' ? 'Novice' : 'Blog');
-
-  const categories = new Set<string>([primaryCategory]);
-  if (docData.subcategoryName || docData.subcategory) {
-    const sub = String(docData.subcategoryName || docData.subcategory).trim();
-    if (sub) categories.add(sub);
-  }
-  if (Array.isArray(docData.tags)) {
-    for (const t of docData.tags) {
-      if (typeof t === 'string' && t.trim()) categories.add(t.trim());
-    }
-  }
+  const fallbackCat = itemType === 'deal' ? 'Akcije in ugodnosti' : itemType === 'news' ? 'Novice' : 'Blog';
+  const cats = collectCategories(docData, fallbackCat);
 
   return {
     id: docId,
@@ -271,11 +392,195 @@ export function formatFirestoreDocToRssItem(
     contentHtml,
     pubDate: rfc822,
     timestampMs,
-    author: String(docData.authorName || 'Portalko').trim() || 'Portalko',
-    category: primaryCategory,
-    categories: Array.from(categories),
+    author: String(docData.authorName || docData.partner || 'Portalko').trim() || 'Portalko',
+    category: cats.primary,
+    categories: cats.all,
     imageUrl,
     itemType,
+  };
+}
+
+/**
+ * Formats a live Firestore classified ad (`ads`) document into an RSS item.
+ */
+export function formatAdDocToRssItem(docData: any, docId: string): SiteRssItem | null {
+  if (!docData || !docData.title || !isLiveSitemapDoc(docData)) return null;
+
+  const title = stripHtmlToPlainText(String(docData.title));
+  if (!title) return null;
+
+  const cleanPath = buildPostUrl({
+    type: 'ad',
+    id: docId,
+    title: docData.title,
+    category: docData.category,
+    categoryName: docData.categoryName,
+    subcategory: docData.subcategory,
+    subcategoryName: docData.subcategoryName,
+  });
+  const link = `${SITE_URL}${cleanPath}`;
+
+  const metaParts: string[] = [];
+  const priceLabel = formatPriceLabel(docData.price);
+  if (priceLabel) metaParts.push(`Cena: ${priceLabel}`);
+  if (docData.location || docData.city) metaParts.push(`Lokacija: ${String(docData.location || docData.city).trim()}`);
+  if (docData.condition) metaParts.push(`Stanje: ${String(docData.condition).trim()}`);
+
+  const rawBody = String(docData.richContent || docData.description || docData.content || '');
+  const cleanBody = stripHtmlToPlainText(rawBody);
+  const metaPrefix = metaParts.length > 0 ? `${metaParts.join(' • ')}. ` : '';
+  const summary = truncateAtWordBoundary(`${metaPrefix}${cleanBody || title}`, 360);
+
+  const imageUrl = resolveHttpImageUrl(docData);
+  const metaHtml =
+    metaParts.length > 0
+      ? `<p><strong>${metaParts.map(p => escapeXml(p)).join(' • ')}</strong></p>\n`
+      : '';
+  const contentHtml = sanitizeHtmlForFeed(
+    `${metaHtml}${rawBody || `<p>${escapeXml(summary)}</p>`}`,
+    imageUrl,
+    title
+  );
+
+  const dateSource = docData.publishedAt || docData.createdAt || docData.updatedAt;
+  const { rfc822, timestampMs } = toRfc822Date(dateSource);
+  const cats = collectCategories(docData, 'Mali oglasi');
+
+  return {
+    id: docId,
+    title,
+    link,
+    guid: link,
+    description: summary,
+    contentHtml,
+    pubDate: rfc822,
+    timestampMs,
+    author: String(docData.authorName || docData.sellerName || 'Portalko uporabnik').trim() || 'Portalko uporabnik',
+    category: cats.primary,
+    categories: cats.all,
+    imageUrl,
+    itemType: 'ad',
+  };
+}
+
+/**
+ * Formats a live Firestore event (`events`) document into an RSS item.
+ */
+export function formatEventDocToRssItem(docData: any, docId: string): SiteRssItem | null {
+  if (!docData || !docData.title || !isLiveSitemapDoc(docData)) return null;
+
+  const title = stripHtmlToPlainText(String(docData.title));
+  if (!title) return null;
+
+  const cleanPath = buildPostUrl({
+    type: 'event',
+    id: docId,
+    title: docData.title,
+    category: docData.category,
+    categoryName: docData.categoryName,
+    subcategory: docData.subcategory,
+    subcategoryName: docData.subcategoryName,
+  });
+  const link = `${SITE_URL}${cleanPath}`;
+
+  const metaParts: string[] = [];
+  if (docData.eventDate) metaParts.push(`Datum: ${String(docData.eventDate).trim()}`);
+  if (docData.eventTime) metaParts.push(`Ura: ${String(docData.eventTime).trim()}`);
+  if (docData.location || docData.venue || docData.city) {
+    metaParts.push(`Lokacija: ${String(docData.venue || docData.location || docData.city).trim()}`);
+  }
+  const priceLabel = formatPriceLabel(docData.price);
+  if (priceLabel) metaParts.push(`Vstopnina: ${priceLabel}`);
+
+  const rawBody = String(docData.richContent || docData.description || docData.content || '');
+  const cleanBody = stripHtmlToPlainText(rawBody);
+  const metaPrefix = metaParts.length > 0 ? `${metaParts.join(' • ')}. ` : '';
+  const summary = truncateAtWordBoundary(`${metaPrefix}${cleanBody || title}`, 360);
+
+  const imageUrl = resolveHttpImageUrl(docData);
+  const metaHtml =
+    metaParts.length > 0
+      ? `<p><strong>${metaParts.map(p => escapeXml(p)).join(' • ')}</strong></p>\n`
+      : '';
+  const contentHtml = sanitizeHtmlForFeed(
+    `${metaHtml}${rawBody || `<p>${escapeXml(summary)}</p>`}`,
+    imageUrl,
+    title
+  );
+
+  const dateSource = docData.publishedAt || docData.createdAt || docData.updatedAt || docData.eventDate;
+  const { rfc822, timestampMs } = toRfc822Date(dateSource);
+  const cats = collectCategories(docData, 'Dogodki');
+
+  return {
+    id: docId,
+    title,
+    link,
+    guid: link,
+    description: summary,
+    contentHtml,
+    pubDate: rfc822,
+    timestampMs,
+    author: String(docData.organizer || docData.authorName || 'Portalko').trim() || 'Portalko',
+    category: cats.primary,
+    categories: cats.all,
+    imageUrl,
+    itemType: 'event',
+  };
+}
+
+/**
+ * Formats a live Firestore directory listing (`directory_entries`) into an RSS item.
+ */
+export function formatDirectoryDocToRssItem(docData: any, docId: string): SiteRssItem | null {
+  if (!docData || !isLiveSitemapDoc(docData)) return null;
+  if (docData.isSuggestion === true && docData.status !== 'published') return null;
+
+  const title = stripHtmlToPlainText(String(docData.name || docData.title || '').trim());
+  if (!title) return null;
+
+  const slug = slugify(docData.slug || title) || docId;
+  const link = `${SITE_URL}/imenik/${slug}`;
+
+  const metaParts: string[] = [];
+  if (docData.location || docData.city) metaParts.push(`Kraj: ${String(docData.location || docData.city).trim()}`);
+  if (docData.address) metaParts.push(`Naslov: ${String(docData.address).trim()}`);
+  if (docData.domain || docData.url) metaParts.push(`Splet: ${String(docData.domain || docData.url).trim()}`);
+
+  const rawBody = String(docData.richContent || docData.description || '');
+  const cleanBody = stripHtmlToPlainText(rawBody);
+  const metaPrefix = metaParts.length > 0 ? `${metaParts.join(' • ')}. ` : '';
+  const summary = truncateAtWordBoundary(`${metaPrefix}${cleanBody || title}`, 360);
+
+  const imageUrl = resolveHttpImageUrl(docData);
+  const metaHtml =
+    metaParts.length > 0
+      ? `<p><strong>${metaParts.map(p => escapeXml(p)).join(' • ')}</strong></p>\n`
+      : '';
+  const contentHtml = sanitizeHtmlForFeed(
+    `${metaHtml}${rawBody || `<p>${escapeXml(summary)}</p>`}`,
+    imageUrl,
+    title
+  );
+
+  const dateSource = docData.updatedAt || docData.createdAt || docData.publishedAt;
+  const { rfc822, timestampMs } = toRfc822Date(dateSource);
+  const cats = collectCategories(docData, 'Imenik');
+
+  return {
+    id: docId,
+    title,
+    link,
+    guid: link,
+    description: summary,
+    contentHtml,
+    pubDate: rfc822,
+    timestampMs,
+    author: String(docData.authorName || title || 'Portalko Imenik').trim() || 'Portalko Imenik',
+    category: cats.primary,
+    categories: cats.all,
+    imageUrl,
+    itemType: 'directory',
   };
 }
 
@@ -288,34 +593,14 @@ export function generateSiteRssXml(
 ): string {
   const {
     feedType = 'all',
-    selfUrl = `${SITE_URL}/rss.xml`,
     maxItems = 60,
   } = options;
 
-  const defaultTitle =
-    feedType === 'blog'
-      ? 'Portalko – Blog in zgodbe skupnosti'
-      : feedType === 'news'
-      ? 'Portalko – Aktualne novice'
-      : 'Portalko – Novice in Blog';
-
-  const defaultDesc =
-    feedType === 'blog'
-      ? 'Najnovejši avtorski blog zapisi, potopisi, vodiči in razmišljanja skupnosti na portalu Portalko.net.'
-      : feedType === 'news'
-      ? 'Sveže novice in aktualno dogajanje iz Slovenije in sveta na portalu Portalko.net.'
-      : 'Samodejno posodobljen vir najnovejših novic in blog objav na slovenskem portalu Portalko.net.';
-
-  const defaultLink =
-    feedType === 'blog'
-      ? `${SITE_URL}/blog`
-      : feedType === 'news'
-      ? `${SITE_URL}/novice`
-      : SITE_URL;
-
-  const channelTitle = options.channelTitle || defaultTitle;
-  const channelDescription = options.channelDescription || defaultDesc;
-  const channelLink = options.channelLink || defaultLink;
+  const def = PORTAL_RSS_FEED_MAP[feedType] || PORTAL_RSS_FEED_MAP.all;
+  const selfUrl = options.selfUrl || `${SITE_URL}${def.path}`;
+  const channelTitle = options.channelTitle || def.title;
+  const channelDescription = options.channelDescription || def.description;
+  const channelLink = options.channelLink || def.channelLink;
 
   // Sort newest-first and deduplicate by link/guid
   const seenGuids = new Set<string>();

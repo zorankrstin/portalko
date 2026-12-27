@@ -15,8 +15,12 @@ import {
   SitemapCollectionName,
 } from "./src/services/sitemapCrawlerService";
 import {
+  formatAdDocToRssItem,
+  formatDirectoryDocToRssItem,
+  formatEventDocToRssItem,
   formatFirestoreDocToRssItem,
   generateSiteRssXml,
+  PORTAL_RSS_FEEDS,
   SiteRssFeedType,
   SiteRssItem,
 } from "./src/utils/rssFeedGenerator";
@@ -216,7 +220,7 @@ async function startSiteRssRealtimeSync(): Promise<void> {
               data: d.data(),
             }));
             slot.hasSnapshot = true;
-            periodicSitemapManager.scheduleDebouncedRefresh(2500, `firestore-${firestoreCollection}`);
+            invalidateSiteFeedCaches();
           },
           () => {
             slot.listenerActive = false;
@@ -379,6 +383,61 @@ async function getPublishedSitePostsDocs(): Promise<Array<{ id: string; data: an
   }
 }
 
+async function collectSiteRssItems(
+  feedType: SiteRssFeedType,
+  categoryFilter?: string
+): Promise<SiteRssItem[]> {
+  const items: SiteRssItem[] = [];
+  const needPosts =
+    feedType === "all" || feedType === "blog" || feedType === "news" || feedType === "deals";
+  const needAds = feedType === "all" || feedType === "ads";
+  const needEvents = feedType === "all" || feedType === "events";
+  const needDirectory = feedType === "all" || feedType === "directory";
+
+  const [postDocs, adDocs, eventDocs, dirDocs] = await Promise.all([
+    needPosts ? getPublishedSitePostsDocs() : Promise.resolve([]),
+    needAds ? getServerCollectionDocs("ads") : Promise.resolve([]),
+    needEvents ? getServerCollectionDocs("events") : Promise.resolve([]),
+    needDirectory ? getServerCollectionDocs("directory") : Promise.resolve([]),
+  ]);
+
+  if (needPosts) {
+    for (const entry of postDocs) {
+      const formatted = formatFirestoreDocToRssItem(entry.data, entry.id, feedType);
+      if (formatted) items.push(formatted);
+    }
+  }
+  if (needAds) {
+    for (const entry of adDocs) {
+      const formatted = formatAdDocToRssItem(entry.data, entry.id);
+      if (formatted) items.push(formatted);
+    }
+  }
+  if (needEvents) {
+    for (const entry of eventDocs) {
+      const formatted = formatEventDocToRssItem(entry.data, entry.id);
+      if (formatted) items.push(formatted);
+    }
+  }
+  if (needDirectory) {
+    for (const entry of dirDocs) {
+      const formatted = formatDirectoryDocToRssItem(entry.data, entry.id);
+      if (formatted) items.push(formatted);
+    }
+  }
+
+  if (categoryFilter) {
+    const targetCat = categoryFilter.toLowerCase().trim();
+    return items.filter((formatted) =>
+      (formatted.categories || [formatted.category]).some((c) =>
+        c.toLowerCase().includes(targetCat)
+      )
+    );
+  }
+
+  return items;
+}
+
 async function getOrGenerateSiteRssXml(options: {
   feedType: SiteRssFeedType;
   selfUrl: string;
@@ -391,23 +450,7 @@ async function getOrGenerateSiteRssXml(options: {
     return cached;
   }
 
-  const docs = await getPublishedSitePostsDocs();
-  const items: SiteRssItem[] = [];
-
-  for (const entry of docs) {
-    const formatted = formatFirestoreDocToRssItem(entry.data, entry.id, options.feedType);
-    if (!formatted) continue;
-
-    if (options.categoryFilter) {
-      const targetCat = options.categoryFilter.toLowerCase().trim();
-      const matchesCat = (formatted.categories || [formatted.category]).some(
-        (c) => c.toLowerCase().includes(targetCat)
-      );
-      if (!matchesCat) continue;
-    }
-
-    items.push(formatted);
-  }
+  const items = await collectSiteRssItems(options.feedType, options.categoryFilter);
 
   const xml = generateSiteRssXml(items, {
     feedType: options.feedType,
@@ -624,7 +667,18 @@ async function startServer() {
     "/blog/feed",
     "/novice/rss.xml",
     "/novice/feed",
+    "/mali-oglasi/rss.xml",
+    "/mali-oglasi/feed",
+    "/oglasi/rss.xml",
+    "/dogodki/rss.xml",
+    "/dogodki/feed",
+    "/akcije/rss.xml",
+    "/akcije/feed",
+    "/ugodnosti/rss.xml",
+    "/imenik/rss.xml",
+    "/imenik/feed",
     "/api/rss/site.xml",
+    "/api/rss/feeds",
     "/sitemap.xml",
     "/sitemap_index.xml",
     "/robots.txt",
@@ -944,17 +998,37 @@ async function startServer() {
       let feedType: SiteRssFeedType = "all";
       if (pathLower.startsWith("/blog") || queryType === "blog") {
         feedType = "blog";
-      } else if (pathLower.startsWith("/novice") || queryType === "news") {
+      } else if (pathLower.startsWith("/novice") || queryType === "news" || queryType === "novice") {
         feedType = "news";
+      } else if (
+        pathLower.startsWith("/mali-oglasi") ||
+        pathLower.startsWith("/oglasi") ||
+        queryType === "ads" ||
+        queryType === "ad" ||
+        queryType === "mali-oglasi"
+      ) {
+        feedType = "ads";
+      } else if (pathLower.startsWith("/dogodki") || queryType === "events" || queryType === "event" || queryType === "dogodki") {
+        feedType = "events";
+      } else if (
+        pathLower.startsWith("/akcije") ||
+        pathLower.startsWith("/ugodnosti") ||
+        queryType === "deals" ||
+        queryType === "deal" ||
+        queryType === "akcije" ||
+        queryType === "ugodnosti"
+      ) {
+        feedType = "deals";
+      } else if (pathLower.startsWith("/imenik") || queryType === "directory" || queryType === "imenik") {
+        feedType = "directory";
       }
 
-      const categoryFilter = typeof req.query.category === "string" ? req.query.category.trim() : undefined;
+      const categoryFilter = typeof req.query.category === "string" ? req.query.category.trim().slice(0, 80) : undefined;
       const parsedLimit = Number(req.query.limit);
       const maxItems = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(100, Math.floor(parsedLimit)) : 60;
 
-      const host = req.get("host");
-      const proto = (req.headers["x-forwarded-proto"] as string)?.split(",")[0]?.trim() || req.protocol || "https";
-      const selfUrl = host ? `${proto}://${host}${req.originalUrl}` : `${SITE_URL}${req.path}`;
+      const origin = resolveRequestOrigin(req);
+      const selfUrl = `${origin}${req.originalUrl}`;
 
       const { xml, etag, lastModified } = await getOrGenerateSiteRssXml({
         feedType,
@@ -997,10 +1071,68 @@ async function startServer() {
       "/blog/feed",
       "/novice/rss.xml",
       "/novice/feed",
+      "/mali-oglasi/rss.xml",
+      "/mali-oglasi/feed",
+      "/oglasi/rss.xml",
+      "/dogodki/rss.xml",
+      "/dogodki/feed",
+      "/akcije/rss.xml",
+      "/akcije/feed",
+      "/ugodnosti/rss.xml",
+      "/imenik/rss.xml",
+      "/imenik/feed",
       "/api/rss/site.xml",
     ],
     handleSiteRssFeedRequest
   );
+
+  // JSON directory of available portal RSS feeds with live item counts & timestamps
+  app.get("/api/rss/feeds", async (req, res) => {
+    try {
+      const origin = resolveRequestOrigin(req);
+      const [postDocs, adDocs, eventDocs, dirDocs] = await Promise.all([
+        getPublishedSitePostsDocs(),
+        getServerCollectionDocs("ads"),
+        getServerCollectionDocs("events"),
+        getServerCollectionDocs("directory"),
+      ]);
+
+      const blogItems = postDocs.map((e) => formatFirestoreDocToRssItem(e.data, e.id, "blog")).filter((x): x is SiteRssItem => Boolean(x));
+      const newsItems = postDocs.map((e) => formatFirestoreDocToRssItem(e.data, e.id, "news")).filter((x): x is SiteRssItem => Boolean(x));
+      const dealItems = postDocs.map((e) => formatFirestoreDocToRssItem(e.data, e.id, "deals")).filter((x): x is SiteRssItem => Boolean(x));
+      const adItems = adDocs.map((e) => formatAdDocToRssItem(e.data, e.id)).filter((x): x is SiteRssItem => Boolean(x));
+      const eventItems = eventDocs.map((e) => formatEventDocToRssItem(e.data, e.id)).filter((x): x is SiteRssItem => Boolean(x));
+      const dirItems = dirDocs.map((e) => formatDirectoryDocToRssItem(e.data, e.id)).filter((x): x is SiteRssItem => Boolean(x));
+
+      const buckets: Record<SiteRssFeedType, SiteRssItem[]> = {
+        all: [...blogItems, ...newsItems, ...dealItems, ...adItems, ...eventItems, ...dirItems],
+        blog: blogItems,
+        news: newsItems,
+        deals: dealItems,
+        ads: adItems,
+        events: eventItems,
+        directory: dirItems,
+      };
+
+      const feeds = PORTAL_RSS_FEEDS.map((def) => {
+        const list = buckets[def.id] || [];
+        const newestMs = list.reduce((max, it) => (it.timestampMs > max ? it.timestampMs : max), 0);
+        return {
+          ...def,
+          url: `${origin}${def.path}`,
+          canonicalUrl: `${SITE_URL}${def.path}`,
+          itemCount: list.length,
+          lastUpdated: newestMs > 0 ? new Date(newestMs).toISOString() : null,
+        };
+      });
+
+      res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
+      return res.json({ feeds });
+    } catch (err: any) {
+      console.error("[Site RSS] Error building RSS feeds directory:", err);
+      return res.status(500).json({ error: "Napaka pri nalaganju seznama RSS virov." });
+    }
+  });
 
   // Explicit cache invalidation hook (called when posts/ads/events are published/updated)
   app.post("/api/rss/invalidate", (req, res) => {

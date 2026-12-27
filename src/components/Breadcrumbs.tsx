@@ -120,6 +120,15 @@ export function Breadcrumbs({
       isCurrent: true,
       onClick: () => onViewChange('weather'),
     });
+  } else if (currentView === 'rss-feeds') {
+    crumbs.push({
+      id: 'rss-feeds',
+      label: 'RSS viri',
+      href: '/rss-viri',
+      icon: Rss,
+      isCurrent: true,
+      onClick: () => onViewChange('rss-feeds'),
+    });
   } else if (currentView === 'ads') {
     crumbs.push({
       id: 'ads',
