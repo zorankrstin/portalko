@@ -623,7 +623,7 @@ export function generateSiteRssXml(
         .join('\n');
 
       const mediaBlock = item.imageUrl
-        ? `\n      <enclosure url="${escapeXml(item.imageUrl)}" length="0" type="${guessImageMimeType(item.imageUrl)}" />\n      <media:content url="${escapeXml(item.imageUrl)}" medium="image" />\n      <media:thumbnail url="${escapeXml(item.imageUrl)}" />`
+        ? `\n      <media:content url="${escapeXml(item.imageUrl)}" medium="image" type="${guessImageMimeType(item.imageUrl)}" />\n      <media:thumbnail url="${escapeXml(item.imageUrl)}" />`
         : '';
 
       const contentBlock = item.contentHtml

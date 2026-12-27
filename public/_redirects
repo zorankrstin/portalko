@@ -15,6 +15,26 @@
 /sitemap.xml                        /.netlify/functions/sitemap               200!
 /sitemap_index.xml                  /.netlify/functions/sitemap               200!
 /api/sitemap/*                      /.netlify/functions/sitemap               200!
+/rss.xml                            /.netlify/functions/rss?type=all          200!
+/feed.xml                           /.netlify/functions/rss?type=all          200!
+/rss                                /.netlify/functions/rss?type=all          200!
+/feed                               /.netlify/functions/rss?type=all          200!
+/blog/rss.xml                       /.netlify/functions/rss?type=blog         200!
+/blog/feed                          /.netlify/functions/rss?type=blog         200!
+/novice/rss.xml                     /.netlify/functions/rss?type=news         200!
+/novice/feed                        /.netlify/functions/rss?type=news         200!
+/mali-oglasi/rss.xml                /.netlify/functions/rss?type=ads          200!
+/mali-oglasi/feed                   /.netlify/functions/rss?type=ads          200!
+/oglasi/rss.xml                     /.netlify/functions/rss?type=ads          200!
+/dogodki/rss.xml                    /.netlify/functions/rss?type=events       200!
+/dogodki/feed                       /.netlify/functions/rss?type=events       200!
+/akcije/rss.xml                     /.netlify/functions/rss?type=deals        200!
+/akcije/feed                        /.netlify/functions/rss?type=deals        200!
+/ugodnosti/rss.xml                  /.netlify/functions/rss?type=deals        200!
+/imenik/rss.xml                     /.netlify/functions/rss?type=directory    200!
+/imenik/feed                        /.netlify/functions/rss?type=directory    200!
+/api/rss/site.xml                   /.netlify/functions/rss                   200!
+/api/rss/feeds                      /.netlify/functions/rss?mode=directory    200!
 /api/*                              /.netlify/functions/api                   200!
 
 # ==============================================================================

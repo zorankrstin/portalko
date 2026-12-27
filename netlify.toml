@@ -87,6 +87,126 @@
   force = true
 
 [[redirects]]
+  from = "/rss.xml"
+  to = "/.netlify/functions/rss?type=all"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/feed.xml"
+  to = "/.netlify/functions/rss?type=all"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/rss"
+  to = "/.netlify/functions/rss?type=all"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/feed"
+  to = "/.netlify/functions/rss?type=all"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/blog/rss.xml"
+  to = "/.netlify/functions/rss?type=blog"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/blog/feed"
+  to = "/.netlify/functions/rss?type=blog"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/novice/rss.xml"
+  to = "/.netlify/functions/rss?type=news"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/novice/feed"
+  to = "/.netlify/functions/rss?type=news"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mali-oglasi/rss.xml"
+  to = "/.netlify/functions/rss?type=ads"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mali-oglasi/feed"
+  to = "/.netlify/functions/rss?type=ads"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/oglasi/rss.xml"
+  to = "/.netlify/functions/rss?type=ads"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/dogodki/rss.xml"
+  to = "/.netlify/functions/rss?type=events"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/dogodki/feed"
+  to = "/.netlify/functions/rss?type=events"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/akcije/rss.xml"
+  to = "/.netlify/functions/rss?type=deals"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/akcije/feed"
+  to = "/.netlify/functions/rss?type=deals"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/ugodnosti/rss.xml"
+  to = "/.netlify/functions/rss?type=deals"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/imenik/rss.xml"
+  to = "/.netlify/functions/rss?type=directory"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/imenik/feed"
+  to = "/.netlify/functions/rss?type=directory"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/rss/site.xml"
+  to = "/.netlify/functions/rss"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/rss/feeds"
+  to = "/.netlify/functions/rss?mode=directory"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/embed/fetch-url"
   to = "/.netlify/functions/fetch-embed"
   status = 200

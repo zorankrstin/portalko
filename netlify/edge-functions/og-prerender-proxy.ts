@@ -45,7 +45,14 @@ export default async function handler(
   const pathname = url.pathname || "/";
   const pathLower = pathname.toLowerCase();
 
-  // Never intercept API endpoints, Netlify internal function routes, or static assets
+  // Never intercept API endpoints, Netlify internal function routes, RSS feeds, or static assets
+  const isRssFeedPath =
+    pathLower === "/rss" ||
+    pathLower === "/feed" ||
+    pathLower.endsWith("/rss") ||
+    pathLower.endsWith("/feed") ||
+    pathLower.endsWith("/rss.xml") ||
+    pathLower.endsWith("/feed.xml");
   if (
     pathLower.startsWith("/api/") ||
     pathLower === "/api" ||
@@ -53,6 +60,7 @@ export default async function handler(
     pathLower.startsWith("/assets/") ||
     pathLower.startsWith("/@") ||
     pathLower.startsWith("/src/") ||
+    isRssFeedPath ||
     STATIC_ASSET_EXT_REGEX.test(pathLower)
   ) {
     return context.next();
