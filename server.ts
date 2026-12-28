@@ -1336,6 +1336,52 @@ async function startServer() {
     { id: 'maribor24', url: 'https://maribor24.si/feed/', name: 'Maribor24', active: true }
   ];
 
+  // Official supplementary RSS feeds for publishers whose main feed returns fewer than 50 items.
+  // Note: 24ur.com currently publishes only one public RSS feed (capped at 20 items upstream).
+  const SUPPLEMENTARY_FEED_URLS: Record<string, string[]> = {
+    rtvslo: [
+      'https://img.rtvslo.si/feeds/01.xml', // Slovenija
+      'https://img.rtvslo.si/feeds/02.xml', // Svet
+      'https://img.rtvslo.si/feeds/03.xml', // Šport
+      'https://img.rtvslo.si/feeds/04.xml', // Gospodarstvo
+      'https://img.rtvslo.si/feeds/05.xml', // Kultura
+      'https://img.rtvslo.si/feeds/08.xml', // Črna kronika
+    ],
+    siol: [
+      'https://siol.net/feeds/mostread',
+    ],
+  };
+
+  function mergeAndDedupeFeedItems(
+    primaryAndSupp: ServerNewsItem[],
+    previousCached: ServerNewsItem[] = [],
+    minArchiveCap = 100
+  ): ServerNewsItem[] {
+    const seenLinks = new Set<string>();
+    const seenTitles = new Set<string>();
+    const merged: ServerNewsItem[] = [];
+
+    for (const item of [...primaryAndSupp, ...previousCached]) {
+      const normLink = item.link.toLowerCase().replace(/\/+$/, '');
+      const normTitle = item.title.toLowerCase().trim();
+      if (!seenLinks.has(normLink) && !seenTitles.has(normTitle)) {
+        seenLinks.add(normLink);
+        seenTitles.add(normTitle);
+        merged.push(item);
+      }
+    }
+
+    merged.sort((a, b) => {
+      const timeA = new Date(a.pubDate).getTime();
+      const timeB = new Date(b.pubDate).getTime();
+      if (isNaN(timeA) || isNaN(timeB)) return 0;
+      return timeB - timeA;
+    });
+
+    const maxKeep = Math.max(minArchiveCap, primaryAndSupp.length);
+    return merged.slice(0, maxKeep);
+  }
+
   function cleanServerHtmlText(raw: string): string {
     if (!raw) return '';
     let str = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1');
@@ -1485,7 +1531,7 @@ async function startServer() {
     }
 
     // Background-warm remaining items without blocking the HTTP response
-    const remainingSlice = missing.slice(maxSync, 35);
+    const remainingSlice = missing.slice(maxSync, 50);
     if (remainingSlice.length > 0) {
       void (async () => {
         for (let i = 0; i < remainingSlice.length; i += BATCH_SIZE) {
@@ -1529,18 +1575,31 @@ async function startServer() {
   async function fetchRssFeedFromSource(feed: ServerRssFeedConfig, timeoutMs = 12000): Promise<ServerNewsItem[]> {
     const feedCacheKey = feed.id || feed.url;
     const maxAttempts = 2;
+    const extraUrls = SUPPLEMENTARY_FEED_URLS[feed.id] || [];
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const attemptTimeout = attempt === 1 ? timeoutMs : Math.max(timeoutMs, 15000);
-        const parsed = await fetchRssFeedOnce(feed, attemptTimeout);
+        const urlsToFetch = [feed.url, ...extraUrls.filter(u => u !== feed.url)];
+        const results = await Promise.allSettled(
+          urlsToFetch.map(url => fetchRssFeedOnce({ ...feed, url }, attemptTimeout))
+        );
 
-        if (parsed.length > 0) {
-          if (feed.id === 'maribor24' || parsed.some(it => !it.thumbnail && it.link.includes('maribor24.si'))) {
-            await enrichMaribor24Thumbnails(parsed);
+        const freshItems: ServerNewsItem[] = [];
+        results.forEach(r => {
+          if (r.status === 'fulfilled' && Array.isArray(r.value) && r.value.length > 0) {
+            freshItems.push(...r.value);
           }
-          perFeedFallbackCache.set(feedCacheKey, parsed);
-          return parsed;
+        });
+
+        if (freshItems.length > 0) {
+          const previous = perFeedFallbackCache.get(feedCacheKey) || [];
+          const merged = mergeAndDedupeFeedItems(freshItems, previous, 100);
+          if (feed.id === 'maribor24' || merged.some(it => !it.thumbnail && it.link.includes('maribor24.si'))) {
+            await enrichMaribor24Thumbnails(merged);
+          }
+          perFeedFallbackCache.set(feedCacheKey, merged);
+          return merged;
         }
       } catch (err: any) {
         const isLastAttempt = attempt === maxAttempts;

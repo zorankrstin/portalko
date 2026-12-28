@@ -29,6 +29,20 @@ const DEFAULT_FEEDS: ServerRssFeedConfig[] = [
   { id: 'maribor24', url: 'https://maribor24.si/feed/', name: 'Maribor24', active: true }
 ];
 
+const SUPPLEMENTARY_FEED_URLS: Record<string, string[]> = {
+  rtvslo: [
+    'https://img.rtvslo.si/feeds/01.xml',
+    'https://img.rtvslo.si/feeds/02.xml',
+    'https://img.rtvslo.si/feeds/03.xml',
+    'https://img.rtvslo.si/feeds/04.xml',
+    'https://img.rtvslo.si/feeds/05.xml',
+    'https://img.rtvslo.si/feeds/08.xml',
+  ],
+  siol: [
+    'https://siol.net/feeds/mostread',
+  ],
+};
+
 const feedCache = new Map<string, { timestamp: number; items: ServerNewsItem[] }>();
 
 function cleanHtmlText(raw: string): string {
@@ -149,12 +163,12 @@ async function fetchArticleOgImage(url: string, timeoutMs = 2500): Promise<strin
   return null;
 }
 
-async function fetchFeed(feed: ServerRssFeedConfig, timeoutMs = 6000): Promise<ServerNewsItem[]> {
+async function fetchSingleFeedUrl(url: string, feed: ServerRssFeedConfig, timeoutMs = 6000): Promise<ServerNewsItem[]> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    const response = await fetch(feed.url, {
+    const response = await fetch(url, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 PortalkoNews/2.0',
@@ -167,28 +181,45 @@ async function fetchFeed(feed: ServerRssFeedConfig, timeoutMs = 6000): Promise<S
 
     if (!response.ok) return [];
     const xml = await response.text();
-    const parsed = parseRssXml(xml, feed.name, feed.id);
-
-    // Sources like Maribor24 don't provide enclosures in their RSS feed.
-    // Automatically enrich the newest items with their real featured og:image.
-    if (feed.id === 'maribor24' || parsed.some(it => !it.thumbnail && it.link.includes('maribor24.si'))) {
-      const enrichLimit = Math.min(parsed.length, 35);
-      await Promise.allSettled(
-        parsed.slice(0, enrichLimit).map(async (item) => {
-          if (!item.thumbnail && item.link) {
-            const ogImg = await fetchArticleOgImage(item.link);
-            if (ogImg) {
-              item.thumbnail = ogImg;
-            }
-          }
-        })
-      );
-    }
-
-    return parsed;
+    return parseRssXml(xml, feed.name, feed.id);
   } catch {
     return [];
   }
+}
+
+async function fetchFeed(feed: ServerRssFeedConfig, timeoutMs = 6000): Promise<ServerNewsItem[]> {
+  const extraUrls = SUPPLEMENTARY_FEED_URLS[feed.id] || [];
+  const urlsToFetch = [feed.url, ...extraUrls.filter(u => u !== feed.url)];
+  const results = await Promise.allSettled(
+    urlsToFetch.map(url => fetchSingleFeedUrl(url, feed, timeoutMs))
+  );
+
+  const combined: ServerNewsItem[] = [];
+  results.forEach(r => {
+    if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+      combined.push(...r.value);
+    }
+  });
+
+  if (combined.length === 0) return [];
+
+  // Sources like Maribor24 don't provide enclosures in their RSS feed.
+  // Automatically enrich the newest items with their real featured og:image.
+  if (feed.id === 'maribor24' || combined.some(it => !it.thumbnail && it.link.includes('maribor24.si'))) {
+    const enrichLimit = Math.min(combined.length, 50);
+    await Promise.allSettled(
+      combined.slice(0, enrichLimit).map(async (item) => {
+        if (!item.thumbnail && item.link) {
+          const ogImg = await fetchArticleOgImage(item.link);
+          if (ogImg) {
+            item.thumbnail = ogImg;
+          }
+        }
+      })
+    );
+  }
+
+  return combined;
 }
 
 export const handler: Handler = async (event: HandlerEvent) => {

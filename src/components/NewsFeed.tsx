@@ -223,7 +223,7 @@ export function NewsFeed({
     );
   });
 
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 50;
   const currentLimit = page * PAGE_SIZE;
   const visibleNews = filtered.slice(0, currentLimit);
   const hasMore = currentLimit < filtered.length;
@@ -352,7 +352,7 @@ export function NewsFeed({
         onTagClick={onTagClick}
       />
 
-      {/* 10 Real News Cards initially */}
+      {/* 50 Real News Cards initially */}
       <div className="flex flex-col gap-space-md">
         {rssItems.length === 0 && (isRefreshing || !hasLoaded) ? (
           <NewsFeedSkeletonList count={5} retryAttempt={retryAttempt} />
@@ -441,7 +441,7 @@ export function NewsFeed({
             ) : (
               <ChevronDown className="w-4 h-4 text-primary" />
             )}
-            <span>{isLoading ? 'Nalaganje novic...' : 'Naloži še 10 novic'}</span>
+            <span>{isLoading ? 'Nalaganje novic...' : `Naloži še ${PAGE_SIZE} novic`}</span>
           </button>
           <span className="font-body-sm text-xs text-outline">
             Prikazano {visibleNews.length} od {filtered.length} novic
