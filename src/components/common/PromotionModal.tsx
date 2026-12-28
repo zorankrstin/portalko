@@ -394,7 +394,7 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
             <label className="font-bold text-on-surface block text-xs">
               1. Izberite tip oznake na vrhu:
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label 
                 className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
                   badgeType === 'PROMO' 
@@ -441,6 +441,31 @@ export const PromotionModal: React.FC<PromotionModalProps> = ({
                       <span className="font-bold text-xs text-on-surface">OGLAS</span>
                     </div>
                     <p className="text-[11px] text-outline mt-0.5">Za plačane male oglase ali sponzorirane objave</p>
+                  </div>
+                </div>
+              </label>
+
+              <label 
+                className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                  badgeType === 'NOVO' 
+                    ? 'border-emerald-600 bg-emerald-500/10 shadow-xs' 
+                    : 'border-surface-container bg-surface-container-low hover:border-surface-container-high'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="radio"
+                    name="badgeType"
+                    checked={badgeType === 'NOVO'}
+                    onChange={() => setBadgeType('NOVO')}
+                    className="accent-emerald-600"
+                  />
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <PromotedBadge type="NOVO" size="sm" />
+                      <span className="font-bold text-xs text-on-surface">NOVO</span>
+                    </div>
+                    <p className="text-[11px] text-outline mt-0.5">Za nove objave, ponudbe in sveže vsebine</p>
                   </div>
                 </div>
               </label>

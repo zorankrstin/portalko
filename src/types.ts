@@ -74,7 +74,7 @@ export interface ReportModalTarget {
 // ---------------- PROMOTION & FEATURED POST TYPES ----------------
 export type PromotionFeedKey = 'home' | 'ads' | 'events' | 'deals' | 'blog' | 'news' | 'directory';
 export type PromotionTargetSection = 'all' | 'home' | 'ads' | 'events' | 'blog' | 'deals' | 'akcije' | 'ugodnosti' | 'dogodki' | 'mali-oglasi' | 'oglasi' | 'novice' | 'news' | 'directory' | 'imenik';
-export type PromotionBadgeType = 'PROMO' | 'OGLAS';
+export type PromotionBadgeType = 'PROMO' | 'OGLAS' | 'NOVO';
 
 export interface PromotionConfig {
   isPromoted: boolean;
