@@ -553,6 +553,7 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
               return wrapCard(
                 <RssPost
                   id={news.id}
+                  feedId={news.feedId}
                   title={news.title}
                   link={news.link}
                   description={news.description}

@@ -267,6 +267,16 @@ export function buildWeatherUrl(citySlugOrName?: string): string {
   return slug ? `/vreme/${slug}` : '/vreme';
 }
 
+/**
+ * Builds a clean news source page URL: /novice or /novice/<source-slug>
+ */
+export function buildNewsUrl(sourceSlugOrName?: string): string {
+  const clean = (sourceSlugOrName || '').trim();
+  if (!clean || clean.toLowerCase() === 'all') return '/novice';
+  const slug = slugify(clean);
+  return slug ? `/novice/${slug}` : '/novice';
+}
+
 export interface ParsedRouteResult {
   view: ViewMode;
   target?: PostDetailTarget;
@@ -274,6 +284,7 @@ export interface ParsedRouteResult {
   tag?: string;
   directorySlug?: string;
   weatherCitySlug?: string;
+  newsSourceSlug?: string;
   categorySlug?: string;
   subcategorySlug?: string;
   titleSlug?: string;
@@ -424,6 +435,17 @@ export function parseUrlPath(pathname: string, hash: string = '', search: string
     return {
       view: 'weather',
       weatherCitySlug: citySlug || undefined,
+      isPostDetail: false,
+      isAmp: isAmpRoute,
+    };
+  }
+
+  // Check RSS news source sub-page routes: /novice/:sourceSlug or /news/:sourceSlug
+  if (segments.length === 2 && ['novice', 'news'].includes(segments[0].toLowerCase())) {
+    const sourceSlug = slugify(segments[1].trim());
+    return {
+      view: 'news',
+      newsSourceSlug: sourceSlug || undefined,
       isPostDetail: false,
       isAmp: isAmpRoute,
     };

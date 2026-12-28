@@ -38,7 +38,7 @@ import { parseSearchQuery, SearchCategory } from './utils/searchUtils';
 import { updatePageSeo } from './utils/seoUtils';
 import { usePageSeo, useTagSeo, resolveTagSeoConfig, DEFAULT_PAGE_SEO } from './services/seoSettingsService';
 import { initAnalyticsNavigationTracker } from './utils/analyticsUtils';
-import { parseUrlPath, buildPostUrl, buildTagUrl, buildWeatherUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
+import { parseUrlPath, buildPostUrl, buildTagUrl, buildWeatherUrl, buildNewsUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
 import { openCookieSettingsModal } from './services/cookieConsentService';
 import { initEmbedCopyLinkDelegation } from './utils/embedUtils';
 
@@ -54,6 +54,7 @@ export default function App() {
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<AuthorProfileTarget | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('');
   const [selectedWeatherCitySlug, setSelectedWeatherCitySlug] = useState<string | undefined>(undefined);
+  const [selectedNewsSourceSlug, setSelectedNewsSourceSlug] = useState<string | undefined>(undefined);
   const [previousView, setPreviousView] = useState<ViewMode>('main');
   const [postDetailTitle, setPostDetailTitle] = useState<string>('');
   const [postDetailMeta, setPostDetailMeta] = useState<{
@@ -266,6 +267,7 @@ export default function App() {
         setSelectedPostTarget(null);
         setSelectedAuthorProfile(null);
         setSelectedTag('');
+        setSelectedNewsSourceSlug(undefined);
         setPostDetailMeta({});
         setPostDetailTitle('');
         setSelectedWeatherCitySlug(parsed.weatherCitySlug || undefined);
@@ -275,10 +277,25 @@ export default function App() {
         return;
       }
 
+      if (parsed.view === 'news') {
+        setSelectedPostTarget(null);
+        setSelectedAuthorProfile(null);
+        setSelectedTag('');
+        setSelectedWeatherCitySlug(undefined);
+        setPostDetailMeta({});
+        setPostDetailTitle('');
+        setSelectedNewsSourceSlug(parsed.newsSourceSlug || undefined);
+        setCurrentView('news');
+        scrollToPageTop();
+        scrollToSidebarsTop();
+        return;
+      }
+
       setSelectedPostTarget(null);
       setSelectedAuthorProfile(null);
       setSelectedTag('');
       setSelectedWeatherCitySlug(undefined);
+      setSelectedNewsSourceSlug(undefined);
       setPostDetailMeta({});
       setPostDetailTitle('');
       setCurrentView(parsed.view);
@@ -367,6 +384,11 @@ export default function App() {
 
     if (currentView === 'weather') {
       // WeatherPage manages /vreme and /vreme/:city SEO, GEO, AEO & JSON-LD
+      return;
+    }
+
+    if (currentView === 'news') {
+      // NewsFeed manages /novice and /novice/:source SEO & JSON-LD
       return;
     }
 
@@ -733,7 +755,16 @@ export default function App() {
     } else if (view === 'weather') {
       setSelectedPostTarget(null);
       setSelectedWeatherCitySlug(undefined);
+      setSelectedNewsSourceSlug(undefined);
       const cleanUrl = buildWeatherUrl();
+      if (window.location.pathname !== cleanUrl || window.location.search || window.location.hash) {
+        window.history.pushState(null, '', cleanUrl);
+      }
+    } else if (view === 'news') {
+      setSelectedPostTarget(null);
+      setSelectedWeatherCitySlug(undefined);
+      setSelectedNewsSourceSlug(undefined);
+      const cleanUrl = buildNewsUrl();
       if (window.location.pathname !== cleanUrl || window.location.search || window.location.hash) {
         window.history.pushState(null, '', cleanUrl);
       }
@@ -758,6 +789,8 @@ export default function App() {
   const handleHomeClick = () => {
     setSearchQuery('');
     setSelectedTag('');
+    setSelectedWeatherCitySlug(undefined);
+    setSelectedNewsSourceSlug(undefined);
     setSelectedAuthorProfile(null);
     setSelectedPostTarget(null);
     setPostDetailTitle('');
@@ -926,6 +959,7 @@ export default function App() {
               postUrl={postDetailMeta.cleanUrl}
               selectedAuthorProfile={selectedAuthorProfile}
               selectedTag={selectedTag}
+              selectedNewsSourceSlug={selectedNewsSourceSlug}
               searchQuery={searchQuery}
               onViewChange={handleViewChange}
               onHomeClick={handleHomeClick}
@@ -981,6 +1015,8 @@ export default function App() {
               <NewsFeed
                 onViewChange={handleViewChange}
                 searchQuery={searchQuery}
+                sourceSlug={selectedNewsSourceSlug}
+                onSelectSource={(slug) => navigateApp(buildNewsUrl(slug))}
                 onNavigatePost={handleNavigatePost}
                 onTagClick={handleTagClick}
               />

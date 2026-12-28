@@ -1,8 +1,12 @@
-import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl } from '../utils/urlUtils';
+import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl, buildNewsUrl } from '../utils/urlUtils';
 import {
   SLOVENIAN_WEATHER_CITIES,
   findWeatherCityBySlug,
 } from '../data/weatherCities';
+import {
+  RssNewsSourceInfo,
+  findRssSourceBySlug,
+} from '../data/rssNewsSources';
 import {
   AmpArticleData,
   generateAmpHtml,
@@ -248,6 +252,26 @@ export interface ServerWeatherSeoEntry {
   canonicalUrl?: string;
 }
 
+export interface ServerNewsSourceSeoEntry {
+  slug?: string;
+  sourceName?: string;
+  feedId?: string;
+  h1?: string;
+  h2?: string;
+  metaTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+}
+
+export interface ServerRssFeedEntry {
+  id: string;
+  url: string;
+  name: string;
+  active: boolean;
+}
+
 export interface ServerDirectoryCategoryEntry {
   id: string;
   name?: string;
@@ -260,6 +284,8 @@ export interface OgLookupDeps {
   pageSeoMap?: Record<string, ServerPageSeoEntry>;
   tagSeoMap?: Record<string, ServerTagSeoEntry>;
   weatherSeoMap?: Record<string, ServerWeatherSeoEntry>;
+  newsSourceSeoMap?: Record<string, ServerNewsSourceSeoEntry>;
+  rssFeeds?: ServerRssFeedEntry[];
   directoryCategories?: ServerDirectoryCategoryEntry[];
   getCollectionDocs: (colName: OgCollectionName) => Promise<CachedOgDoc[]>;
   rehydrateShardedDoc?: (
@@ -447,6 +473,87 @@ export function resolveServerWeatherSeo(
         region,
         matchedCity.inPhrase,
         matchedCity.forPhrase
+      ),
+    ogImage: custom?.ogImage?.trim() || template?.ogImage?.trim() || undefined,
+    canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
+  };
+}
+
+function applyServerNewsSourcePlaceholders(template: string, sourceName: string): string {
+  if (!template) return '';
+  return template.replace(/\{\{\s*source\s*\}\}|\{\s*source\s*\}/gi, sourceName);
+}
+
+export function resolveServerNewsSourceSeo(
+  sourceSlugOrEmpty: string,
+  pageSeoMap?: Record<string, ServerPageSeoEntry>,
+  newsSourceSeoMap?: Record<string, ServerNewsSourceSeoEntry>,
+  rssFeeds?: ServerRssFeedEntry[]
+): {
+  source?: RssNewsSourceInfo;
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+} {
+  const matchedSource = sourceSlugOrEmpty ? findRssSourceBySlug(sourceSlugOrEmpty, rssFeeds) : undefined;
+  if (!matchedSource) {
+    const base = pageSeoMap?.news;
+    return {
+      h1: base?.h1?.trim() || 'Aktualne novice v Sloveniji',
+      h2:
+        base?.h2?.trim() ||
+        'Sveže novice iz osrednjih slovenskih medijev in preverjenih RSS virov v živo po kategorijah',
+      metaTitle: base?.metaTitle?.trim() || 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko',
+      metaDescription:
+        base?.metaDescription?.trim() ||
+        'Zadnje novice iz osrednjih slovenskih medijev in RSS virov v živo. Preverite aktualna dogajanja v Sloveniji in po svetu na portalu Portalko.',
+      metaKeywords:
+        base?.metaKeywords?.trim() ||
+        'novice, novice v živo, RSS viri, Slovenija, svet, politika, gospodarstvo, šport, kultura',
+      ogImage: base?.ogImage?.trim() || undefined,
+      canonicalUrl: base?.canonicalUrl?.trim() || undefined,
+    };
+  }
+
+  const template = pageSeoMap?.['news-source'];
+  const custom = newsSourceSeoMap?.[matchedSource.slug];
+  const sourceName = (custom?.sourceName || matchedSource.name).trim();
+
+  return {
+    source: matchedSource,
+    h1:
+      custom?.h1?.trim() ||
+      applyServerNewsSourcePlaceholders(template?.h1?.trim() || 'Novice {{source}}', sourceName),
+    h2:
+      custom?.h2?.trim() ||
+      applyServerNewsSourcePlaceholders(
+        template?.h2?.trim() ||
+          'Najnovejše novice in aktualne objave iz vira {{source}} v živo na enem mestu.',
+        sourceName
+      ),
+    metaTitle:
+      custom?.metaTitle?.trim() ||
+      applyServerNewsSourcePlaceholders(
+        template?.metaTitle?.trim() || 'Novice {{source}} – Aktualne objave v živo | Portalko',
+        sourceName
+      ),
+    metaDescription:
+      custom?.metaDescription?.trim() ||
+      applyServerNewsSourcePlaceholders(
+        template?.metaDescription?.trim() ||
+          'Preberite najnovejše novice in prispevke iz vira {{source}} v živo na slovenskem portalu Portalko.',
+        sourceName
+      ),
+    metaKeywords:
+      custom?.metaKeywords?.trim() ||
+      applyServerNewsSourcePlaceholders(
+        template?.metaKeywords?.trim() ||
+          'novice {{source}}, {{source}}, RSS novice, aktualne novice, Slovenija, Portalko',
+        sourceName
       ),
     ogImage: custom?.ogImage?.trim() || template?.ogImage?.trim() || undefined,
     canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
@@ -1006,8 +1113,9 @@ export async function resolveOgMetadataFromLookup(
       !queryIdTarget &&
       !isShareProxyPath &&
       segments.length === 2 &&
-      section === 'novice' &&
-      ['slovenija', 'svet', 'gospodarstvo', 'sport', 'kultura', 'tehnologija'].includes(lastSegment.toLowerCase());
+      (section === 'novice' || section === 'news') &&
+      (['slovenija', 'svet', 'gospodarstvo', 'sport', 'kultura', 'tehnologija'].includes(lastSegment.toLowerCase()) ||
+        Boolean(findRssSourceBySlug(lastSegment, deps.rssFeeds)));
 
     if (
       !isKnownListingTwoSeg &&
@@ -1328,6 +1436,26 @@ export async function resolveOgMetadataFromLookup(
         if (normalizedWeatherImg) {
           resolvedImage = normalizedWeatherImg;
           isFeaturedImage = !isDummyOrFallbackOgImage(normalizedWeatherImg);
+        }
+      }
+    } else if (section === 'novice' || section === 'news') {
+      const resolvedNewsSource = resolveServerNewsSourceSeo(
+        lastSegment,
+        deps.pageSeoMap,
+        deps.newsSourceSeoMap,
+        deps.rssFeeds
+      );
+      title = cleanServerHtmlText(resolvedNewsSource.metaTitle, 140);
+      description = cleanServerHtmlText(resolvedNewsSource.metaDescription, 220);
+      keywords = cleanServerHtmlText(resolvedNewsSource.metaKeywords, 260);
+      resolvedCanonical =
+        resolvedNewsSource.canonicalUrl ||
+        `${origin}${buildNewsUrl(resolvedNewsSource.source?.slug)}`;
+      if (resolvedNewsSource.ogImage) {
+        const normalizedNewsImg = normalizeHttpOrOriginImageUrl(resolvedNewsSource.ogImage, origin);
+        if (normalizedNewsImg) {
+          resolvedImage = normalizedNewsImg;
+          isFeaturedImage = !isDummyOrFallbackOgImage(normalizedNewsImg);
         }
       }
     } else if (section === 'oznaka' || section === 'oznake' || section === 'tag' || section === 'tags') {
@@ -1772,8 +1900,9 @@ export async function resolveAmpPageHtmlFromLookup(
       !queryIdTarget &&
       !isShareProxyPath &&
       segments.length === 2 &&
-      section === 'novice' &&
-      ['slovenija', 'svet', 'gospodarstvo', 'sport', 'kultura', 'tehnologija'].includes(lastSegment.toLowerCase());
+      (section === 'novice' || section === 'news') &&
+      (['slovenija', 'svet', 'gospodarstvo', 'sport', 'kultura', 'tehnologija'].includes(lastSegment.toLowerCase()) ||
+        Boolean(findRssSourceBySlug(lastSegment, deps.rssFeeds)));
 
     if (
       !isKnownListingTwoSeg &&

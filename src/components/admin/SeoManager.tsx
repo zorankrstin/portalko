@@ -25,6 +25,7 @@ import {
   RefreshCw,
   CloudSun,
   MapPin,
+  Rss,
 } from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -32,19 +33,24 @@ import {
   usePageSeo,
   useTagSeo,
   useWeatherCitySeo,
+  useNewsSourceSeo,
   PageSeoConfig,
   TagSeoConfig,
   WeatherCitySeoConfig,
+  NewsSourceSeoConfig,
   DEFAULT_PAGE_SEO,
   resolveTagSeoConfig,
   resolveWeatherCitySeoConfig,
+  resolveNewsSourceSeoConfig,
 } from '../../services/seoSettingsService';
 import { SLOVENIAN_WEATHER_CITIES } from '../../data/weatherCities';
+import { normalizeRssNewsSources, RssNewsSourceInfo } from '../../data/rssNewsSources';
+import { getAdminRssFeeds } from '../../services/rssService';
 import { useAuth } from '../../contexts/AuthContext';
 import { logAdminActivity } from '../../services/activityLogService';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { parseTags } from '../../utils/tagUtils';
-import { slugify, buildTagUrl, buildWeatherUrl } from '../../utils/urlUtils';
+import { slugify, buildTagUrl, buildWeatherUrl, buildNewsUrl } from '../../utils/urlUtils';
 
 interface SeoManagerProps {
   currentUserId?: string;
@@ -67,10 +73,16 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     saveWeatherSeo,
     deleteWeatherSeo,
   } = useWeatherCitySeo();
+  const {
+    newsSourceSeoMap,
+    loading: newsSourcesLoading,
+    saveNewsSourceSeo,
+    deleteNewsSourceSeo,
+  } = useNewsSourceSeo();
 
   const isAuthorized = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
-  const [editorMode, setEditorMode] = useState<'pages' | 'tags' | 'weather'>('pages');
+  const [editorMode, setEditorMode] = useState<'pages' | 'tags' | 'weather' | 'newsSources'>('pages');
 
   // --- Page SEO State ---
   const pageKeys = Object.keys(DEFAULT_PAGE_SEO);
@@ -107,6 +119,33 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     resolveWeatherCitySeoConfig(SLOVENIAN_WEATHER_CITIES[0], seoMap, weatherSeoMap)
   );
   const [confirmDeleteWeatherOpen, setConfirmDeleteWeatherOpen] = useState(false);
+
+  // --- Per-RSS-News-Source SEO State ---
+  const [rssSourcesList, setRssSourcesList] = useState<RssNewsSourceInfo[]>(() =>
+    normalizeRssNewsSources(getAdminRssFeeds())
+  );
+  const [newsSourceSearchQuery, setNewsSourceSearchQuery] = useState('');
+  const [selectedNewsSourceSlug, setSelectedNewsSourceSlug] = useState<string>(
+    () => normalizeRssNewsSources(getAdminRssFeeds())[0].slug
+  );
+  const selectedNewsSource = useMemo(
+    () =>
+      rssSourcesList.find((s) => s.slug === selectedNewsSourceSlug) ||
+      rssSourcesList[0],
+    [rssSourcesList, selectedNewsSourceSlug]
+  );
+  const [newsSourceFormState, setNewsSourceFormState] = useState<NewsSourceSeoConfig>(() =>
+    resolveNewsSourceSeoConfig(normalizeRssNewsSources(getAdminRssFeeds())[0], seoMap, newsSourceSeoMap)
+  );
+  const [confirmDeleteNewsSourceOpen, setConfirmDeleteNewsSourceOpen] = useState(false);
+
+  useEffect(() => {
+    const syncFeeds = () => {
+      setRssSourcesList(normalizeRssNewsSources(getAdminRssFeeds()));
+    };
+    window.addEventListener('rss_feeds_updated', syncFeeds);
+    return () => window.removeEventListener('rss_feeds_updated', syncFeeds);
+  }, []);
 
   // Sync page form state when selected page or seoMap changes
   useEffect(() => {
@@ -234,6 +273,14 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     setFeedback(null);
   }, [selectedWeatherCity, seoMap, weatherSeoMap]);
 
+  // Keep newsSourceFormState synced with selectedNewsSource, template, and overrides
+  useEffect(() => {
+    if (!selectedNewsSource) return;
+    const resolved = resolveNewsSourceSeoConfig(selectedNewsSource, seoMap, newsSourceSeoMap);
+    setNewsSourceFormState({ ...resolved });
+    setFeedback(null);
+  }, [selectedNewsSource, seoMap, newsSourceSeoMap]);
+
   const filteredWeatherCities = useMemo(() => {
     const q = weatherSearchQuery.trim().toLowerCase();
     if (!q) return SLOVENIAN_WEATHER_CITIES;
@@ -244,6 +291,17 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         c.slug.includes(slugify(q) || q)
     );
   }, [weatherSearchQuery]);
+
+  const filteredNewsSources = useMemo(() => {
+    const q = newsSourceSearchQuery.trim().toLowerCase();
+    if (!q) return rssSourcesList;
+    return rssSourcesList.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.slug.includes(slugify(q) || q) ||
+        s.url.toLowerCase().includes(q)
+    );
+  }, [rssSourcesList, newsSourceSearchQuery]);
 
   const handleChange = (field: keyof PageSeoConfig, value: string) => {
     setFormState((prev) => ({
@@ -261,6 +319,13 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
 
   const handleWeatherFieldChange = (field: keyof WeatherCitySeoConfig, value: string) => {
     setWeatherFormState((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleNewsSourceFieldChange = (field: keyof NewsSourceSeoConfig, value: string) => {
+    setNewsSourceFormState((prev) => ({
       ...prev,
       [field]: value,
     }));
@@ -535,12 +600,103 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     }
   };
 
+  const handleSaveNewsSourceSeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthorized) {
+      setFeedback({
+        type: 'error',
+        message: 'Za urejanje SEO nastavitev RSS virov morate imeti vlogo superadmin ali admin.',
+      });
+      return;
+    }
+    if (!selectedNewsSource) return;
+
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      const saved = await saveNewsSourceSeo(
+        selectedNewsSource,
+        newsSourceFormState,
+        currentUser?.email || currentUser?.name
+      );
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-news-source-${saved.slug}`,
+        targetTitle: `SEO novice: ${saved.sourceName}`,
+        details: `Posodobljene SEO nastavitve za RSS vir novic ${saved.sourceName} (/novice/${saved.slug}).`,
+        metadata: {
+          sourceSlug: saved.slug,
+          sourceName: saved.sourceName,
+          h1: saved.h1,
+          metaTitle: saved.metaTitle,
+        },
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `SEO nastavitve za RSS vir novic (${saved.sourceName}) so bile uspešno shranjene.`,
+      });
+      setTimeout(() => setFeedback(null), 4500);
+    } catch (err: any) {
+      console.error('Napaka pri shranjevanju SEO za RSS vir novic:', err);
+      setFeedback({
+        type: 'error',
+        message: 'Prišlo je do napake pri shranjevanju SEO nastavitev za RSS vir. Poskusite znova.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteNewsSourceSeo = async () => {
+    if (!isAuthorized || !selectedNewsSource) return;
+    setIsSaving(true);
+    try {
+      await deleteNewsSourceSeo(selectedNewsSource.slug, currentUser?.email || currentUser?.name);
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-news-source-${selectedNewsSource.slug}`,
+        targetTitle: `Ponastavitev SEO novice: ${selectedNewsSource.name}`,
+        details: `Odstranjena prilagoditev SEO za /novice/${selectedNewsSource.slug} (vrnjeno na globalno predlogo RSS virov).`,
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `Prilagoditev za ${selectedNewsSource.name} je odstranjena. Stran zdaj uporablja privzeto predlogo RSS virov.`,
+      });
+      setTimeout(() => setFeedback(null), 4000);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Napaka pri odstranjevanju prilagoditve za RSS vir.',
+      });
+    } finally {
+      setIsSaving(false);
+      setConfirmDeleteNewsSourceOpen(false);
+    }
+  };
+
   const getPageIcon = (id: string) => {
     switch (id) {
       case 'main':
         return <Globe className="w-4 h-4 text-primary" />;
       case 'news':
         return <FileText className="w-4 h-4 text-primary" />;
+      case 'news-source':
+        return <Rss className="w-4 h-4 text-primary" />;
       case 'weather':
         return <CloudSun className="w-4 h-4 text-primary" />;
       case 'weather-city':
@@ -569,28 +725,35 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
       ? formState
       : editorMode === 'weather'
         ? weatherFormState
-        : tagFormState;
+        : editorMode === 'newsSources'
+          ? newsSourceFormState
+          : tagFormState;
   const activePreviewPath =
     editorMode === 'pages'
       ? formState.path || '/'
       : editorMode === 'weather'
         ? buildWeatherUrl(selectedWeatherCity.slug)
-        : selectedTagSlug
-          ? buildTagUrl(selectedTagSlug)
-          : '/oznaka';
+        : editorMode === 'newsSources'
+          ? buildNewsUrl(selectedNewsSource?.slug)
+          : selectedTagSlug
+            ? buildTagUrl(selectedTagSlug)
+            : '/oznaka';
   const activePreviewLabel =
     editorMode === 'pages'
       ? formState.pageName
       : editorMode === 'weather'
         ? `Vreme ${selectedWeatherCity.name}`
-        : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
+        : editorMode === 'newsSources'
+          ? `Novice ${selectedNewsSource?.name || ''}`
+          : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
 
   const titleLength = (activePreviewState.metaTitle || '').length;
   const descLength = (activePreviewState.metaDescription || '').length;
   const customTagOverridesCount = Object.keys(tagSeoMap || {}).length;
   const customWeatherOverridesCount = Object.keys(weatherSeoMap || {}).length;
+  const customNewsSourceOverridesCount = Object.keys(newsSourceSeoMap || {}).length;
 
-  if (pagesLoading || tagsLoading || weatherLoading) {
+  if (pagesLoading || tagsLoading || weatherLoading || newsSourcesLoading) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-outline gap-3">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -702,6 +865,29 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
             {customWeatherOverridesCount} prilagojenih
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditorMode('newsSources');
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+            editorMode === 'newsSources'
+              ? 'bg-primary text-on-primary border-primary shadow-xs'
+              : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+          }`}
+        >
+          <Rss className="w-4 h-4" />
+          <span>RSS novice po virih (/novice/...)</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+              editorMode === 'newsSources' ? 'bg-white/20 text-on-primary' : 'bg-primary/10 text-primary'
+            }`}
+          >
+            {customNewsSourceOverridesCount} prilagojenih
+          </span>
+        </button>
       </div>
 
       {feedback && (
@@ -796,6 +982,61 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                 >
                   <MapPin className={`w-3 h-3 shrink-0 ${isSelected ? 'text-on-primary' : 'text-primary'}`} />
                   <span>{city.name}</span>
+                  {hasCustomSeo && !isSelected && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Prilagojen SEO" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : editorMode === 'newsSources' ? (
+        /* RSS News Sources Selector Bar */
+        <div className="flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-lowest border border-surface-container/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Rss className="w-4 h-4 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface">
+                Izberite RSS vir novic (/novice/...) za SEO urejanje
+              </span>
+            </div>
+            <span className="text-xs text-outline">
+              {rssSourcesList.length} virov
+            </span>
+          </div>
+
+          <div className="relative max-w-md">
+            <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              aria-label="Iskanje RSS vira novic"
+              value={newsSourceSearchQuery}
+              onChange={(e) => setNewsSourceSearchQuery(e.target.value)}
+              placeholder="Išči RSS vir (npr. RTV Slovenija, 24ur, Delo)..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 max-h-60 overflow-y-auto pt-1">
+            {filteredNewsSources.map((src) => {
+              const isSelected = selectedNewsSource?.slug === src.slug;
+              const hasCustomSeo = Boolean(newsSourceSeoMap?.[src.slug]);
+              return (
+                <button
+                  key={src.slug}
+                  type="button"
+                  onClick={() => setSelectedNewsSourceSlug(src.slug)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-primary text-on-primary border-primary shadow-xs'
+                      : hasCustomSeo
+                        ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20'
+                        : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+                  }`}
+                >
+                  <Rss className={`w-3 h-3 shrink-0 ${isSelected ? 'text-on-primary' : 'text-primary'}`} />
+                  <span>{src.name}</span>
+                  <span className="text-[10px] opacity-70 font-mono">/novice/{src.slug}</span>
                   {hasCustomSeo && !isSelected && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Prilagojen SEO" />
                   )}
@@ -953,6 +1194,16 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
                 <code className="font-mono font-bold text-primary">{'{{region}}'}</code> (npr. Osrednjeslovenska). Za
                 posamezen kraj lahko nastavitve prilagodite v zavihku{' '}
                 <span className="font-semibold text-on-surface">Vreme po krajih</span>.
+              </div>
+            )}
+
+            {selectedPageId === 'news-source' && (
+              <div className="p-3 rounded-xl bg-primary/8 border border-primary/20 text-xs text-on-surface-variant leading-relaxed">
+                Uporabite oznako{' '}
+                <code className="font-mono font-bold text-primary">{'{{source}}'}</code> (npr. RTV Slovenija) v poljih
+                H1, H2, Meta naslovu, Meta opisu ali Ključnih besedah — sistem jo samodejno zamenja z imenom vira, razen
+                če za posamezen vir določite lasten SEO v zavihku{' '}
+                <span className="font-semibold text-on-surface">RSS novice po virih</span>.
               </div>
             )}
 
@@ -1349,6 +1600,224 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
               </button>
             </div>
           </form>
+        ) : editorMode === 'newsSources' && selectedNewsSource ? (
+          <form
+            onSubmit={handleSaveNewsSourceSeo}
+            className="lg:col-span-7 flex flex-col gap-5 bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs"
+          >
+            <div className="flex items-center justify-between border-b border-surface-container-low pb-3 gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-on-surface text-base">
+                  SEO za RSS vir: <span className="text-primary">{selectedNewsSource.name}</span>
+                </span>
+                <span className="text-xs font-mono text-outline bg-surface-container px-2 py-0.5 rounded">
+                  {buildNewsUrl(selectedNewsSource.slug)}
+                </span>
+                {Boolean(newsSourceSeoMap?.[selectedNewsSource.slug]) ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                    Prilagojen SEO
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-outline">
+                    Uporablja predlogo RSS virov
+                  </span>
+                )}
+              </div>
+
+              {Boolean(newsSourceSeoMap?.[selectedNewsSource.slug]) && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteNewsSourceOpen(true)}
+                  disabled={isSaving}
+                  className="text-xs text-outline hover:text-error flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Odstrani prilagoditev in uporabi globalno predlogo RSS virov"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Odstrani prilagoditev</span>
+                </button>
+              )}
+            </div>
+
+            {/* News Source H1 */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="news-source-seo-h1" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Glavni naslov (H1)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h1&gt; na vrhu strani vira</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(newsSourceFormState.h1 || '').length} znakov</span>
+              </div>
+              <input
+                id="news-source-seo-h1"
+                type="text"
+                value={newsSourceFormState.h1 || ''}
+                onChange={(e) => handleNewsSourceFieldChange('h1', e.target.value)}
+                placeholder={`Novice ${selectedNewsSource.name}`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* News Source H2 */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="news-source-seo-h2" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Podnaslov (H2)</span>
+                  <span className="text-[11px] font-normal text-outline">| &lt;h2&gt; pod H1</span>
+                </label>
+                <span className="text-[11px] text-outline font-mono">{(newsSourceFormState.h2 || '').length} znakov</span>
+              </div>
+              <textarea
+                id="news-source-seo-h2"
+                rows={2}
+                value={newsSourceFormState.h2 || ''}
+                onChange={(e) => handleNewsSourceFieldChange('h2', e.target.value)}
+                placeholder={`Opisni podnaslov za novice iz vira ${selectedNewsSource.name}...`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+            </div>
+
+            {/* News Source Meta Title */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="news-source-seo-title" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta naslov (Title Tag)</span>
+                  <span className="text-[11px] font-normal text-outline">| V zavihku in Googlu</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    titleLength >= 45 && titleLength <= 65
+                      ? 'text-emerald-600 font-bold'
+                      : titleLength > 65
+                        ? 'text-amber-600'
+                        : 'text-outline'
+                  }`}
+                >
+                  {titleLength} / 60 znakov
+                </span>
+              </div>
+              <input
+                id="news-source-seo-title"
+                type="text"
+                value={newsSourceFormState.metaTitle || ''}
+                onChange={(e) => handleNewsSourceFieldChange('metaTitle', e.target.value)}
+                placeholder={`Novice ${selectedNewsSource.name} | Portalko`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                required
+              />
+            </div>
+
+            {/* News Source Meta Description */}
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="news-source-seo-desc" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                  <span>Meta opis (Meta Description)</span>
+                  <span className="text-[11px] font-normal text-outline">| Izvleček za iskalnike</span>
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'text-emerald-600 font-bold'
+                      : descLength > 160
+                        ? 'text-error'
+                        : 'text-amber-600'
+                  }`}
+                >
+                  {descLength} / 160 znakov
+                </span>
+              </div>
+              <textarea
+                id="news-source-seo-desc"
+                rows={3}
+                value={newsSourceFormState.metaDescription || ''}
+                onChange={(e) => handleNewsSourceFieldChange('metaDescription', e.target.value)}
+                placeholder={`Opis strani novic za vir ${selectedNewsSource.name} med 120 in 160 znaki...`}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                required
+              />
+              <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden mt-0.5">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    descLength >= 120 && descLength <= 160
+                      ? 'bg-emerald-500'
+                      : descLength > 160
+                        ? 'bg-error'
+                        : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${Math.min(100, (descLength / 160) * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* News Source Keywords */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="news-source-seo-keywords" className="text-xs font-bold text-on-surface">
+                Ključne besede (Keywords)
+              </label>
+              <input
+                id="news-source-seo-keywords"
+                type="text"
+                value={newsSourceFormState.metaKeywords || ''}
+                onChange={(e) => handleNewsSourceFieldChange('metaKeywords', e.target.value)}
+                placeholder={`novice ${selectedNewsSource.name}, ${selectedNewsSource.name}, RSS novice...`}
+                className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+              />
+            </div>
+
+            {/* News Source OG Image & Optional Canonical */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="news-source-seo-image" className="text-xs font-bold text-on-surface">
+                  Slika za družbena omrežja (OG Image URL)
+                </label>
+                <input
+                  id="news-source-seo-image"
+                  type="text"
+                  value={newsSourceFormState.ogImage || ''}
+                  onChange={(e) => handleNewsSourceFieldChange('ogImage', e.target.value)}
+                  placeholder="/favicon.png ali https://..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="news-source-seo-canonical" className="text-xs font-bold text-on-surface">
+                  Kanonični URL (neobvezno)
+                </label>
+                <input
+                  id="news-source-seo-canonical"
+                  type="text"
+                  value={newsSourceFormState.canonicalUrl || ''}
+                  onChange={(e) => handleNewsSourceFieldChange('canonicalUrl', e.target.value)}
+                  placeholder={`https://portalko.net${buildNewsUrl(selectedNewsSource.slug)}`}
+                  className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-between border-t border-surface-container-low gap-3">
+              <span className="text-xs text-outline">
+                Prilagoditev velja takoj na portalu in v SSR predogledih.
+              </span>
+              <button
+                type="submit"
+                disabled={isSaving || !isAuthorized}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Shranjujem...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Shrani SEO za {selectedNewsSource.name}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         ) : !selectedTagSlug ? (
           <div className="lg:col-span-7 bg-surface-container-lowest p-8 rounded-2xl border border-surface-container/60 flex flex-col items-center justify-center text-center gap-2 text-outline">
             <Hash className="w-8 h-8 text-primary/60" />
@@ -1738,6 +2207,19 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         onConfirm={handleConfirmDeleteWeatherSeo}
         title={`Odstrani prilagoditev za ${selectedWeatherCity.name}?`}
         message={`Prilagojene SEO nastavitve za stran /vreme/${selectedWeatherCity.slug} bodo odstranjene in stran bo ponovno uporabljala globalno predlogo krajev.`}
+        confirmLabel="Odstrani prilagoditev"
+        cancelLabel="Prekliči"
+        variant="warning"
+        isLoading={isSaving}
+      />
+
+      {/* Confirmation Modal for Deleting Per-RSS-Source Override */}
+      <ConfirmationModal
+        isOpen={confirmDeleteNewsSourceOpen}
+        onClose={() => setConfirmDeleteNewsSourceOpen(false)}
+        onConfirm={handleConfirmDeleteNewsSourceSeo}
+        title={`Odstrani prilagoditev za ${selectedNewsSource?.name || 'RSS vir'}?`}
+        message={`Prilagojene SEO nastavitve za stran /novice/${selectedNewsSource?.slug || ''} bodo odstranjene in stran bo ponovno uporabljala globalno predlogo RSS virov.`}
         confirmLabel="Odstrani prilagoditev"
         cancelLabel="Prekliči"
         variant="warning"

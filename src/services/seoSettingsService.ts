@@ -53,9 +53,25 @@ export interface WeatherCitySeoConfig {
   updatedBy?: string;
 }
 
+export interface NewsSourceSeoConfig {
+  slug: string;
+  sourceName: string;
+  feedId?: string;
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export type PageSeoMap = Record<string, PageSeoConfig>;
 export type TagSeoMap = Record<string, TagSeoConfig>;
 export type WeatherCitySeoMap = Record<string, WeatherCitySeoConfig>;
+export type NewsSourceSeoMap = Record<string, NewsSourceSeoConfig>;
 
 export const DEFAULT_PAGE_SEO: PageSeoMap = {
   main: {
@@ -78,6 +94,17 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
     metaTitle: 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko',
     metaDescription: 'Zadnje novice iz osrednjih slovenskih medijev in RSS virov v živo. Preverite aktualna dogajanja v Sloveniji in po svetu na portalu Portalko.',
     metaKeywords: 'novice, novice v živo, RSS viri, Slovenija, svet, politika, gospodarstvo, šport, kultura',
+    ogImage: '/favicon.png',
+  },
+  'news-source': {
+    pageId: 'news-source',
+    path: '/novice/rtv-slovenija',
+    pageName: 'Predloga za RSS vire (/novice/...)',
+    h1: 'Novice {{source}}',
+    h2: 'Najnovejše novice in aktualne objave iz vira {{source}} v živo na enem mestu.',
+    metaTitle: 'Novice {{source}} – Aktualne objave v živo | Portalko',
+    metaDescription: 'Preberite najnovejše novice in prispevke iz vira {{source}} v živo na slovenskem portalu Portalko.',
+    metaKeywords: 'novice {{source}}, {{source}}, RSS novice, aktualne novice, Slovenija, Portalko',
     ogImage: '/favicon.png',
   },
   weather: {
@@ -239,6 +266,7 @@ export const DEFAULT_PAGE_SEO: PageSeoMap = {
 const LOCAL_STORAGE_KEY = 'portalko_page_seo_cache';
 const TAG_LOCAL_STORAGE_KEY = 'portalko_tag_seo_cache';
 const WEATHER_LOCAL_STORAGE_KEY = 'portalko_weather_seo_cache';
+const NEWS_SOURCES_LOCAL_STORAGE_KEY = 'portalko_news_source_seo_cache';
 
 // In-memory cache for synchronous reads
 let cachedPageSeo: PageSeoMap = (() => {
@@ -277,6 +305,23 @@ let cachedWeatherSeo: WeatherCitySeoMap = (() => {
   try {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem(WEATHER_LOCAL_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return {};
+})();
+
+let cachedNewsSourceSeo: NewsSourceSeoMap = (() => {
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem(NEWS_SOURCES_LOCAL_STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed && typeof parsed === 'object') {
@@ -443,8 +488,70 @@ export function resolveWeatherCitySeoConfig(
   };
 }
 
+function applyNewsSourcePlaceholders(template: string, sourceName: string): string {
+  if (!template) return '';
+  return template.replace(/\{\{\s*source\s*\}\}|\{\s*source\s*\}/gi, sourceName);
+}
+
+/**
+ * Resolves effective SEO metadata for a specific RSS news source page (/novice/:sourceSlug),
+ * merging per-source overrides (`settings/seo -> newsSources.<slug>`) over the global
+ * `news-source` template (`settings/seo -> pages['news-source']`).
+ */
+export function resolveNewsSourceSeoConfig(
+  source: { slug: string; name: string; id?: string },
+  pageSeoMap?: PageSeoMap,
+  newsSourceSeoMap?: NewsSourceSeoMap
+): NewsSourceSeoConfig & { isCustomOverride: boolean } {
+  const sourceSlug = slugify(source.slug || source.name || source.id || '');
+  const template =
+    pageSeoMap?.['news-source'] || cachedPageSeo['news-source'] || DEFAULT_PAGE_SEO['news-source'];
+  const activeMap = newsSourceSeoMap || cachedNewsSourceSeo;
+  const custom = sourceSlug ? activeMap?.[sourceSlug] : undefined;
+  const sourceName = (custom?.sourceName || source.name).trim();
+
+  const defaultH1 = applyNewsSourcePlaceholders(template.h1 || 'Novice {{source}}', sourceName);
+  const defaultH2 = applyNewsSourcePlaceholders(
+    template.h2 || 'Najnovejše novice in aktualne objave iz vira {{source}} v živo na enem mestu.',
+    sourceName
+  );
+  const defaultMetaTitle = applyNewsSourcePlaceholders(
+    template.metaTitle || 'Novice {{source}} – Aktualne objave v živo | Portalko',
+    sourceName
+  );
+  const defaultMetaDesc = applyNewsSourcePlaceholders(
+    template.metaDescription || 'Preberite najnovejše novice in prispevke iz vira {{source}} v živo na slovenskem portalu Portalko.',
+    sourceName
+  );
+  const defaultKeywords = applyNewsSourcePlaceholders(
+    template.metaKeywords || 'novice {{source}}, {{source}}, RSS novice, Slovenija, Portalko',
+    sourceName
+  );
+
+  return {
+    slug: sourceSlug,
+    sourceName,
+    feedId: custom?.feedId || source.id,
+    h1: custom?.h1?.trim() ? custom.h1.trim() : defaultH1,
+    h2: custom?.h2?.trim() ? custom.h2.trim() : defaultH2,
+    metaTitle: custom?.metaTitle?.trim() ? custom.metaTitle.trim() : defaultMetaTitle,
+    metaDescription: custom?.metaDescription?.trim() ? custom.metaDescription.trim() : defaultMetaDesc,
+    metaKeywords: custom?.metaKeywords?.trim() ? custom.metaKeywords.trim() : defaultKeywords,
+    ogImage: custom?.ogImage?.trim() || template.ogImage || '/favicon.png',
+    canonicalUrl: custom?.canonicalUrl?.trim() || undefined,
+    updatedAt: custom?.updatedAt,
+    updatedBy: custom?.updatedBy,
+    isCustomOverride: Boolean(custom),
+  };
+}
+
 // Shared Firestore listener across all components to avoid duplicate onSnapshot subscriptions
-type SeoSnapshotPayload = { pages: PageSeoMap; tags: TagSeoMap; weather: WeatherCitySeoMap };
+type SeoSnapshotPayload = {
+  pages: PageSeoMap;
+  tags: TagSeoMap;
+  weather: WeatherCitySeoMap;
+  newsSources: NewsSourceSeoMap;
+};
 const seoListeners = new Set<(payload: SeoSnapshotPayload) => void>();
 let sharedSeoUnsub: (() => void) | null = null;
 
@@ -453,6 +560,7 @@ function notifySeoListeners() {
     pages: cachedPageSeo,
     tags: cachedTagSeo,
     weather: cachedWeatherSeo,
+    newsSources: cachedNewsSourceSeo,
   };
   seoListeners.forEach((cb) => cb(payload));
 }
@@ -469,6 +577,8 @@ function ensureSharedSeoSubscription() {
           const remoteTags: TagSeoMap = data?.tags && typeof data.tags === 'object' ? data.tags : {};
           const remoteWeather: WeatherCitySeoMap =
             data?.weather && typeof data.weather === 'object' ? data.weather : {};
+          const remoteNewsSources: NewsSourceSeoMap =
+            data?.newsSources && typeof data.newsSources === 'object' ? data.newsSources : {};
 
           const mergedPages: PageSeoMap = {};
           Object.keys(DEFAULT_PAGE_SEO).forEach((key) => {
@@ -481,12 +591,14 @@ function ensureSharedSeoSubscription() {
           cachedPageSeo = mergedPages;
           cachedTagSeo = remoteTags;
           cachedWeatherSeo = remoteWeather;
+          cachedNewsSourceSeo = remoteNewsSources;
 
           try {
             if (typeof window !== 'undefined') {
               localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedPages));
               localStorage.setItem(TAG_LOCAL_STORAGE_KEY, JSON.stringify(remoteTags));
               localStorage.setItem(WEATHER_LOCAL_STORAGE_KEY, JSON.stringify(remoteWeather));
+              localStorage.setItem(NEWS_SOURCES_LOCAL_STORAGE_KEY, JSON.stringify(remoteNewsSources));
             }
           } catch {}
 
@@ -918,5 +1030,161 @@ export function useWeatherCitySeo() {
     loading,
     saveWeatherSeo: saveWeatherCitySeoConfig,
     deleteWeatherSeo: deleteWeatherCitySeoConfig,
+  };
+}
+
+/**
+ * Real-time listener for per-source RSS news SEO overrides (/novice/:sourceSlug).
+ */
+export function subscribeToNewsSourceSeoSettings(
+  callback: (newsSourceMap: NewsSourceSeoMap) => void
+): () => void {
+  const wrapper = (payload: SeoSnapshotPayload) => callback(payload.newsSources);
+  seoListeners.add(wrapper);
+  ensureSharedSeoSubscription();
+  callback(cachedNewsSourceSeo);
+
+  return () => {
+    seoListeners.delete(wrapper);
+    if (seoListeners.size === 0 && sharedSeoUnsub) {
+      sharedSeoUnsub();
+      sharedSeoUnsub = null;
+    }
+  };
+}
+
+/**
+ * Saves custom SEO settings for a specific RSS news source page (/novice/:sourceSlug) into Firestore settings/seo.
+ */
+export async function saveNewsSourceSeoConfig(
+  source: { slug: string; name: string; id?: string },
+  config: Partial<NewsSourceSeoConfig>,
+  userEmail?: string
+): Promise<NewsSourceSeoConfig> {
+  const sourceSlug = slugify(source.slug || source.name || source.id || '');
+  if (!sourceSlug) {
+    throw new Error('Neveljaven RSS vir za shranjevanje SEO nastavitev.');
+  }
+
+  const base = resolveNewsSourceSeoConfig(source, cachedPageSeo, cachedNewsSourceSeo);
+  const updated: NewsSourceSeoConfig = {
+    slug: sourceSlug,
+    sourceName: (config.sourceName ?? base.sourceName ?? source.name).trim(),
+    ...(source.id || config.feedId ? { feedId: config.feedId || source.id } : {}),
+    h1: (config.h1 ?? base.h1).trim(),
+    h2: (config.h2 ?? base.h2).trim(),
+    metaTitle: (config.metaTitle ?? base.metaTitle).trim(),
+    metaDescription: (config.metaDescription ?? base.metaDescription).trim(),
+    metaKeywords: (config.metaKeywords ?? base.metaKeywords ?? '').trim(),
+    ogImage: (config.ogImage ?? base.ogImage ?? '/favicon.png').trim() || '/favicon.png',
+    ...(config.canonicalUrl?.trim() ? { canonicalUrl: config.canonicalUrl.trim() } : {}),
+    updatedAt: new Date().toISOString(),
+    updatedBy: userEmail || 'Administrator',
+  };
+
+  const newMap: NewsSourceSeoMap = {
+    ...cachedNewsSourceSeo,
+    [sourceSlug]: updated,
+  };
+
+  cachedNewsSourceSeo = newMap;
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(NEWS_SOURCES_LOCAL_STORAGE_KEY, JSON.stringify(newMap));
+    }
+  } catch {}
+  notifySeoListeners();
+
+  try {
+    await setDoc(
+      SEO_DOC_REF(),
+      {
+        newsSources: newMap,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userEmail || 'Administrator',
+      },
+      { merge: true }
+    );
+    return updated;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
+    throw error;
+  }
+}
+
+/**
+ * Deletes a custom per-source RSS news SEO override so the page falls back to the news-source template.
+ */
+export async function deleteNewsSourceSeoConfig(
+  sourceSlugOrName: string,
+  userEmail?: string
+): Promise<void> {
+  const sourceSlug = slugify(sourceSlugOrName);
+  if (!sourceSlug) return;
+
+  const newMap: NewsSourceSeoMap = { ...cachedNewsSourceSeo };
+  delete newMap[sourceSlug];
+  cachedNewsSourceSeo = newMap;
+
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(NEWS_SOURCES_LOCAL_STORAGE_KEY, JSON.stringify(newMap));
+    }
+  } catch {}
+  notifySeoListeners();
+
+  try {
+    await updateDoc(SEO_DOC_REF(), {
+      [`newsSources.${sourceSlug}`]: deleteField(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: userEmail || 'Administrator',
+    });
+  } catch {
+    try {
+      await setDoc(
+        SEO_DOC_REF(),
+        {
+          newsSources: newMap,
+          updatedAt: new Date().toISOString(),
+          updatedBy: userEmail || 'Administrator',
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'settings/seo');
+      throw error;
+    }
+  }
+}
+
+/**
+ * React hook to access and manage per-source RSS news (/novice/:sourceSlug) SEO settings.
+ */
+export function useNewsSourceSeo() {
+  const [seoMap, setSeoMap] = useState<PageSeoMap>(cachedPageSeo);
+  const [newsSourceSeoMap, setNewsSourceSeoMap] = useState<NewsSourceSeoMap>(cachedNewsSourceSeo);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubPages = subscribeToPageSeoSettings((pages) => {
+      setSeoMap(pages);
+      setLoading(false);
+    });
+    const unsubNewsSources = subscribeToNewsSourceSeoSettings((map) => {
+      setNewsSourceSeoMap(map);
+      setLoading(false);
+    });
+    return () => {
+      unsubPages();
+      unsubNewsSources();
+    };
+  }, []);
+
+  return {
+    seoMap,
+    newsSourceSeoMap,
+    loading,
+    saveNewsSourceSeo: saveNewsSourceSeoConfig,
+    deleteNewsSourceSeo: deleteNewsSourceSeoConfig,
   };
 }

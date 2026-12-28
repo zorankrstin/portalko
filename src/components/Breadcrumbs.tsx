@@ -21,7 +21,9 @@ import {
   CloudSun
 } from 'lucide-react';
 import { ViewMode, PostDetailTarget, AuthorProfileTarget } from '../types';
-import { buildTagUrl, slugify } from '../utils/urlUtils';
+import { buildTagUrl, buildNewsUrl, slugify } from '../utils/urlUtils';
+import { findRssSourceBySlug } from '../data/rssNewsSources';
+import { getAdminRssFeeds } from '../services/rssService';
 import { parseSearchQuery } from '../utils/searchUtils';
 
 export interface BreadcrumbCrumb {
@@ -44,6 +46,7 @@ export interface BreadcrumbsProps {
   postUrl?: string;
   selectedAuthorProfile: AuthorProfileTarget | null;
   selectedTag?: string;
+  selectedNewsSourceSlug?: string;
   searchQuery?: string;
   onViewChange: (view: ViewMode) => void;
   onHomeClick: () => void;
@@ -62,6 +65,7 @@ export function Breadcrumbs({
   postUrl,
   selectedAuthorProfile,
   selectedTag,
+  selectedNewsSourceSlug,
   searchQuery,
   onViewChange,
   onHomeClick,
@@ -95,14 +99,26 @@ export function Breadcrumbs({
       });
     }
   } else if (currentView === 'news') {
+    const matchedNewsSource = selectedNewsSourceSlug
+      ? findRssSourceBySlug(selectedNewsSourceSlug, getAdminRssFeeds())
+      : undefined;
     crumbs.push({
       id: 'news',
       label: 'Novice',
       href: '/novice',
       icon: Rss,
-      isCurrent: !searchQuery,
+      isCurrent: !matchedNewsSource && !searchQuery,
       onClick: () => onViewChange('news'),
     });
+    if (matchedNewsSource) {
+      crumbs.push({
+        id: 'news-source',
+        label: matchedNewsSource.name,
+        href: buildNewsUrl(matchedNewsSource.slug),
+        icon: Rss,
+        isCurrent: !searchQuery,
+      });
+    }
     if (searchQuery && searchQuery.trim()) {
       crumbs.push({
         id: 'search',

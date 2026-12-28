@@ -99,8 +99,11 @@ let isPortalSettingsListenerActive = false;
 let realtimePageSeoMap: Record<string, any> = {};
 let realtimeTagSeoMap: Record<string, any> = {};
 let realtimeWeatherSeoMap: Record<string, any> = {};
+let realtimeNewsSourceSeoMap: Record<string, any> = {};
+let realtimeRssFeeds: Array<any> = [];
 let hasLoadedServerSeoSettings = false;
 let isSeoSettingsListenerActive = false;
+let isRssFeedsSettingsListenerActive = false;
 
 const cachedSiteRssXmlMap = new Map<string, { xml: string; etag: string; lastModified: string }>();
 const SSR_PAGE_CACHE_TTL_MS = 60 * 1000;
@@ -260,15 +263,36 @@ async function startSiteRssRealtimeSync(): Promise<void> {
             realtimePageSeoMap = d?.pages && typeof d.pages === "object" ? d.pages : {};
             realtimeTagSeoMap = d?.tags && typeof d.tags === "object" ? d.tags : {};
             realtimeWeatherSeoMap = d?.weather && typeof d.weather === "object" ? d.weather : {};
+            realtimeNewsSourceSeoMap = d?.newsSources && typeof d.newsSources === "object" ? d.newsSources : {};
           } else {
             realtimePageSeoMap = {};
             realtimeTagSeoMap = {};
             realtimeWeatherSeoMap = {};
+            realtimeNewsSourceSeoMap = {};
           }
           cachedSsrPagesMap.clear();
         },
         () => {
           isSeoSettingsListenerActive = false;
+        }
+      );
+    }
+
+    if (!isRssFeedsSettingsListenerActive) {
+      isRssFeedsSettingsListenerActive = true;
+      onSnapshot(
+        fsDoc(db, "settings", "rss_feeds"),
+        (snap) => {
+          if (snap.exists()) {
+            const d = snap.data() as any;
+            realtimeRssFeeds = Array.isArray(d?.feeds) ? d.feeds : [];
+          } else {
+            realtimeRssFeeds = [];
+          }
+          cachedSsrPagesMap.clear();
+        },
+        () => {
+          isRssFeedsSettingsListenerActive = false;
         }
       );
     }
@@ -485,17 +509,22 @@ async function getServerSeoSettings(): Promise<{
   pageSeoMap: Record<string, any>;
   tagSeoMap: Record<string, any>;
   weatherSeoMap: Record<string, any>;
+  newsSourceSeoMap: Record<string, any>;
+  rssFeeds: Array<any>;
 }> {
   if (
     hasLoadedServerSeoSettings ||
     Object.keys(realtimePageSeoMap).length > 0 ||
     Object.keys(realtimeTagSeoMap).length > 0 ||
-    Object.keys(realtimeWeatherSeoMap).length > 0
+    Object.keys(realtimeWeatherSeoMap).length > 0 ||
+    Object.keys(realtimeNewsSourceSeoMap).length > 0
   ) {
     return {
       pageSeoMap: realtimePageSeoMap,
       tagSeoMap: realtimeTagSeoMap,
       weatherSeoMap: realtimeWeatherSeoMap,
+      newsSourceSeoMap: realtimeNewsSourceSeoMap,
+      rssFeeds: realtimeRssFeeds,
     };
   }
   try {
@@ -505,10 +534,17 @@ async function getServerSeoSettings(): Promise<{
         pageSeoMap: realtimePageSeoMap,
         tagSeoMap: realtimeTagSeoMap,
         weatherSeoMap: realtimeWeatherSeoMap,
+        newsSourceSeoMap: realtimeNewsSourceSeoMap,
+        rssFeeds: realtimeRssFeeds,
       };
     }
     const { doc: fsDoc, getDoc } = await import("firebase/firestore");
-    const snap = await withServerTimeout(getDoc(fsDoc(db, "settings", "seo")), 1800, null as any);
+    const [snap, feedsSnap] = await Promise.all([
+      withServerTimeout(getDoc(fsDoc(db, "settings", "seo")), 1800, null as any),
+      realtimeRssFeeds.length > 0
+        ? Promise.resolve(null)
+        : withServerTimeout(getDoc(fsDoc(db, "settings", "rss_feeds")), 1500, null as any),
+    ]);
     if (snap) {
       hasLoadedServerSeoSettings = true;
       if (snap.exists?.()) {
@@ -516,6 +552,14 @@ async function getServerSeoSettings(): Promise<{
         realtimePageSeoMap = data?.pages && typeof data.pages === "object" ? data.pages : {};
         realtimeTagSeoMap = data?.tags && typeof data.tags === "object" ? data.tags : {};
         realtimeWeatherSeoMap = data?.weather && typeof data.weather === "object" ? data.weather : {};
+        realtimeNewsSourceSeoMap =
+          data?.newsSources && typeof data.newsSources === "object" ? data.newsSources : {};
+      }
+    }
+    if (feedsSnap?.exists?.()) {
+      const fData = feedsSnap.data() as any;
+      if (Array.isArray(fData?.feeds)) {
+        realtimeRssFeeds = fData.feeds;
       }
     }
   } catch {
@@ -525,6 +569,8 @@ async function getServerSeoSettings(): Promise<{
     pageSeoMap: realtimePageSeoMap,
     tagSeoMap: realtimeTagSeoMap,
     weatherSeoMap: realtimeWeatherSeoMap,
+    newsSourceSeoMap: realtimeNewsSourceSeoMap,
+    rssFeeds: realtimeRssFeeds,
   };
 }
 
@@ -532,7 +578,7 @@ async function resolveOgMetadataForTargetUrl(
   rawUrl: string,
   origin: string
 ): Promise<ResolvedOgMetadata> {
-  const [{ pageSeoMap, tagSeoMap, weatherSeoMap }, directoryCategories] = await Promise.all([
+  const [{ pageSeoMap, tagSeoMap, weatherSeoMap, newsSourceSeoMap, rssFeeds }, directoryCategories] = await Promise.all([
     getServerSeoSettings(),
     rawUrl.toLowerCase().includes("imenik") ? getServerDirectoryCategories() : Promise.resolve([]),
   ]);
@@ -542,6 +588,8 @@ async function resolveOgMetadataForTargetUrl(
     pageSeoMap,
     tagSeoMap,
     weatherSeoMap,
+    newsSourceSeoMap,
+    rssFeeds,
     directoryCategories,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>
@@ -561,7 +609,7 @@ async function resolveAmpHtmlForTargetUrl(
   rawUrl: string,
   origin: string
 ): Promise<string> {
-  const [{ pageSeoMap, tagSeoMap, weatherSeoMap }, directoryCategories] = await Promise.all([
+  const [{ pageSeoMap, tagSeoMap, weatherSeoMap, newsSourceSeoMap, rssFeeds }, directoryCategories] = await Promise.all([
     getServerSeoSettings(),
     rawUrl.toLowerCase().includes("imenik") ? getServerDirectoryCategories() : Promise.resolve([]),
   ]);
@@ -571,6 +619,8 @@ async function resolveAmpHtmlForTargetUrl(
     pageSeoMap,
     tagSeoMap,
     weatherSeoMap,
+    newsSourceSeoMap,
+    rssFeeds,
     directoryCategories,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>
@@ -604,7 +654,7 @@ async function resolvePrerenderedPageForTargetUrl(
     }
   }
 
-  const [{ pageSeoMap, tagSeoMap, weatherSeoMap }, directoryCategories] = await Promise.all([
+  const [{ pageSeoMap, tagSeoMap, weatherSeoMap, newsSourceSeoMap, rssFeeds }, directoryCategories] = await Promise.all([
     getServerSeoSettings(),
     rawUrl.toLowerCase().includes("imenik") ? getServerDirectoryCategories() : Promise.resolve([]),
   ]);
@@ -614,6 +664,8 @@ async function resolvePrerenderedPageForTargetUrl(
     pageSeoMap,
     tagSeoMap,
     weatherSeoMap,
+    newsSourceSeoMap,
+    rssFeeds,
     directoryCategories,
     getCollectionDocs: (colName) => getServerCollectionDocs(colName as OgCollectionName),
     rehydrateShardedDoc: (colName, docId, data) =>

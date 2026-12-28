@@ -5,9 +5,13 @@ import { LikeButton } from "../LikeButton";
 import { Rss, ExternalLink, Clock } from 'lucide-react';
 import { formatSlovenianDate, formatFullSlovenianDateTime } from "../../utils/dateUtils";
 import { handleImageFallbackError, getActiveFallbackImage } from "../../services/portalSettingsService";
+import { buildNewsUrl, navigateApp } from "../../utils/urlUtils";
+import { findRssSourceBySlug, getRssSourceSlug } from "../../data/rssNewsSources";
+import { getAdminRssFeeds } from "../../services/rssService";
 
 interface RssPostProps {
   id?: string;
+  feedId?: string;
   title?: string;
   link?: string;
   description?: string;
@@ -22,6 +26,7 @@ interface RssPostProps {
 
 export const RssPost: React.FC<RssPostProps> = ({ 
   id = "default",
+  feedId,
   title = "Cene življenjskih potrebščin v februarju zmernejše, letna inflacija na 1,8 odstotka",
   link = "https://www.rtvslo.si",
   description = "Statistični urad RS (SURS) poroča o umiritvi cen hrane in brezalkoholnih pijač, medtem ko se cene storitev še naprej krepijo s povprečno 3,2-odstotno letno rastjo.",
@@ -106,20 +111,51 @@ export const RssPost: React.FC<RssPostProps> = ({
   
   const faviconUrl = domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : '';
 
+  const sourceUrl = React.useMemo(() => {
+    const feeds = getAdminRssFeeds();
+    const matched =
+      (feedId ? findRssSourceBySlug(feedId, feeds) : undefined) ||
+      (sourceName ? findRssSourceBySlug(sourceName, feeds) : undefined);
+    const slug = matched?.slug || getRssSourceSlug({ name: sourceName, id: feedId });
+    return slug ? buildNewsUrl(slug) : '/novice';
+  }, [feedId, sourceName]);
+
+  const handleSourceClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    navigateApp(sourceUrl);
+  };
+
+  const sourceAriaLabel = sourceName ? `Vse novice vira ${sourceName}` : 'Vse novice';
+
   return (
     <article className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 hover:border-surface-container-high transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col gap-space-sm border-l-4 border-l-primary">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-md bg-surface-container-high flex items-center justify-center font-bold text-xs text-on-surface-variant overflow-hidden shrink-0">
+          <a
+            href={sourceUrl}
+            onClick={handleSourceClick}
+            aria-label={sourceAriaLabel}
+            title={sourceAriaLabel}
+            className="w-8 h-8 rounded-md bg-surface-container-high flex items-center justify-center font-bold text-xs text-on-surface-variant overflow-hidden shrink-0 hover:opacity-85 transition-opacity"
+          >
             {!imgError && faviconUrl ? (
               <img src={faviconUrl} alt={sourceName} width={32} height={32} loading="lazy" decoding="async" className="w-full h-full object-cover" onError={() => setImgError(true)} />
             ) : (
               sourceInitial
             )}
-          </div>
+          </a>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-label-md text-xs font-bold text-on-surface">{sourceName}</span>
+              <a
+                href={sourceUrl}
+                onClick={handleSourceClick}
+                title={sourceAriaLabel}
+                className="font-label-md text-xs font-bold text-on-surface hover:text-primary hover:underline transition-colors"
+              >
+                {sourceName}
+              </a>
               <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
               <span className="font-body-sm text-xs text-outline" title={fullDateTime || displayDate}>{displayDate}</span>
             </div>

@@ -1,7 +1,8 @@
-import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl } from '../utils/urlUtils';
+import { slugify, buildPostUrl, buildTagUrl, buildWeatherUrl, buildNewsUrl } from '../utils/urlUtils';
 import { isLiveSitemapDoc } from '../utils/sitemapGenerator';
 import { PORTAL_RSS_FEEDS } from '../utils/rssFeedGenerator';
 import { SLOVENIAN_WEATHER_CITIES, getWeatherCitiesByRegion } from '../data/weatherCities';
+import { normalizeRssNewsSources } from '../data/rssNewsSources';
 import {
   OgCollectionName,
   CachedOgDoc,
@@ -15,6 +16,7 @@ import {
   resolveOgMetadataFromLookup,
   resolveServerTagSeo,
   resolveServerWeatherSeo,
+  resolveServerNewsSourceSeo,
   extractExternalUrlCandidateFromDoc,
   guessImageMimeTypeFromUrl,
   resolveFirstIso8601,
@@ -566,7 +568,7 @@ export async function resolvePrerenderedPublicPage(
     !queryIdTarget &&
     !isShareProxyPath &&
     segments.length === 2 &&
-    ['novice', 'vreme', 'weather', 'mali-oglasi', 'oglasi', 'dogodki', 'prireditve', 'akcije', 'ugodnosti', 'blog', 'oznaka', 'oznake', 'tag', 'tags', 'avtor'].includes(
+    ['novice', 'news', 'vreme', 'weather', 'mali-oglasi', 'oglasi', 'dogodki', 'prireditve', 'akcije', 'ugodnosti', 'blog', 'oznaka', 'oznake', 'tag', 'tags', 'avtor'].includes(
       sectionSeg
     );
 
@@ -575,7 +577,7 @@ export async function resolvePrerenderedPublicPage(
     Boolean(queryIdTarget) ||
     isShareProxyPath ||
     segments.length >= 3 ||
-    (segments.length === 2 && !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'novice', 'vreme', 'weather', 'rss-viri', 'rss-feeds'].includes(sectionSeg));
+    (segments.length === 2 && !['oznaka', 'oznake', 'tag', 'tags', 'avtor', 'novice', 'news', 'vreme', 'weather', 'rss-viri', 'rss-feeds'].includes(sectionSeg));
 
   if (shouldAttemptPostMatch) {
     const lastSegment = queryIdTarget || segments[segments.length - 1] || '';
@@ -1110,11 +1112,91 @@ export async function resolvePrerenderedPublicPage(
       breadcrumbs.push({ label: 'Imenik' });
       filteredCards = allCards.filter((c) => c.colName === 'directory').slice(0, 36);
     }
-  } else if (sectionSeg === 'novice') {
-    activeSection = 'news';
-    breadcrumbs.push({ label: 'Novice', href: segments[1] ? '/novice' : undefined });
-    if (segments[1]) breadcrumbs.push({ label: segments[1] });
-    filteredCards = allCards.filter((c) => c.href.startsWith('/novice/') || c.href.startsWith('/blog/')).slice(0, 24);
+  } else if (sectionSeg === 'novice' || sectionSeg === 'news') {
+    const sourceSeg = segments.length >= 2 ? segments[1] : '';
+    const resolvedNews = resolveServerNewsSourceSeo(
+      sourceSeg,
+      deps.pageSeoMap,
+      deps.newsSourceSeoMap,
+      deps.rssFeeds
+    );
+    const matchedSource = resolvedNews.source;
+    const sourcesList = normalizeRssNewsSources(deps.rssFeeds).filter((s) => s.active);
+    const canonical = matchedSource
+      ? resolvedNews.canonicalUrl || `${origin}${buildNewsUrl(matchedSource.slug)}`
+      : resolvedNews.canonicalUrl || `${origin}/novice`;
+
+    const newsBreadcrumbs: Array<{ label: string; href?: string }> = [
+      { label: 'Domov', href: '/' },
+      { label: 'Novice', href: matchedSource ? '/novice' : undefined },
+      ...(matchedSource ? [{ label: matchedSource.name }] : []),
+    ];
+
+    const newsJsonLd: Record<string, any> = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          url: canonical,
+          name: resolvedNews.metaTitle,
+          description: resolvedNews.metaDescription,
+          inLanguage: 'sl-SI',
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: newsBreadcrumbs.map((b, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: b.label,
+            item: b.href ? `${origin}${b.href}` : canonical,
+          })),
+        },
+      ],
+    };
+
+    const sourcesNavHtml = `<nav aria-label="RSS viri novic" class="flex flex-wrap gap-2 mt-4">
+      <a href="/novice" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+        !matchedSource
+          ? 'bg-primary text-on-primary border-primary'
+          : 'bg-surface-container-low text-on-surface-variant border-surface-container hover:text-primary'
+      }">Vse novice</a>
+      ${sourcesList
+        .map(
+          (src) =>
+            `<a href="${escapeText(buildNewsUrl(src.slug))}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${
+              matchedSource?.slug === src.slug
+                ? 'bg-primary text-on-primary border-primary'
+                : 'bg-surface-container-low text-on-surface-variant border-surface-container hover:text-primary'
+            }">${escapeText(src.name)}</a>`
+        )
+        .join('')}
+    </nav>`;
+
+    const newsHtml = `<section class="flex flex-col gap-4">
+      <div class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-on-surface">${escapeText(resolvedNews.h1)}</h1>
+        <h2 class="text-sm text-on-surface-variant mt-2 leading-relaxed font-normal">${escapeText(resolvedNews.h2)}</h2>
+        ${sourcesNavHtml}
+      </div>
+    </section>`;
+
+    return {
+      isPublicRoute: true,
+      meta: {
+        ...meta,
+        title: resolvedNews.metaTitle,
+        description: resolvedNews.metaDescription,
+        keywords: resolvedNews.metaKeywords,
+        canonicalUrl: canonical,
+        jsonLd: newsJsonLd,
+      },
+      bodyHtml: renderSsrShell({
+        origin,
+        activeSection: 'news',
+        breadcrumbs: newsBreadcrumbs,
+        contentHtml: newsHtml,
+      }),
+    };
   } else if (sectionSeg === 'blog') {
     activeSection = 'blog';
     breadcrumbs.push({ label: 'Blog', href: isListingOnlyTwoSeg ? '/blog' : undefined });

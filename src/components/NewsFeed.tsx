@@ -10,7 +10,10 @@ import {
   RealNewsItem, 
   RssFeedConfig 
 } from '../services/rssService';
-import { usePageSeo } from '../services/seoSettingsService';
+import { usePageSeo, useNewsSourceSeo, resolveNewsSourceSeoConfig } from '../services/seoSettingsService';
+import { getRssSourceSlug, findRssSourceBySlug } from '../data/rssNewsSources';
+import { buildNewsUrl, slugify } from '../utils/urlUtils';
+import { updatePageSeo } from '../utils/seoUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { PromotedCrossFeedSection } from './common/PromotedCrossFeedSection';
 import type { PostDetailTarget } from '../types';
@@ -18,17 +21,27 @@ import type { PostDetailTarget } from '../types';
 interface NewsFeedProps {
   onViewChange: (view: 'main') => void;
   searchQuery?: string;
+  sourceSlug?: string;
+  onSelectSource?: (sourceSlug?: string) => void;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
 }
 
-export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTagClick }: NewsFeedProps) {
-  const { currentSeo } = usePageSeo('news');
+export function NewsFeed({
+  onViewChange,
+  searchQuery = '',
+  sourceSlug,
+  onSelectSource,
+  onNavigatePost,
+  onTagClick,
+}: NewsFeedProps) {
+  const { currentSeo, seoMap } = usePageSeo('news');
+  const { newsSourceSeoMap } = useNewsSourceSeo();
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [rssItems, setRssItems] = useState<RealNewsItem[]>(() => getCachedRssNews());
+  const [allConfiguredFeeds, setAllConfiguredFeeds] = useState<RssFeedConfig[]>(() => getAdminRssFeeds());
   const [activeFeeds, setActiveFeeds] = useState<RssFeedConfig[]>(() => getAdminRssFeeds().filter(f => f.active));
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(() => getCachedRssNews().length > 0);
   const [retryAttempt, setRetryAttempt] = useState<number>(0);
@@ -39,6 +52,7 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
       setIsRefreshing(true);
       setRetryAttempt(0);
       const configuredFeeds = getAdminRssFeeds();
+      setAllConfiguredFeeds(configuredFeeds);
       setActiveFeeds(configuredFeeds.filter(f => f.active));
 
       // Automated fast retry mechanism (1 retry with 800ms delay)
@@ -89,19 +103,124 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
     return () => window.removeEventListener('rss_feeds_updated', handleUpdate);
   }, []);
 
-  // Filter items based on active search and selected category/source
+  const activeSource = sourceSlug
+    ? findRssSourceBySlug(sourceSlug, allConfiguredFeeds)
+    : undefined;
+  const selectedSourceKey = activeSource ? activeSource.slug : 'all';
+
+  const resolvedSourceSeo = activeSource
+    ? resolveNewsSourceSeoConfig(activeSource, seoMap, newsSourceSeoMap)
+    : undefined;
+
+  const pageH1 = resolvedSourceSeo
+    ? resolvedSourceSeo.h1
+    : (currentSeo?.h1 || 'Aktualne novice v Sloveniji');
+  const pageH2 = resolvedSourceSeo
+    ? resolvedSourceSeo.h2
+    : (currentSeo?.h2 || 'Sveže novice iz osrednjih slovenskih medijev in preverjenih RSS virov v živo po kategorijah');
+
+  // Reset pagination when switching RSS source route
+  useEffect(() => {
+    setPage(1);
+  }, [sourceSlug]);
+
+  // Synchronize document SEO metadata, canonical URL, and JSON-LD for /novice and /novice/:sourceSlug
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const origin = window.location.origin;
+    if (activeSource && resolvedSourceSeo) {
+      const sourcePath = buildNewsUrl(activeSource.slug);
+      const sourceUrl = `${origin}${sourcePath}`;
+      const effectiveCanonical = resolvedSourceSeo.canonicalUrl || sourceUrl;
+      updatePageSeo({
+        title: resolvedSourceSeo.metaTitle,
+        description: resolvedSourceSeo.metaDescription,
+        keywords: resolvedSourceSeo.metaKeywords,
+        image: resolvedSourceSeo.ogImage || '/favicon.png',
+        url: sourceUrl,
+        canonicalUrl: effectiveCanonical,
+        type: 'website',
+        robots: 'index, follow',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'CollectionPage',
+              url: effectiveCanonical,
+              name: resolvedSourceSeo.metaTitle,
+              description: resolvedSourceSeo.metaDescription,
+              inLanguage: 'sl-SI',
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Domov', item: `${origin}/` },
+                { '@type': 'ListItem', position: 2, name: 'Novice', item: `${origin}/novice` },
+                { '@type': 'ListItem', position: 3, name: resolvedSourceSeo.sourceName, item: effectiveCanonical },
+              ],
+            },
+          ],
+        },
+      });
+    } else {
+      const newsUrl = `${origin}/novice`;
+      const effectiveCanonical = currentSeo?.canonicalUrl || newsUrl;
+      updatePageSeo({
+        title: currentSeo?.metaTitle || 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko',
+        description:
+          currentSeo?.metaDescription ||
+          'Zadnje novice iz osrednjih slovenskih medijev in RSS virov v živo. Preverite aktualna dogajanja v Sloveniji in po svetu na portalu Portalko.',
+        keywords: currentSeo?.metaKeywords,
+        image: currentSeo?.ogImage || '/favicon.png',
+        url: newsUrl,
+        canonicalUrl: effectiveCanonical,
+        type: 'website',
+        robots: 'index, follow',
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          url: effectiveCanonical,
+          name: currentSeo?.metaTitle || 'Aktualne novice v Sloveniji – RSS viri v živo | Portalko',
+          description:
+            currentSeo?.metaDescription ||
+            'Zadnje novice iz osrednjih slovenskih medijev in RSS virov v živo. Preverite aktualna dogajanja v Sloveniji in po svetu na portalu Portalko.',
+          inLanguage: 'sl-SI',
+        },
+      });
+    }
+  }, [activeSource, resolvedSourceSeo, currentSeo]);
+
+  const handleSelectSourcePill = (slug: string) => {
+    setPage(1);
+    const nextSlug = slug === 'all' ? undefined : slug;
+    if (onSelectSource) {
+      onSelectSource(nextSlug);
+    } else if (typeof window !== 'undefined') {
+      const targetUrl = buildNewsUrl(nextSlug);
+      window.history.pushState(null, '', targetUrl);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+  };
+
+  // Filter items based on active search and active RSS source page
   const filtered = rssItems.filter(item => {
     const textToMatch = `${item.title} ${item.description} ${item.sourceName} ${item.category || ''}`;
     const matchesSearch = matchesSearchAndCategory(textToMatch, 'news', searchQuery);
-    
+
     if (!matchesSearch) return false;
-    if (selectedCategory === 'all') return true;
+    if (!activeSource) return true;
 
-    const catLower = selectedCategory.toLowerCase();
-    const itemCat = (item.category || '').toLowerCase();
-    const sourceLower = (item.sourceName || '').toLowerCase();
+    const itemFeedId = (item.feedId || '').toLowerCase();
+    const itemSourceSlug = slugify(item.sourceName || '');
+    const itemSourceLower = (item.sourceName || '').toLowerCase();
+    const targetNameLower = activeSource.name.toLowerCase();
 
-    return itemCat.includes(catLower) || sourceLower.includes(catLower);
+    return (
+      (Boolean(itemFeedId) && itemFeedId === activeSource.id.toLowerCase()) ||
+      itemSourceSlug === activeSource.slug ||
+      itemSourceLower === targetNameLower ||
+      itemSourceLower.includes(targetNameLower)
+    );
   });
 
   const PAGE_SIZE = 10;
@@ -117,10 +236,10 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
     }, 400);
   };
 
-  // Build dynamic categories list based on available sources and major topics
+  // Build dynamic source buttons based on active RSS feeds
   const dynamicFilterPills = [
     { id: 'all', label: 'Vse novice' },
-    ...activeFeeds.map(feed => ({ id: feed.name, label: feed.name })),
+    ...activeFeeds.map(feed => ({ id: getRssSourceSlug(feed), label: feed.name })),
   ];
 
   return (
@@ -133,7 +252,7 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
             <div className="flex items-center gap-2">
               <h1 className="font-headline-lg text-2xl font-bold text-on-surface flex items-center gap-2.5">
                 <Rss className="w-[1em] h-[1em] text-primary shrink-0" />
-                <span>{currentSeo?.h1 || 'Aktualne novice v Sloveniji'}</span>
+                <span>{pageH1}</span>
               </h1>
               <span className="flex items-center gap-1 text-[11px] bg-secondary/10 text-secondary px-2 py-0.5 rounded-full font-bold">
                 <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
@@ -141,7 +260,7 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
               </span>
             </div>
             <h2 className="font-body-md text-xs sm:text-sm text-on-surface-variant">
-              {currentSeo?.h2 || 'Sveže novice iz osrednjih slovenskih medijev in preverjenih RSS virov v živo po kategorijah'}
+              {pageH2}
             </h2>
           </div>
           <button 
@@ -167,11 +286,27 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
           {activeFeeds.length === 0 ? (
             <span className="text-error font-medium">Ni aktivnih virov v nadzorni plošči</span>
           ) : (
-            activeFeeds.map(feed => (
-              <span key={feed.id} className="bg-surface-container px-2 py-0.5 rounded-md font-medium text-[11px] text-on-surface-variant">
-                {feed.name}
-              </span>
-            ))
+            activeFeeds.map(feed => {
+              const feedSlug = getRssSourceSlug(feed);
+              const isCurrent = selectedSourceKey === feedSlug;
+              return (
+                <a
+                  key={feed.id}
+                  href={buildNewsUrl(feedSlug)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleSelectSourcePill(feedSlug);
+                  }}
+                  className={`px-2 py-0.5 rounded-md font-medium text-[11px] transition-colors ${
+                    isCurrent
+                      ? 'bg-primary text-on-primary font-semibold'
+                      : 'bg-surface-container text-on-surface-variant hover:text-primary'
+                  }`}
+                >
+                  {feed.name}
+                </a>
+              );
+            })
           )}
         </div>
       </div>
@@ -198,9 +333,9 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
         {dynamicFilterPills.map(cat => (
           <button
             key={cat.id}
-            onClick={() => { setSelectedCategory(cat.id); setPage(1); }}
+            onClick={() => handleSelectSourcePill(cat.id)}
             className={`px-3.5 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-colors shadow-sm cursor-pointer ${
-              selectedCategory === cat.id
+              selectedSourceKey === cat.id
                 ? 'bg-primary text-on-primary font-bold'
                 : 'bg-surface-container-lowest hover:bg-surface-container border border-surface-container text-on-surface-variant'
             }`}
@@ -226,14 +361,13 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
             <Rss className="w-8 h-8 text-outline/50" />
             <p className="font-headline-sm text-base font-bold text-on-surface">Ni najdenih novic</p>
             <p className="font-body-sm text-xs text-outline max-w-sm">
-              {searchQuery || selectedCategory !== 'all'
+              {searchQuery || selectedSourceKey !== 'all'
                 ? 'Za izbrane filtre ali iskalni niz trenutno ni zadetkov v prenesenih RSS novicah. Poskusite z drugim iskanjem ali osvežite vire.'
                 : 'Povezava z zunanjimi viri trenutno ni na voljo.'}
             </p>
             <div className="flex items-center gap-2 mt-1">
               <button
                 onClick={() => {
-                  setSelectedCategory('all');
                   loadFeeds(true);
                 }}
                 disabled={isRefreshing}
@@ -246,11 +380,9 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
                     : 'Poskusi znova'}
                 </span>
               </button>
-              {(searchQuery || selectedCategory !== 'all') && (
+              {(searchQuery || selectedSourceKey !== 'all') && (
                 <button
-                  onClick={() => {
-                    setSelectedCategory('all');
-                  }}
+                  onClick={() => handleSelectSourcePill('all')}
                   className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-all cursor-pointer"
                 >
                   Prikaži vse novice
@@ -277,11 +409,12 @@ export function NewsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
             )}
             {visibleNews.map((item, idx) => (
               <div
-                key={`${selectedCategory}-rss-${item.id}-${idx}`}
+                key={`${selectedSourceKey}-rss-${item.id}-${idx}`}
                 className={getFeedCardAnimationClass(idx, PAGE_SIZE)}
               >
                 <RssPost
                   id={item.id}
+                  feedId={item.feedId}
                   title={item.title}
                   link={item.link}
                   description={item.description}
