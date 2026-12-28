@@ -191,17 +191,19 @@ export function PromotionBannerZone({
                     : 'h-[250px] min-h-[250px]'
                 }`}
               >
-                <img
-                  src={banner.imageUrl}
-                  alt={banner.altText || banner.title}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  loading="lazy"
-                  decoding="async"
-                  onError={(e) => {
-                    // Graceful fallback to styled background if broken
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                />
+                {banner.imageUrl?.trim() && (
+                  <img
+                    src={banner.imageUrl.trim()}
+                    alt={banner.altText || banner.title}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => {
+                      // Graceful fallback to styled background if broken
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                )}
 
                 {/* Subtle gradient overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent pointer-events-none" />

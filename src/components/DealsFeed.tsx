@@ -1878,7 +1878,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
                               idx === 0 ? 'border-primary ring-2 ring-primary/40 shadow-xs' : 'border-surface-container'
                             }`}
                           >
-                            <img src={imgUrl} alt={`Fotografija ${idx + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                            {imgUrl && (
+                              <img src={imgUrl} alt={`Fotografija ${idx + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                            )}
                             {idx === 0 && (
                               <span className="absolute top-1 left-1 bg-primary text-on-primary text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs flex items-center gap-0.5">
                                 <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />

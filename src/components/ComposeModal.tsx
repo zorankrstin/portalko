@@ -60,6 +60,7 @@ import { parseSocialEmbed } from '../utils/embedUtils';
 import { canUserPostContentType, canUserPostBlogOrDeals, ROLES_BLOG_AND_DEALS, ROLES_CLASSIFIEDS } from '../utils/permissionUtils';
 import { isUserVerified } from '../utils/userVerificationUtils';
 import { ExternalEmbedFetcherBox } from './common/ExternalEmbedFetcherBox';
+import { UserAvatar } from './common/UserAvatar';
 import {
   extractDomainFromUrl,
   fetchExternalEmbedUrl,
@@ -1386,10 +1387,13 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <img 
-              alt={`Avatar ${authorName}`} 
-              className="w-10 h-10 rounded-full object-cover ring-1 ring-black/5" 
-              src={authorAvatar} 
+            <UserAvatar
+              src={authorAvatar || undefined}
+              name={authorName}
+              userId={currentUser?.id}
+              role={authorRole}
+              size="md"
+              alt={`Avatar ${authorName}`}
             />
             <div>
               <div className="font-label-md text-sm font-bold text-on-surface">{authorName}</div>
@@ -2320,7 +2324,9 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
                         idx === 0 ? 'border-primary ring-2 ring-primary/40 shadow-xs' : 'border-surface-container'
                       }`}
                     >
-                      <img src={img.previewUrl} alt={`Predogled ${idx + 1}`} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                      {img.previewUrl && (
+                        <img src={img.previewUrl} alt={`Predogled ${idx + 1}`} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                      )}
                       {idx === 0 && (
                         <span className="absolute top-1 left-1 bg-primary text-on-primary text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs flex items-center gap-0.5">
                           <Star className="w-2.5 h-2.5 fill-current" />

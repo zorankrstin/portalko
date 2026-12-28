@@ -219,19 +219,21 @@ const VideoEmbedNodeView: React.FC<ReactNodeViewProps> = ({
                 Nalaganje videa...
               </span>
             </div>
-            <iframe
-              src={src}
-              title={title}
-              frameBorder={0}
-              allowFullScreen
-              onLoad={() => setIsFrameReady(true)}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              scrolling="no"
-              data-vertical="true"
-              data-orientation="vertical"
-              data-platform={platform}
-              className="video-embed-iframe w-full h-full border-0"
-            />
+            {src && (
+              <iframe
+                src={src}
+                title={title}
+                frameBorder={0}
+                allowFullScreen
+                onLoad={() => setIsFrameReady(true)}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                scrolling="no"
+                data-vertical="true"
+                data-orientation="vertical"
+                data-platform={platform}
+                className="video-embed-iframe w-full h-full border-0"
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -250,19 +252,21 @@ const VideoEmbedNodeView: React.FC<ReactNodeViewProps> = ({
               Nalaganje videa...
             </span>
           </div>
-          <iframe
-            src={src}
-            title={title}
-            frameBorder={0}
-            allowFullScreen
-            onLoad={() => setIsFrameReady(true)}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            scrolling="no"
-            data-vertical="false"
-            data-orientation="horizontal"
-            data-platform={platform}
-            className="video-embed-iframe w-full h-full border-0"
-          />
+          {src && (
+            <iframe
+              src={src}
+              title={title}
+              frameBorder={0}
+              allowFullScreen
+              onLoad={() => setIsFrameReady(true)}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              scrolling="no"
+              data-vertical="false"
+              data-orientation="horizontal"
+              data-platform={platform}
+              className="video-embed-iframe w-full h-full border-0"
+            />
+          )}
         </div>
       )}
     </NodeViewWrapper>
