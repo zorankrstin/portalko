@@ -2398,12 +2398,12 @@ function DealFeedCard({
                 data-post-category={deal.categoryName || deal.category}
                 data-post-price={effectiveNewPrice || deal.discount || deal.oldPrice}
                 data-post-location={deal.region}
-                className="font-headline-sm text-sm font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors block"
+                className="font-label-md text-xs font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors block"
                 title={`Ogled profila partnerja: ${deal.partner}`}
               >
                 <UserDisplayName name={deal.partner} role={deal.partnerRole} />
               </a>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline mt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 font-body-sm text-xs text-outline mt-0.5">
                 {(deal.categoryName || deal.category) && (
                   <span className="text-primary font-semibold">{deal.categoryName || deal.category}</span>
                 )}
@@ -2493,70 +2493,68 @@ function DealFeedCard({
           </div>
         </div>
 
-        {/* 2. ROW: Title (H1 from post) */}
-        <a href={dealUrl} onClick={handleOpenDeal} className="block group/title cursor-pointer">
-          <h2 className="font-headline-md text-[19px] sm:text-[22px] text-on-surface font-extrabold leading-[1.28] tracking-[-0.015em] group-hover/title:text-primary transition-colors">
-            {cleanTitle}
-          </h2>
-        </a>
-
-        {/* 3. ROW: Post text excerpt */}
-        <p className="font-body-md text-sm sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.6]">
-          {cleanDescription}
-        </p>
-
-        {/* 4. ROW: Tags from post */}
-        {parseTags((deal as any).tags).length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {parseTags((deal as any).tags).slice(0, 6).map((tag, tagIdx) => (
-              <a
-                key={`${tag}-${tagIdx}`}
-                href={buildTagUrl(tag)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (onTagClick) {
-                    onTagClick(tag);
-                  } else {
-                    navigateApp(buildTagUrl(tag));
-                  }
-                }}
-                className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
-                title={`Prikaži vse objave z oznako #${tag}`}
-              >
-                #{tag}
-              </a>
-            ))}
+        {/* 2. ROW: Featured photo (left) alongside H2 title, post text & tags (right) */}
+        <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4">
+          <a
+            href={dealUrl}
+            onClick={handleOpenDeal}
+            className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer"
+            title="Odpri samostojno stran te ugodnosti"
+          >
+            <ResilientEmbedImage
+              src={dealImg}
+              fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
+              alt={cleanTitle}
+              className="block max-w-full max-h-[220px] sm:max-h-[180px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]"
+              placeholderClassName="w-40 min-h-[120px] rounded-lg"
+              loading="lazy"
+              showLoadingShimmer={true}
+              isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
+              placeholderProps={{
+                postType: 'deal',
+                title: cleanTitle,
+                sourceDomain: effectiveSourceDomain,
+                sourceName: effectiveSourceName,
+                sourceFavicon: effectiveSourceFavicon,
+                externalUrl: effectiveExternalUrl,
+                variant: 'card',
+              }}
+            />
+          </a>
+          <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+            <a href={dealUrl} onClick={handleOpenDeal} className="block group/title cursor-pointer">
+              <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight group-hover/title:text-primary transition-colors">
+                {cleanTitle}
+              </h2>
+            </a>
+            <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">
+              {cleanDescription}
+            </p>
+            {parseTags((deal as any).tags).length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {parseTags((deal as any).tags).slice(0, 6).map((tag, tagIdx) => (
+                  <a
+                    key={`${tag}-${tagIdx}`}
+                    href={buildTagUrl(tag)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (onTagClick) {
+                        onTagClick(tag);
+                      } else {
+                        navigateApp(buildTagUrl(tag));
+                      }
+                    }}
+                    className="font-label-md text-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
+                    title={`Prikaži vse objave z oznako #${tag}`}
+                  >
+                    #{tag}
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-
-        {/* 5. ROW: Featured photo (full image, tight soft neutral frame, no overlays) */}
-        <a
-          href={dealUrl}
-          onClick={handleOpenDeal}
-          className="w-fit max-w-full bg-surface-container-low/70 border border-surface-container rounded-xl p-1 relative flex items-center justify-center overflow-hidden cursor-pointer"
-          title="Odpri samostojno stran te ugodnosti"
-        >
-          <ResilientEmbedImage
-            src={dealImg}
-            fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
-            alt={cleanTitle}
-            className="block max-w-full max-h-[420px] sm:max-h-[460px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
-            placeholderClassName="w-full sm:w-80 min-h-[200px] rounded-lg"
-            loading="lazy"
-            showLoadingShimmer={true}
-            isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
-            placeholderProps={{
-              postType: 'deal',
-              title: cleanTitle,
-              sourceDomain: effectiveSourceDomain,
-              sourceName: effectiveSourceName,
-              sourceFavicon: effectiveSourceFavicon,
-              externalUrl: effectiveExternalUrl,
-              variant: 'card',
-            }}
-          />
-        </a>
+        </div>
 
         {/* FOOTER: Price highlight, validity meta, CTA & promo code */}
         <div className="space-y-2.5 pt-3 border-t border-surface-container-low">
@@ -2565,16 +2563,16 @@ function DealFeedCard({
               <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-surface-container-low/80 border border-surface-container/60 w-fit flex-wrap">
                 {effectiveNewPrice && (
                   <div className="flex items-baseline gap-1">
-                    <span className="text-[10px] uppercase font-bold text-outline">Akcija:</span>
-                    <span className="font-headline-sm text-base sm:text-lg font-black text-secondary">
+                    <span className="font-label-md text-label-md uppercase font-bold text-outline">Akcija:</span>
+                    <span className="font-headline-sm text-headline-sm font-black text-secondary">
                       {effectiveNewPrice}
                     </span>
                   </div>
                 )}
                 {deal.oldPrice && (
                   <div className="flex items-baseline gap-1">
-                    <span className="text-[10px] text-outline">Redna:</span>
-                    <span className="text-xs line-through text-outline font-medium">
+                    <span className="font-label-md text-label-md text-outline">Redna:</span>
+                    <span className="font-body-sm text-body-sm line-through text-outline font-medium">
                       {deal.oldPrice}
                     </span>
                   </div>
@@ -2582,20 +2580,14 @@ function DealFeedCard({
               </div>
             ) : <div />}
 
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap text-outline font-label-md text-[11px]">
-              {deal.verifiedText && (
-                <span className="flex items-center gap-1 text-secondary font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{deal.verifiedText}</span>
-                </span>
-              )}
-              {deal.date && (
+            {deal.date && (
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap text-outline font-label-md text-xs">
                 <span className="flex items-center gap-1 text-error font-medium">
                   <Clock className="w-3.5 h-3.5" />
                   <span>{deal.date}</span>
                 </span>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">

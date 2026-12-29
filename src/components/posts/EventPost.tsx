@@ -500,7 +500,7 @@ export const EventPost: React.FC<EventPostProps> = ({
                   data-post-image={image}
                   data-post-category={categoryName || category}
                   data-post-location={location}
-                  className="font-headline-sm text-sm font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors"
+                  className="font-label-md text-xs font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors"
                   title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
                 >
                   {effectiveAuthorDisplayName}
@@ -508,7 +508,7 @@ export const EventPost: React.FC<EventPostProps> = ({
                 {isAuthorVerified && <VerifiedBadge size="xs" />}
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline mt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 font-body-sm text-xs text-outline mt-0.5">
               <span className="text-primary font-semibold">{categoryName || category || 'Dogodek'}</span>
               {subcategoryName && (
                 <>
@@ -563,90 +563,84 @@ export const EventPost: React.FC<EventPostProps> = ({
         </div>
       </div>
 
-      {/* 2. ROW: Title (H1 from post) */}
-      <a
-        href={postUrl}
-        onClick={handleOpenDetail}
-        className="block group/title cursor-pointer"
-        title="Odpri samostojno stran tega dogodka"
-      >
-        <h2 className="font-headline-md text-[19px] sm:text-[22px] text-on-surface font-extrabold leading-[1.28] tracking-[-0.015em] group-hover/title:text-primary transition-colors">
-          {title}
-        </h2>
-        {subtitle && subtitle.trim() && (
-          <p className="text-sm font-semibold text-primary/85 leading-snug mt-1">
-            {subtitle.trim()}
-          </p>
-        )}
-      </a>
-
-      {/* 3. ROW: Post text excerpt */}
-      <p className="font-body-md text-sm sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.6]">
-        {cleanDescription || 'Vabljeni na prireditev v prijetnem vzdušju.'}
-      </p>
-
-      {/* 4. ROW: Tags from post */}
-      {normalizedTags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {normalizedTags.slice(0, 6).map((tag, idx) => (
-            <a
-              key={`${tag}-${idx}`}
-              href={buildTagUrl(tag)}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (onTagClick) {
-                  onTagClick(tag);
-                } else {
-                  navigateApp(buildTagUrl(tag));
-                }
+      {/* 2. ROW: Featured photo (left) alongside H2 title, post text & tags (right) */}
+      <div className={`flex ${shouldShowMediaSlot ? 'flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4' : 'flex-col gap-3'}`}>
+        {shouldShowMediaSlot && (
+          <a
+            href={postUrl}
+            onClick={handleOpenDetail}
+            className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center cursor-pointer group overflow-hidden"
+            title="Odpri samostojno stran tega dogodka"
+          >
+            <ResilientEmbedImage
+              alt={title}
+              className="block max-w-full max-h-[220px] sm:max-h-[180px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]"
+              placeholderClassName="w-40 min-h-[120px] rounded-lg"
+              src={imgSrc}
+              fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
+              showLoadingShimmer={true}
+              isMetadataLoading={isExternalMetaLoading && !hasDbImage}
+              onAllImagesFailed={() => setHasError(true)}
+              placeholderProps={{
+                postType: 'event',
+                title,
+                sourceDomain: resolvedEmbedMeta?.domain,
+                sourceName: resolvedEmbedMeta?.siteName,
+                sourceFavicon: resolvedEmbedMeta?.faviconUrl,
+                externalUrl: sourceEmbedUrl || externalUrl || ticketUrl,
+                variant: 'card',
               }}
-              className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
-              title={`Prikaži vse objave z oznako #${tag}`}
-            >
-              #{tag}
-            </a>
-          ))}
+            />
+          </a>
+        )}
+        <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+          <a
+            href={postUrl}
+            onClick={handleOpenDetail}
+            className="block group/title cursor-pointer"
+            title="Odpri samostojno stran tega dogodka"
+          >
+            <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight group-hover/title:text-primary transition-colors">
+              {title}
+            </h2>
+            {subtitle && subtitle.trim() && (
+              <p className="font-body-sm text-body-sm font-semibold text-primary/85 leading-snug mt-1">
+                {subtitle.trim()}
+              </p>
+            )}
+          </a>
+          <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">
+            {cleanDescription || 'Vabljeni na prireditev v prijetnem vzdušju.'}
+          </p>
+          {normalizedTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {normalizedTags.slice(0, 6).map((tag, idx) => (
+                <a
+                  key={`${tag}-${idx}`}
+                  href={buildTagUrl(tag)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (onTagClick) {
+                      onTagClick(tag);
+                    } else {
+                      navigateApp(buildTagUrl(tag));
+                    }
+                  }}
+                  className="font-label-md text-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
+                  title={`Prikaži vse objave z oznako #${tag}`}
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* 5. ROW: Featured photo (full image, tight soft neutral frame, no overlays) */}
-      {shouldShowMediaSlot && (
-        <a
-          href={postUrl}
-          onClick={handleOpenDetail}
-          className="w-fit max-w-full bg-surface-container-low/70 border border-surface-container rounded-xl p-1 relative flex items-center justify-center cursor-pointer group overflow-hidden"
-          title="Odpri samostojno stran tega dogodka"
-        >
-          <ResilientEmbedImage
-            alt={title}
-            className="block max-w-full max-h-[420px] sm:max-h-[460px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
-            placeholderClassName="w-full sm:w-80 min-h-[200px] rounded-lg"
-            src={imgSrc}
-            fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
-            showLoadingShimmer={true}
-            isMetadataLoading={isExternalMetaLoading && !hasDbImage}
-            onAllImagesFailed={() => setHasError(true)}
-            placeholderProps={{
-              postType: 'event',
-              title,
-              sourceDomain: resolvedEmbedMeta?.domain,
-              sourceName: resolvedEmbedMeta?.siteName,
-              sourceFavicon: resolvedEmbedMeta?.faviconUrl,
-              externalUrl: sourceEmbedUrl || externalUrl || ticketUrl,
-              variant: 'card',
-            }}
-          />
-        </a>
-      )}
-
-      {/* FOOTER: Date badge, location/date/time info & actions */}
+      {/* FOOTER: Location/date/time info & actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-auto border-t border-surface-container-low text-xs text-outline">
         <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-          <div className="bg-primary/10 rounded-xl px-2.5 py-1 text-center min-w-[46px] border border-primary/20 shrink-0">
-            <div className="text-[10px] font-bold text-primary uppercase font-label-caps leading-tight">{displayMonth}</div>
-            <div className="text-sm font-black text-primary leading-none mt-0.5">{displayDay}</div>
-          </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {hasMultipleLocations ? (
               <button

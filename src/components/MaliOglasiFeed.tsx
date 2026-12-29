@@ -139,14 +139,14 @@ function MaliOglasiFeedAdCard({
                 data-post-category={ad.categoryName || ad.category}
                 data-post-price={displayPrice}
                 data-post-location={ad.location || ad.region}
-                className="font-headline-sm text-sm font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors"
+                className="font-label-md text-xs font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors"
                 title={`Ogled profila: ${ad.authorName || 'Uporabnik'}`}
               >
                 {ad.authorName || 'Uporabnik'}
               </a>
               {isAuthorVerified && <VerifiedBadge size="xs" />}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline mt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 font-body-sm text-xs text-outline mt-0.5">
               <span className="text-primary font-semibold">{ad.categoryName || ad.category || 'Mali oglas'}</span>
               {ad.subcategoryName && (
                 <>
@@ -230,84 +230,82 @@ function MaliOglasiFeedAdCard({
         </div>
       </div>
 
-      {/* 2. ROW: Title (H1 from post) */}
-      <h2 className="font-headline-md text-[19px] sm:text-[22px] text-on-surface font-extrabold leading-[1.28] tracking-[-0.015em] hover:text-primary transition-colors">
-        <a
-          href={`#ad-${ad.id}`}
-          onClick={(e) => {
-            e.preventDefault();
-            window.location.hash = `ad-${ad.id}`;
-          }}
-        >
-          {cleanTitle}
-        </a>
-      </h2>
-
-      {/* 3. ROW: Post text excerpt */}
-      <p className="font-body-md text-sm sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.6]">
-        {cleanDescription}
-      </p>
-
-      {/* 4. ROW: Tags from post */}
-      {parseTags(ad.tags).length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {parseTags(ad.tags).slice(0, 6).map((tag, tagIdx) => (
+      {/* 2. ROW: Featured photo (left) alongside H2 title, post text & tags (right) */}
+      <div className={`flex ${shouldShowMediaSlot ? 'flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4' : 'flex-col gap-3'}`}>
+        {shouldShowMediaSlot && (
+          <a
+            href={`#ad-${ad.id}`}
+            onClick={(e) => {
+              e.preventDefault();
+              window.location.hash = `ad-${ad.id}`;
+            }}
+            className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer group"
+            title="Odpri samostojno stran tega oglasa"
+          >
+            <ResilientEmbedImage
+              alt={cleanTitle}
+              className="block max-w-full max-h-[220px] sm:max-h-[180px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]"
+              placeholderClassName="w-40 min-h-[120px] rounded-lg"
+              src={displayImage}
+              fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExt?.images || [])]}
+              showLoadingShimmer={true}
+              isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
+              placeholderProps={{
+                postType: 'ad',
+                title: cleanTitle,
+                sourceDomain: effectiveSourceDomain,
+                sourceName: effectiveSourceName,
+                sourceFavicon: effectiveSourceFavicon,
+                externalUrl: effectiveExternalUrl,
+                variant: 'card',
+              }}
+            />
+          </a>
+        )}
+        <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+          <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight hover:text-primary transition-colors">
             <a
-              key={`${tag}-${tagIdx}`}
-              href={buildTagUrl(tag)}
+              href={`#ad-${ad.id}`}
               onClick={(e) => {
                 e.preventDefault();
-                e.stopPropagation();
-                if (onTagClick) {
-                  onTagClick(tag);
-                } else {
-                  navigateApp(buildTagUrl(tag));
-                }
+                window.location.hash = `ad-${ad.id}`;
               }}
-              className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
-              title={`Prikaži vse objave z oznako #${tag}`}
             >
-              #{tag}
+              {cleanTitle}
             </a>
-          ))}
+          </h2>
+          <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">
+            {cleanDescription}
+          </p>
+          {parseTags(ad.tags).length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {parseTags(ad.tags).slice(0, 6).map((tag, tagIdx) => (
+                <a
+                  key={`${tag}-${tagIdx}`}
+                  href={buildTagUrl(tag)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (onTagClick) {
+                      onTagClick(tag);
+                    } else {
+                      navigateApp(buildTagUrl(tag));
+                    }
+                  }}
+                  className="font-label-md text-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
+                  title={`Prikaži vse objave z oznako #${tag}`}
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-
-      {/* 5. ROW: Featured photo (full image, tight soft neutral frame, no overlays) */}
-      {shouldShowMediaSlot && (
-        <a
-          href={`#ad-${ad.id}`}
-          onClick={(e) => {
-            e.preventDefault();
-            window.location.hash = `ad-${ad.id}`;
-          }}
-          className="w-fit max-w-full bg-surface-container-low/70 border border-surface-container rounded-xl p-1 relative flex items-center justify-center overflow-hidden cursor-pointer group"
-          title="Odpri samostojno stran tega oglasa"
-        >
-          <ResilientEmbedImage
-            alt={cleanTitle}
-            className="block max-w-full max-h-[420px] sm:max-h-[460px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
-            placeholderClassName="w-full sm:w-80 min-h-[200px] rounded-lg"
-            src={displayImage}
-            fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExt?.images || [])]}
-            showLoadingShimmer={true}
-            isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
-            placeholderProps={{
-              postType: 'ad',
-              title: cleanTitle,
-              sourceDomain: effectiveSourceDomain,
-              sourceName: effectiveSourceName,
-              sourceFavicon: effectiveSourceFavicon,
-              externalUrl: effectiveExternalUrl,
-              variant: 'card',
-            }}
-          />
-        </a>
-      )}
+      </div>
 
       {/* FOOTER: Price & actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-surface-container-low">
-        <span className="font-headline-md text-lg sm:text-xl font-black text-primary">
+        <span className="font-headline-sm text-headline-sm font-black text-primary">
           {displayPrice || 'Po dogovoru'}
         </span>
         <div className="flex items-center gap-2 flex-wrap">
