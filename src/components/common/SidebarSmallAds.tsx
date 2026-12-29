@@ -167,14 +167,14 @@ export function SidebarSmallAds({ maxItems = 6 }: SidebarSmallAdsProps) {
 
   return (
     <section
-      aria-label="Mali oglasi"
+      aria-label="Partnerji"
       className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-primary/25 ring-1 ring-primary/10 flex flex-col gap-space-sm"
     >
       <div className="flex items-center justify-between pb-1.5 border-b border-primary/15">
         <div className="flex items-center gap-2 min-w-0">
           <Megaphone className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
           <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate">
-            Izpostavljeni oglasi
+            Partnerji
           </h3>
         </div>
       </div>
