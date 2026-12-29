@@ -406,7 +406,7 @@ export const EventPost: React.FC<EventPostProps> = ({
 
   return (
     <article className={`bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm border transition-all duration-200 hover:shadow-md flex flex-col ${
-      isGrid ? 'h-full min-w-0' : 'sm:flex-row'
+      isGrid ? 'h-full min-w-0' : 'sm:flex-row sm:items-center p-3 sm:p-3.5 gap-3 sm:gap-4'
     } ${
       isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-surface-container-high'
     }`}>
@@ -416,9 +416,9 @@ export const EventPost: React.FC<EventPostProps> = ({
           onClick={handleOpenDetail}
           className={`${
             isGrid
-              ? 'w-full h-44 overflow-hidden'
-              : 'w-full sm:w-56 md:w-64 bg-surface-container-low/60 flex items-center justify-center p-2.5 border-b sm:border-b-0 sm:border-r border-surface-container/60'
-          } shrink-0 relative block cursor-pointer group`}
+              ? 'w-full h-44 block'
+              : 'w-fit max-w-full sm:max-w-[260px] md:max-w-[300px] mx-auto sm:mx-0 bg-surface-container-low/70 border border-surface-container rounded-xl p-1 flex items-center justify-center'
+          } shrink-0 relative cursor-pointer group overflow-hidden`}
           title="Odpri samostojno stran tega dogodka"
         >
           <ResilientEmbedImage
@@ -426,9 +426,9 @@ export const EventPost: React.FC<EventPostProps> = ({
             className={
               isGrid
                 ? 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300'
-                : 'max-w-full max-h-[300px] sm:max-h-[260px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.02]'
+                : 'block max-w-full max-h-[300px] sm:max-h-[280px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]'
             }
-            placeholderClassName={isGrid ? undefined : 'min-h-[160px] sm:min-h-[180px] rounded-xl'}
+            placeholderClassName={isGrid ? undefined : 'w-56 min-h-[160px] sm:min-h-[180px] rounded-lg'}
             src={imgSrc}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
             showLoadingShimmer={true}
@@ -457,7 +457,7 @@ export const EventPost: React.FC<EventPostProps> = ({
           )}
         </a>
       )}
-      <div className={`${isGrid ? 'p-3.5 sm:p-4 gap-2.5 min-w-0' : 'p-4 sm:p-5 gap-3 min-w-0'} flex flex-col justify-between flex-1`}>
+      <div className={`${isGrid ? 'p-3.5 sm:p-4 gap-2.5 min-w-0' : 'p-0.5 sm:py-0.5 sm:pr-1 gap-3 min-w-0 self-stretch'} flex flex-col justify-between flex-1`}>
         <div>
           {(!shouldShowMediaSlot || !isGrid) ? (
             <div className="flex flex-col gap-2 mb-1">

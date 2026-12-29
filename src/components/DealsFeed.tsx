@@ -2350,7 +2350,7 @@ function DealFeedCard({
   return (
     <div className={getFeedCardAnimationClass(idx, pageSize)}>
       <article
-        className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col sm:flex-row min-w-0 group ${
+        className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col sm:flex-row sm:items-center p-3 sm:p-3.5 gap-3 sm:gap-4 min-w-0 group ${
           isPromoted
             ? 'border-amber-500/40 ring-1 ring-amber-500/20'
             : 'border-surface-container/60 hover:border-surface-container-high'
@@ -2360,15 +2360,15 @@ function DealFeedCard({
         <a
           href={dealUrl}
           onClick={handleOpenDeal}
-          className="w-full sm:w-56 md:w-64 bg-surface-container-low/60 shrink-0 relative flex items-center justify-center p-2.5 border-b sm:border-b-0 sm:border-r border-surface-container/60 cursor-pointer"
+          className="w-fit max-w-full sm:max-w-[260px] md:max-w-[300px] mx-auto sm:mx-0 bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer"
           title="Odpri samostojno stran te ugodnosti"
         >
           <ResilientEmbedImage
             src={dealImg}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
             alt={cleanTitle}
-            className="max-w-full max-h-[300px] sm:max-h-[260px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.02]"
-            placeholderClassName="min-h-[160px] sm:min-h-[180px] rounded-xl"
+            className="block max-w-full max-h-[300px] sm:max-h-[280px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]"
+            placeholderClassName="w-56 min-h-[160px] sm:min-h-[180px] rounded-lg"
             loading="lazy"
             showLoadingShimmer={true}
             isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
@@ -2385,7 +2385,7 @@ function DealFeedCard({
         </a>
 
         {/* CONTENT AREA */}
-        <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3 min-w-0">
+        <div className="p-0.5 sm:py-0.5 sm:pr-1 flex flex-col justify-between flex-1 gap-3 min-w-0 self-stretch">
           <div>
             {/* Header Row: Actions above full-width partner info so the profile name never overlaps or truncates */}
             <div className="flex flex-col gap-1.5">
