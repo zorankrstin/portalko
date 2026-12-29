@@ -11,6 +11,7 @@ import { ReportsManager } from './admin/ReportsManager';
 import { PortalSettingsManager } from './admin/PortalSettingsManager';
 import { SocialLinksManager } from './admin/SocialLinksManager';
 import { BannerManager } from './admin/BannerManager';
+import { SidebarSmallAdsManager } from './admin/SidebarSmallAdsManager';
 import { AdminActivityLog } from './admin/AdminActivityLog';
 import { AdminDirectoryTab } from './admin/AdminDirectoryTab';
 import { EmailDeliveryTracker } from './admin/EmailDeliveryTracker';
@@ -136,6 +137,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
     return 'posts';
   });
   const [pendingReportsCount, setPendingReportsCount] = useState<number>(0);
+  const [bannersSubTab, setBannersSubTab] = useState<'banners' | 'sidebar_ads'>('banners');
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [showUserGrowthChart, setShowUserGrowthChart] = useState(true);
@@ -1285,7 +1287,7 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         }`}
       >
         <Megaphone className="w-4 h-4" />
-        <span>Promocijske pasice</span>
+        <span>Pasice & Mali oglasi</span>
       </button>
       <button 
         onClick={() => setActiveTab('rss')}
@@ -2792,10 +2794,38 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
           </div>
         )}
 
-        {/* Tab Content: Promotion Banners */}
+        {/* Tab Content: Promotion Banners & Right-Sidebar Small Ads */}
         {activeTab === 'banners' && (
-          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <BannerManager currentUserId={currentUser?.id} />
+          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-4">
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-container-low border border-surface-container">
+              <button
+                type="button"
+                onClick={() => setBannersSubTab('banners')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  bannersSubTab === 'banners'
+                    ? 'bg-primary text-on-primary shadow-2xs'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                Promocijske pasice
+              </button>
+              <button
+                type="button"
+                onClick={() => setBannersSubTab('sidebar_ads')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  bannersSubTab === 'sidebar_ads'
+                    ? 'bg-primary text-on-primary shadow-2xs'
+                    : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                Mali oglasi (desna vrstica)
+              </button>
+            </div>
+            {bannersSubTab === 'banners' ? (
+              <BannerManager currentUserId={currentUser?.id} />
+            ) : (
+              <SidebarSmallAdsManager currentUserId={currentUser?.id} />
+            )}
           </div>
         )}
 

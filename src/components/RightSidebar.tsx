@@ -2,6 +2,7 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { AdSense } from './ads/AdSense';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
+import { SidebarSmallAds } from './common/SidebarSmallAds';
 import type { PostDetailTarget } from '../types';
 
 const WeatherWidget = lazy(() => import('./WeatherWidget').then(m => ({ default: m.WeatherWidget })));
@@ -37,6 +38,9 @@ export function RightSidebar({ onNavigatePost, hideWeather = false }: RightSideb
 
       {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
+
+      {/* Mali oglasi partnerjev (admin) */}
+      <SidebarSmallAds />
 
       {/* VREME WIDGET - Lazy-loaded only on desktop viewports */}
       {isDesktop && !hideWeather && (

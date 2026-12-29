@@ -9,6 +9,7 @@ import { BackToTopButton } from './components/BackToTopButton';
 import { Breadcrumbs } from './components/Breadcrumbs';
 import { PromotionBannerZone } from './components/common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './components/common/FeaturedPromotedSidebar';
+import { SidebarSmallAds } from './components/common/SidebarSmallAds';
 
 const RightSidebarAds = lazy(() => import('./components/RightSidebarAds').then(m => ({ default: m.RightSidebarAds })));
 const RightSidebarEvents = lazy(() => import('./components/RightSidebarEvents').then(m => ({ default: m.RightSidebarEvents })));
@@ -1152,8 +1153,9 @@ export default function App() {
                   viewportVisibility="mobile-only"
                   className="lg:hidden"
                 />
-                <div className="lg:hidden">
+                <div className="lg:hidden flex flex-col gap-space-md">
                   <FeaturedPromotedSidebar onNavigatePost={handleNavigatePost} />
+                  <SidebarSmallAds />
                 </div>
               </>
             )}

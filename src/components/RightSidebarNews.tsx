@@ -1,6 +1,7 @@
 import { AdSense } from './ads/AdSense';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
+import { SidebarSmallAds } from './common/SidebarSmallAds';
 import type { PostDetailTarget } from '../types';
 
 export interface RightSidebarNewsProps {
@@ -21,6 +22,9 @@ export function RightSidebarNews({ onNavigatePost }: RightSidebarNewsProps = {})
 
       {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
+
+      {/* Mali oglasi partnerjev (admin) */}
+      <SidebarSmallAds />
       
       {/* Oglasni prostor */}
       <AdSense />

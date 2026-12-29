@@ -422,6 +422,31 @@
         "createdAt": { "type": "string" }
       },
       "required": ["id", "entryId", "rating", "comment", "authorName", "createdAt"]
+    },
+    "SidebarAd": {
+      "title": "Right Sidebar Small Ad",
+      "description": "Compact promoted card shown in the right sidebar (and below bottom banner on mobile/tablet) with profile image, text, and internal or external advertiser link",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 280 },
+        "imageUrl": { "type": "string", "maxLength": 350000 },
+        "targetUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "linkType": { "type": "string", "enum": ["internal", "external"] },
+        "label": { "type": "string", "enum": ["OGLAS", "PROMO", "NOVO", "PARTNER"] },
+        "metaText": { "type": "string", "maxLength": 80 },
+        "isActive": { "type": "boolean" },
+        "order": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "clicksCount": { "type": "integer" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdById": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "title", "description", "targetUrl", "linkType", "label", "isActive", "order", "clicksCount", "createdAt"]
     }
   },
   "firestore": {
@@ -516,6 +541,10 @@
     "/directory_entries/{entryId}/reviews/{reviewId}": {
       "schema": "DirectoryReview",
       "description": "5-star user ratings and comments for individual Imenik directory entries"
+    },
+    "/sidebar_ads/{adId}": {
+      "schema": "SidebarAd",
+      "description": "Small right-sidebar ads managed by admins with small profile image, text, and internal Portalko or external advertiser URL"
     }
   }
 }

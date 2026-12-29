@@ -118,6 +118,30 @@ export interface PromotionBanner {
   createdById?: string;
 }
 
+// ---------------- RIGHT SIDEBAR SMALL AD TYPES ----------------
+export type SidebarAdLinkType = 'internal' | 'external';
+export type SidebarAdBadgeLabel = 'OGLAS' | 'PROMO' | 'NOVO' | 'PARTNER';
+
+export interface SidebarAd {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl?: string;
+  targetUrl: string;
+  linkType: SidebarAdLinkType;
+  label: SidebarAdBadgeLabel;
+  metaText?: string;
+  isActive: boolean;
+  order: number;
+  startDate?: string;
+  endDate?: string;
+  clicksCount: number;
+  createdAt: string;
+  updatedAt?: string;
+  createdBy?: string;
+  createdById?: string;
+}
+
 // ---------------- ADMIN ACTIVITY LOG TYPES ----------------
 export type AdminActionCategory = 'users' | 'banners' | 'categories' | 'posts' | 'settings' | 'reports';
 

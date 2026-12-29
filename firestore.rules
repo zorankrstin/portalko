@@ -254,6 +254,52 @@ service cloud.firestore {
       allow write: if true;
     }
 
+    // Small Right-Sidebar Ads Collection (profile image, ad text, internal or external link)
+    function isValidSidebarAd(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'targetUrl', 'linkType', 'label', 'isActive', 'order', 'clicksCount', 'createdAt']) &&
+             data.keys().hasOnly(['id', 'title', 'description', 'imageUrl', 'targetUrl', 'linkType', 'label', 'metaText', 'isActive', 'order', 'startDate', 'endDate', 'clicksCount', 'createdAt', 'updatedAt', 'createdBy', 'createdById']) &&
+             isValidId(data.id) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 280 &&
+             data.targetUrl is string && data.targetUrl.size() >= 1 && data.targetUrl.size() <= 1000 &&
+             data.targetUrl.matches('^(https?://|/).+') &&
+             data.linkType in ['internal', 'external'] &&
+             data.label in ['OGLAS', 'PROMO', 'NOVO', 'PARTNER'] &&
+             data.isActive is bool &&
+             data.order is number && data.order >= 0 && data.order <= 10000 &&
+             data.clicksCount is int && data.clicksCount >= 0 && data.clicksCount <= 100000000 &&
+             data.createdAt is string && data.createdAt.size() <= 64 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000 && (data.imageUrl == '' || data.imageUrl.matches('^(https?://|/|data:image/(jpeg|jpg|png|webp|gif);base64,).+')))) &&
+             (!('metaText' in data) || (data.metaText is string && data.metaText.size() <= 80)) &&
+             (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32)) &&
+             (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64)) &&
+             (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+             (!('createdById' in data) || (data.createdById is string && data.createdById.size() <= 128));
+    }
+
+    function isSidebarAdClickIncrement() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicksCount']) &&
+             request.resource.data.clicksCount is int &&
+             request.resource.data.clicksCount == resource.data.clicksCount + 1;
+    }
+
+    match /sidebar_ads/{adId} {
+      allow read: if true;
+      allow create: if isValidId(adId) &&
+                       isAdmin() &&
+                       isValidSidebarAd(request.resource.data) &&
+                       request.resource.data.id == adId;
+      allow update: if isValidId(adId) && (
+                       isSidebarAdClickIncrement() ||
+                       (isAdmin() &&
+                        isValidSidebarAd(request.resource.data) &&
+                        request.resource.data.id == resource.data.id &&
+                        request.resource.data.createdAt == resource.data.createdAt)
+                     );
+      allow delete: if isValidId(adId) && isAdmin();
+    }
+
     // Admin Activity Logs Collection
     match /activity_logs/{logId} {
       allow read: if true;

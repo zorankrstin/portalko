@@ -9,6 +9,7 @@ import { useEventFilter } from '../contexts/EventFilterContext';
 import { getUpcomingEvents, getTodayYmd } from '../utils/eventFilterUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
+import { SidebarSmallAds } from './common/SidebarSmallAds';
 import { buildPostUrl, slugify } from '../utils/urlUtils';
 
 interface RightSidebarEventsProps {
@@ -80,6 +81,9 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
 
       {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
+
+      {/* Mali oglasi (desna vrstica) */}
+      <SidebarSmallAds />
       {/* 1. Interaktivni Koledar prireditev (Date Filter) */}
       <EventCalendarWidget events={allEvents} />
 

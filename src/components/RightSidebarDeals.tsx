@@ -10,6 +10,7 @@ import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
 import { buildPostUrl, slugify } from '../utils/urlUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
+import { SidebarSmallAds } from './common/SidebarSmallAds';
 import { AdSense } from './ads/AdSense';
 
 interface RightSidebarDealsProps {
@@ -70,6 +71,9 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
 
       {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
+
+      {/* Mali oglasi (desna vrstica) */}
+      <SidebarSmallAds />
 
       {/* 0. VROČE UGODNOSTI */}
       <div className="p-4 sm:p-5 rounded-2xl bg-surface-container-lowest shadow-sm border border-surface-container/60 space-y-3">

@@ -5,6 +5,7 @@ import { subscribeToAds, FirestoreAd } from '../services/firestoreService';
 import { scrollToPageTop } from '../utils/scrollUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
+import { SidebarSmallAds } from './common/SidebarSmallAds';
 import { ResilientEmbedImage } from './common/EmbedThumbnailPlaceholder';
 import { getActiveFallbackImage } from '../services/portalSettingsService';
 import {
@@ -89,6 +90,9 @@ export function RightSidebarAds({ onNavigatePost }: RightSidebarAdsProps = {}) {
 
       {/* Izpostavljeni oglasi (PROMO / OGLAS) */}
       <FeaturedPromotedSidebar onNavigatePost={onNavigatePost} />
+
+      {/* Mali oglasi (desna vrstica) */}
+      <SidebarSmallAds />
       
       {/* Priporočeni mali oglasi */}
       <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-space-sm">
