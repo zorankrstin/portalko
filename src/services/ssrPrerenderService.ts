@@ -3,6 +3,7 @@ import { isLiveSitemapDoc } from '../utils/sitemapGenerator';
 import { PORTAL_RSS_FEEDS } from '../utils/rssFeedGenerator';
 import { SLOVENIAN_WEATHER_CITIES, getWeatherCitiesByRegion } from '../data/weatherCities';
 import { normalizeRssNewsSources } from '../data/rssNewsSources';
+import { formatDailyUpdatedLabel } from '../utils/dateUtils';
 import {
   OgCollectionName,
   CachedOgDoc,
@@ -239,6 +240,7 @@ function renderSsrShell(params: {
   activeSection?: string;
   breadcrumbs: Array<{ label: string; href?: string }>;
   contentHtml: string;
+  lastUpdatedIso?: string;
 }): string {
   const navItems = [
     { label: 'Domov', href: '/', key: 'main' },
@@ -293,7 +295,13 @@ function renderSsrShell(params: {
   </main>
   <footer class="border-t border-surface-container bg-surface-container-lowest mt-12">
     <div class="max-w-6xl mx-auto px-4 py-6 text-xs text-on-surface-variant flex flex-wrap items-center justify-between gap-4">
-      <p>© ${new Date().getFullYear()} Portalko.net – Slovenski spletni portal za novice, male oglase, dogodke, akcije, blog in imenik podjetij.</p>
+      <div class="flex flex-col gap-1">
+        <p>© ${new Date().getFullYear()} Portalko.net – Slovenski spletni portal za novice, male oglase, dogodke, akcije, blog in imenik podjetij.</p>
+        ${(() => {
+          const freshness = formatDailyUpdatedLabel(params.lastUpdatedIso);
+          return `<p class="text-[11px] text-outline">Nazadnje posodobljeno: <time datetime="${escapeHtmlAttr(freshness.iso)}" itemprop="dateModified">${escapeText(freshness.display)}</time></p>`;
+        })()}
+      </div>
       <nav aria-label="Noga" class="flex flex-wrap items-center gap-4">
         <a href="/o-nas" class="hover:text-primary hover:underline">O nas</a>
         <a href="/pogoji-uporabe" class="hover:text-primary hover:underline">Pogoji uporabe</a>
@@ -1018,6 +1026,10 @@ export async function resolvePrerenderedPublicPage(
     .filter((c): c is PrerenderCardItem => Boolean(c))
     .sort((a, b) => b.timestampMs - a.timestampMs);
 
+  const nowMs = Date.now();
+  const latestCardMs = allCards.find((c) => c.timestampMs > 0 && c.timestampMs <= nowMs)?.timestampMs || 0;
+  const siteLastUpdatedIso = formatDailyUpdatedLabel(latestCardMs > 0 ? latestCardMs : nowMs).iso;
+
   let activeSection: string = 'main';
   let feedHeading = meta.title.split('|')[0].trim();
   let feedLead = meta.description;
@@ -1132,6 +1144,7 @@ export async function resolvePrerenderedPublicPage(
       ...(matchedSource ? [{ label: matchedSource.name }] : []),
     ];
 
+    const newsUpdatedIso = formatDailyUpdatedLabel(Date.now()).iso;
     const newsJsonLd: Record<string, any> = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -1140,6 +1153,7 @@ export async function resolvePrerenderedPublicPage(
           url: canonical,
           name: resolvedNews.metaTitle,
           description: resolvedNews.metaDescription,
+          dateModified: newsUpdatedIso,
           inLanguage: 'sl-SI',
         },
         {
@@ -1172,10 +1186,12 @@ export async function resolvePrerenderedPublicPage(
         .join('')}
     </nav>`;
 
+    const newsFreshness = formatDailyUpdatedLabel(newsUpdatedIso);
     const newsHtml = `<section class="flex flex-col gap-4">
       <div class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6">
         <h1 class="text-2xl sm:text-3xl font-extrabold text-on-surface">${escapeText(resolvedNews.h1)}</h1>
         <h2 class="text-sm text-on-surface-variant mt-2 leading-relaxed font-normal">${escapeText(resolvedNews.h2)}</h2>
+        <p class="text-xs text-outline mt-2">Posodobljeno: <time datetime="${escapeHtmlAttr(newsFreshness.iso)}">${escapeText(newsFreshness.display)}</time></p>
         ${sourcesNavHtml}
       </div>
     </section>`;
@@ -1188,6 +1204,7 @@ export async function resolvePrerenderedPublicPage(
         description: resolvedNews.metaDescription,
         keywords: resolvedNews.metaKeywords,
         canonicalUrl: canonical,
+        modifiedTime: newsUpdatedIso,
         jsonLd: newsJsonLd,
       },
       bodyHtml: renderSsrShell({
@@ -1195,6 +1212,7 @@ export async function resolvePrerenderedPublicPage(
         activeSection: 'news',
         breadcrumbs: newsBreadcrumbs,
         contentHtml: newsHtml,
+        lastUpdatedIso: newsUpdatedIso,
       }),
     };
   } else if (sectionSeg === 'blog') {
@@ -1215,6 +1233,7 @@ export async function resolvePrerenderedPublicPage(
     url: meta.canonicalUrl,
     name: meta.title,
     description: meta.description,
+    dateModified: siteLastUpdatedIso,
     inLanguage: 'sl-SI',
     ...(filteredCards.length > 0
       ? {
@@ -1257,6 +1276,7 @@ export async function resolvePrerenderedPublicPage(
     isPublicRoute: true,
     meta: {
       ...meta,
+      modifiedTime: meta.modifiedTime || siteLastUpdatedIso,
       jsonLd: meta.jsonLd || collectionJsonLd,
     },
     bodyHtml: renderSsrShell({
@@ -1264,6 +1284,7 @@ export async function resolvePrerenderedPublicPage(
       activeSection,
       breadcrumbs,
       contentHtml: sectionHtml,
+      lastUpdatedIso: siteLastUpdatedIso,
     }),
   };
 }

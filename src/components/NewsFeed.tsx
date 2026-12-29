@@ -14,6 +14,7 @@ import { usePageSeo, useNewsSourceSeo, resolveNewsSourceSeoConfig } from '../ser
 import { getRssSourceSlug, findRssSourceBySlug } from '../data/rssNewsSources';
 import { buildNewsUrl, slugify } from '../utils/urlUtils';
 import { updatePageSeo } from '../utils/seoUtils';
+import { formatDailyUpdatedLabel } from '../utils/dateUtils';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { PromotedCrossFeedSection } from './common/PromotedCrossFeedSection';
 import type { PostDetailTarget } from '../types';
@@ -124,6 +125,8 @@ export function NewsFeed({
     setPage(1);
   }, [sourceSlug]);
 
+  const latestNewsFreshnessIso = formatDailyUpdatedLabel(rssItems[0]?.pubDate).iso;
+
   // Synchronize document SEO metadata, canonical URL, and JSON-LD for /novice and /novice/:sourceSlug
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -140,6 +143,7 @@ export function NewsFeed({
         url: sourceUrl,
         canonicalUrl: effectiveCanonical,
         type: 'website',
+        modifiedTime: latestNewsFreshnessIso,
         robots: 'index, follow',
         jsonLd: {
           '@context': 'https://schema.org',
@@ -149,6 +153,7 @@ export function NewsFeed({
               url: effectiveCanonical,
               name: resolvedSourceSeo.metaTitle,
               description: resolvedSourceSeo.metaDescription,
+              dateModified: latestNewsFreshnessIso,
               inLanguage: 'sl-SI',
             },
             {
@@ -175,6 +180,7 @@ export function NewsFeed({
         url: newsUrl,
         canonicalUrl: effectiveCanonical,
         type: 'website',
+        modifiedTime: latestNewsFreshnessIso,
         robots: 'index, follow',
         jsonLd: {
           '@context': 'https://schema.org',
@@ -184,11 +190,12 @@ export function NewsFeed({
           description:
             currentSeo?.metaDescription ||
             'Zadnje novice iz osrednjih slovenskih medijev in RSS virov v živo. Preverite aktualna dogajanja v Sloveniji in po svetu na portalu Portalko.',
+          dateModified: latestNewsFreshnessIso,
           inLanguage: 'sl-SI',
         },
       });
     }
-  }, [activeSource, resolvedSourceSeo, currentSeo]);
+  }, [activeSource, resolvedSourceSeo, currentSeo, latestNewsFreshnessIso]);
 
   const handleSelectSourcePill = (slug: string) => {
     setPage(1);

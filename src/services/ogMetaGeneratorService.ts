@@ -1686,15 +1686,21 @@ export function injectOgTagsIntoSpaHtml(
     html = removeHeadMetaTag(html, 'property', 'article:published_time');
   }
 
-  if (meta.ogType === 'article' && (meta.modifiedTime || meta.publishedTime)) {
+  const effectiveModified = meta.modifiedTime || meta.publishedTime || '';
+  if (meta.ogType === 'article' && effectiveModified) {
     html = upsertHeadMetaTag(
       html,
       'property',
       'article:modified_time',
-      meta.modifiedTime || meta.publishedTime || ''
+      effectiveModified
     );
   } else {
     html = removeHeadMetaTag(html, 'property', 'article:modified_time');
+  }
+
+  if (effectiveModified) {
+    html = upsertHeadMetaTag(html, 'property', 'og:updated_time', effectiveModified);
+    html = upsertHeadMetaTag(html, 'name', 'last-modified', effectiveModified);
   }
 
   html = upsertHeadMetaTag(html, 'name', 'twitter:card', 'summary_large_image');
@@ -1778,6 +1784,9 @@ export function buildPreRenderedCrawlerHtml(
           name: meta.title,
           description: meta.description,
           primaryImageOfPage: { '@type': 'ImageObject', url: meta.image },
+          ...(meta.modifiedTime || meta.publishedTime
+            ? { dateModified: meta.modifiedTime || meta.publishedTime }
+            : {}),
         };
 
   const semanticBody =
@@ -1817,6 +1826,7 @@ export function buildPreRenderedCrawlerHtml(
     ${meta.ogType === 'article' && meta.author ? `<meta property="article:author" content="${escapeHtmlAttr(meta.author)}" />` : ''}
     ${meta.ogType === 'article' && meta.publishedTime ? `<meta property="article:published_time" content="${escapeHtmlAttr(meta.publishedTime)}" />` : ''}
     ${meta.ogType === 'article' && (meta.modifiedTime || meta.publishedTime) ? `<meta property="article:modified_time" content="${escapeHtmlAttr(meta.modifiedTime || meta.publishedTime || '')}" />` : ''}
+    ${(meta.modifiedTime || meta.publishedTime) ? `<meta property="og:updated_time" content="${escapeHtmlAttr(meta.modifiedTime || meta.publishedTime || '')}" />\n    <meta name="last-modified" content="${escapeHtmlAttr(meta.modifiedTime || meta.publishedTime || '')}" />` : ''}
     ${meta.ogType === 'article' && meta.section ? `<meta property="article:section" content="${escapeHtmlAttr(meta.section)}" />` : ''}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="${safeUrl}" />

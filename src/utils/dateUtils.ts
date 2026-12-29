@@ -120,6 +120,45 @@ export function formatFullSlovenianDateTime(dateStr?: string | null): string | u
   });
 }
 
+/**
+ * Formats a freshness / last-updated timestamp for visible <time> tags and Schema.org dateModified.
+ * Clamps invalid or future timestamps to now so search engines never see fabricated future dates.
+ */
+export function formatDailyUpdatedLabel(dateStr?: string | number | null): { iso: string; display: string } {
+  const now = new Date();
+  let date = now;
+  if (typeof dateStr === 'number' && Number.isFinite(dateStr) && dateStr > 0) {
+    const candidate = new Date(dateStr);
+    if (!Number.isNaN(candidate.getTime()) && candidate.getTime() <= now.getTime()) {
+      date = candidate;
+    }
+  } else if (typeof dateStr === 'string' && dateStr.trim()) {
+    const candidate = parseRssDate(dateStr);
+    if (candidate && !Number.isNaN(candidate.getTime()) && candidate.getTime() <= now.getTime()) {
+      date = candidate;
+    }
+  }
+
+  const datePart = new Intl.DateTimeFormat('sl-SI', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Ljubljana',
+  }).format(date);
+
+  const timePart = new Intl.DateTimeFormat('sl-SI', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Europe/Ljubljana',
+  }).format(date);
+
+  return {
+    iso: date.toISOString(),
+    display: `${datePart} ob ${timePart}`,
+  };
+}
+
 export interface EventDateInfo {
   day: string;
   month: string;

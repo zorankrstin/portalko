@@ -41,6 +41,8 @@ import { initAnalyticsNavigationTracker } from './utils/analyticsUtils';
 import { parseUrlPath, buildPostUrl, buildTagUrl, buildWeatherUrl, buildNewsUrl, navigateApp, slugify, SECTION_TO_SLUG, VIEW_HASH_MAP } from './utils/urlUtils';
 import { openCookieSettingsModal } from './services/cookieConsentService';
 import { initEmbedCopyLinkDelegation } from './utils/embedUtils';
+import { formatDailyUpdatedLabel } from './utils/dateUtils';
+import { getCachedRssNews } from './services/rssService';
 
 export { VIEW_HASH_MAP };
 
@@ -53,6 +55,19 @@ export default function App() {
   const [selectedPostTarget, setSelectedPostTarget] = useState<PostDetailTarget | null>(null);
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<AuthorProfileTarget | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('');
+  const [portalFreshness, setPortalFreshness] = useState<{ iso: string; display: string }>(() => {
+    const latestPub = getCachedRssNews()[0]?.pubDate;
+    return formatDailyUpdatedLabel(latestPub);
+  });
+
+  useEffect(() => {
+    const syncFreshness = () => {
+      const latestPub = getCachedRssNews()[0]?.pubDate;
+      setPortalFreshness(formatDailyUpdatedLabel(latestPub));
+    };
+    window.addEventListener('rss_feeds_updated', syncFreshness);
+    return () => window.removeEventListener('rss_feeds_updated', syncFreshness);
+  }, []);
   const [selectedWeatherCitySlug, setSelectedWeatherCitySlug] = useState<string | undefined>(undefined);
   const [selectedNewsSourceSlug, setSelectedNewsSourceSlug] = useState<string | undefined>(undefined);
   const [previousView, setPreviousView] = useState<ViewMode>('main');
@@ -412,15 +427,29 @@ export default function App() {
     const pageConfig = seoMap[effectiveSeoKey] || DEFAULT_PAGE_SEO[effectiveSeoKey];
     if (pageConfig) {
       const pageUrl = `${window.location.origin}${pageConfig.path === '/' ? '/' : pageConfig.path}`;
+      const effectiveCanonical = pageConfig.canonicalUrl || pageUrl;
       updatePageSeo({
         title: pageConfig.metaTitle,
         description: pageConfig.metaDescription,
         keywords: pageConfig.metaKeywords,
         url: pageUrl,
-        canonicalUrl: pageConfig.canonicalUrl || pageUrl,
+        canonicalUrl: effectiveCanonical,
         image: pageConfig.ogImage || '/favicon.png',
         type: 'website',
+        modifiedTime: portalFreshness.iso,
         robots: currentView === 'saved' ? 'noindex, nofollow' : 'index, follow',
+        jsonLd:
+          currentView === 'saved'
+            ? undefined
+            : {
+                '@context': 'https://schema.org',
+                '@type': effectiveSeoKey === 'main' ? 'WebSite' : 'CollectionPage',
+                url: effectiveCanonical,
+                name: pageConfig.metaTitle,
+                description: pageConfig.metaDescription,
+                dateModified: portalFreshness.iso,
+                inLanguage: 'sl-SI',
+              },
       });
     }
   }, [currentView, selectedAuthorProfile, selectedTag, currentUser, seoMap, tagSeoMap]);
@@ -1212,8 +1241,15 @@ export default function App() {
               <span aria-hidden="true">•</span>
               <a className="hover:text-primary transition-colors" href="/o-nas">O nas</a>
             </div>
-            <p className="text-outline font-label-caps text-label-caps">
-              © 2026 Portalko • Vse pravice pridržane
+            <p className="text-outline font-label-caps text-label-caps flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-0.5">
+              <span>© 2026 Portalko • Vse pravice pridržane</span>
+              <span aria-hidden="true">•</span>
+              <span>
+                Nazadnje posodobljeno:{' '}
+                <time dateTime={portalFreshness.iso} itemProp="dateModified" className="font-semibold text-on-surface-variant">
+                  {portalFreshness.display}
+                </time>
+              </span>
             </p>
           </div>
         </div>

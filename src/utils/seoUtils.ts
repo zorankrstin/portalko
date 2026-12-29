@@ -195,6 +195,14 @@ export function updatePageSeo(options: SeoMetadataOptions = {}) {
     removeMetaTag('property', 'article:modified_time');
   }
 
+  if (options.modifiedTime) {
+    setMetaTag('property', 'og:updated_time', options.modifiedTime);
+    setMetaTag('name', 'last-modified', options.modifiedTime);
+  } else if (options.publishedTime) {
+    setMetaTag('property', 'og:updated_time', options.publishedTime);
+    setMetaTag('name', 'last-modified', options.publishedTime);
+  }
+
   if (ogType === 'article' && options.section) {
     setMetaTag('property', 'article:section', options.section);
   } else {
