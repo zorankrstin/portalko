@@ -82,8 +82,8 @@ function MaliOglasiFeedAdCard({
 
   return (
     <article
-      className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col sm:flex-row ${
-        isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/50 hover:border-surface-container-high'
+      className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col sm:flex-row min-w-0 ${
+        isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-surface-container-high'
       }`}
     >
       {shouldShowMediaSlot && (
@@ -93,12 +93,13 @@ function MaliOglasiFeedAdCard({
             e.preventDefault();
             window.location.hash = `ad-${ad.id}`;
           }}
-          className="sm:w-56 h-48 sm:h-auto bg-surface-container shrink-0 relative block cursor-pointer group overflow-hidden"
+          className="w-full sm:w-56 md:w-64 bg-surface-container-low/60 shrink-0 relative flex items-center justify-center p-2.5 border-b sm:border-b-0 sm:border-r border-surface-container/60 cursor-pointer group"
           title="Odpri samostojno stran tega oglasa"
         >
           <ResilientEmbedImage
             alt={cleanTitle}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="max-w-full max-h-[300px] sm:max-h-[260px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.02]"
+            placeholderClassName="min-h-[160px] sm:min-h-[180px] rounded-xl"
             src={displayImage}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExt?.images || [])]}
             showLoadingShimmer={true}
@@ -113,25 +114,23 @@ function MaliOglasiFeedAdCard({
               variant: 'card',
             }}
           />
-          <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap">
-            {isPromoted && <PromotedBadge type={badgeType} size="sm" />}
-            <span className="px-2 py-0.5 rounded-md bg-primary text-on-primary font-label-caps text-[10px] font-bold uppercase tracking-wider shadow-sm">
-              {ad.categoryName || ad.category || 'Mali oglas'}
-            </span>
-          </div>
-          {ad.subcategoryName && (
-            <span className="absolute bottom-2 left-2 z-20 px-2 py-0.5 rounded-md bg-black/60 text-white font-label-caps text-[9px] font-semibold backdrop-blur-xs">
-              {ad.subcategoryName}
-            </span>
-          )}
         </a>
       )}
-      <div className="p-4 flex flex-col justify-between flex-1 gap-3">
+      <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3 min-w-0">
         <div>
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+              {isPromoted && <PromotedBadge type={badgeType} size="sm" />}
+              <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 font-label-caps text-[10px] font-bold uppercase tracking-wider">
+                {ad.categoryName || ad.category || 'Mali oglas'}
+              </span>
+              {ad.subcategoryName && (
+                <span className="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-label-caps text-[10px] font-semibold">
+                  {ad.subcategoryName}
+                </span>
+              )}
               <span className="font-label-caps text-[10px] text-outline flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-primary" /> {ad.location || ad.region || 'Slovenija'}
+                <MapPin className="w-3 h-3 text-primary shrink-0" /> {ad.location || ad.region || 'Slovenija'}
               </span>
               {(effectiveIsExternal || effectiveExternalUrl) && (
                 <>
@@ -146,7 +145,7 @@ function MaliOglasiFeedAdCard({
                 </>
               )}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <BookmarkButton
                 id={ad.id}
                 data={{
@@ -232,7 +231,7 @@ function MaliOglasiFeedAdCard({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-container-low">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-surface-container-low">
           <div className="flex flex-col">
             <span className="font-headline-md text-base sm:text-lg font-black text-primary">
               {displayPrice || 'Po dogovoru'}

@@ -1205,7 +1205,8 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
           </div>
         </div>
 
-        {/* List of Deals with Photos (+ Cross-feed promoted posts on top) */}
+        {/* List of Deals with Full Uncropped Photos (+ Cross-feed promoted posts on top) */}
+        <div className="flex flex-col gap-space-md">
         {visibleFeedItems.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50 flex flex-col items-center gap-2">
             <Percent className="w-8 h-8 text-outline/50" />
@@ -1331,6 +1332,7 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
             );
           })
         )}
+        </div>
       </div>
 
       {/* 4. PAGINATION */}
@@ -2348,7 +2350,7 @@ function DealFeedCard({
   return (
     <div className={getFeedCardAnimationClass(idx, pageSize)}>
       <article
-        className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col sm:flex-row group ${
+        className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col sm:flex-row min-w-0 group ${
           isPromoted
             ? 'border-amber-500/40 ring-1 ring-amber-500/20'
             : 'border-surface-container/60 hover:border-surface-container-high'
@@ -2358,14 +2360,15 @@ function DealFeedCard({
         <a
           href={dealUrl}
           onClick={handleOpenDeal}
-          className="sm:w-52 md:w-56 h-48 sm:h-auto bg-surface-container shrink-0 relative overflow-hidden block cursor-pointer"
+          className="w-full sm:w-56 md:w-64 bg-surface-container-low/60 shrink-0 relative flex items-center justify-center p-2.5 border-b sm:border-b-0 sm:border-r border-surface-container/60 cursor-pointer"
           title="Odpri samostojno stran te ugodnosti"
         >
           <ResilientEmbedImage
             src={dealImg}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
             alt={cleanTitle}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="max-w-full max-h-[300px] sm:max-h-[260px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.02]"
+            placeholderClassName="min-h-[160px] sm:min-h-[180px] rounded-xl"
             loading="lazy"
             showLoadingShimmer={true}
             isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
@@ -2382,10 +2385,65 @@ function DealFeedCard({
         </a>
 
         {/* CONTENT AREA */}
-        <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
+        <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3 min-w-0">
           <div>
-            {/* Header Row: Partner info and actions */}
-            <div className="flex items-start justify-between gap-2">
+            {/* Header Row: Actions above full-width partner info so the profile name never overlaps or truncates */}
+            <div className="flex flex-col gap-1.5">
+              <div className={`flex items-center gap-1 ${isPromoted ? 'justify-between' : 'justify-end'}`}>
+                {isPromoted && (
+                  <PromotedBadge type={promoBadgeType} size="sm" />
+                )}
+                <div className="flex items-center gap-1 shrink-0">
+                  <BookmarkButton
+                    id={deal.id}
+                    data={{
+                      type: 'deal',
+                      category: 'deals',
+                      title: cleanTitle,
+                      price: effectiveNewPrice || deal.discount,
+                      discount: deal.discount,
+                      oldPrice: deal.oldPrice,
+                      newPrice: effectiveNewPrice,
+                      expirationDate: deal.expirationDate,
+                      author: deal.partner,
+                      authorName: deal.partner,
+                      partner: deal.partner,
+                      authorId: deal.partnerId || (deal as any).authorId,
+                      authorRole: deal.partnerRole,
+                      authorAvatar: deal.partnerAvatar || '',
+                      date: deal.date,
+                      description: cleanDescription,
+                      image: dealImg,
+                      code: deal.code,
+                      link: effectiveLink,
+                      votesCount: currentVotes,
+                      categoryName: deal.categoryName,
+                      region: deal.region,
+                      verifiedText: deal.verifiedText,
+                    }}
+                  />
+                  <ShareMenu
+                    id={deal.id}
+                    type="deal"
+                    title={cleanTitle}
+                    description={cleanDescription}
+                    imageUrl={dealImg}
+                    category={deal.categoryName || deal.category}
+                    author={deal.partner}
+                    discount={deal.discount}
+                    price={effectiveNewPrice || deal.discount || deal.oldPrice}
+                    location={deal.location || deal.region}
+                  />
+                  <ReportButton
+                    targetId={deal.id}
+                    targetType="deal"
+                    targetTitle={cleanTitle}
+                    targetAuthor={deal.partner}
+                    targetUrl={effectiveLink}
+                  />
+                </div>
+              </div>
+
               <div className="flex items-center gap-2.5 min-w-0">
                 <a
                   href={`/avtor/${slugify(deal.partner)}`}
@@ -2412,79 +2470,24 @@ function DealFeedCard({
                     className="w-7 h-7 sm:w-8 sm:h-8 ring-1 ring-black/10 group-hover/avatar:ring-2 group-hover/avatar:ring-primary shrink-0 shadow-xs transition-all"
                   />
                 </a>
-                <div className="flex items-center gap-2 flex-wrap min-w-0">
-                  <a
-                    href={`/avtor/${slugify(deal.partner)}`}
-                    data-author-name={deal.partner}
-                    data-author-id={deal.partnerId || (deal as any).authorId}
-                    data-author-avatar={deal.partnerAvatar || ''}
-                    data-author-role={deal.partnerRole || 'partner'}
-                    data-post-id={deal.id}
-                    data-post-type="deal"
-                    data-post-title={cleanTitle}
-                    data-post-image={dealImg}
-                    data-post-category={deal.categoryName || deal.category}
-                    data-post-price={effectiveNewPrice || deal.discount || deal.oldPrice}
-                    data-post-location={deal.region}
-                    className="font-label-lg text-xs sm:text-sm font-bold text-on-surface hover:text-primary hover:underline truncate transition-colors"
-                    title={`Ogled profila partnerja: ${deal.partner}`}
-                  >
-                    <UserDisplayName name={deal.partner} role={deal.partnerRole} />
-                  </a>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                {isPromoted && (
-                  <PromotedBadge type={promoBadgeType} size="sm" />
-                )}
-                <BookmarkButton
-                  id={deal.id}
-                  data={{
-                    type: 'deal',
-                    category: 'deals',
-                    title: cleanTitle,
-                    price: effectiveNewPrice || deal.discount,
-                    discount: deal.discount,
-                    oldPrice: deal.oldPrice,
-                    newPrice: effectiveNewPrice,
-                    expirationDate: deal.expirationDate,
-                    author: deal.partner,
-                    authorName: deal.partner,
-                    partner: deal.partner,
-                    authorId: deal.partnerId || (deal as any).authorId,
-                    authorRole: deal.partnerRole,
-                    authorAvatar: deal.partnerAvatar || '',
-                    date: deal.date,
-                    description: cleanDescription,
-                    image: dealImg,
-                    code: deal.code,
-                    link: effectiveLink,
-                    votesCount: currentVotes,
-                    categoryName: deal.categoryName,
-                    region: deal.region,
-                    verifiedText: deal.verifiedText,
-                  }}
-                />
-                <ShareMenu
-                  id={deal.id}
-                  type="deal"
-                  title={cleanTitle}
-                  description={cleanDescription}
-                  imageUrl={dealImg}
-                  category={deal.categoryName || deal.category}
-                  author={deal.partner}
-                  discount={deal.discount}
-                  price={effectiveNewPrice || deal.discount || deal.oldPrice}
-                  location={deal.location || deal.region}
-                />
-                <ReportButton
-                  targetId={deal.id}
-                  targetType="deal"
-                  targetTitle={cleanTitle}
-                  targetAuthor={deal.partner}
-                  targetUrl={effectiveLink}
-                />
+                <a
+                  href={`/avtor/${slugify(deal.partner)}`}
+                  data-author-name={deal.partner}
+                  data-author-id={deal.partnerId || (deal as any).authorId}
+                  data-author-avatar={deal.partnerAvatar || ''}
+                  data-author-role={deal.partnerRole || 'partner'}
+                  data-post-id={deal.id}
+                  data-post-type="deal"
+                  data-post-title={cleanTitle}
+                  data-post-image={dealImg}
+                  data-post-category={deal.categoryName || deal.category}
+                  data-post-price={effectiveNewPrice || deal.discount || deal.oldPrice}
+                  data-post-location={deal.region}
+                  className="font-label-lg text-xs sm:text-sm font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors min-w-0"
+                  title={`Ogled profila partnerja: ${deal.partner}`}
+                >
+                  <UserDisplayName name={deal.partner} role={deal.partnerRole} />
+                </a>
               </div>
             </div>
 
@@ -2624,7 +2627,7 @@ function DealFeedCard({
               </div>
 
               {deal.code && deal.code.trim() ? (
-                <div className="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-surface-container/60 ml-auto">
+                <div className="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-surface-container/60 max-w-full">
                   <span className="font-label-caps text-[10px] text-outline uppercase font-bold">
                     Koda:
                   </span>

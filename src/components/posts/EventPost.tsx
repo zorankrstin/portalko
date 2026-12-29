@@ -71,6 +71,7 @@ export interface EventPostProps {
   onAuthorClick?: (author: { name: string; id?: string; avatar?: string; role?: string; fromPostTarget?: PostDetailTarget }) => void;
   onCategoryClick?: (category?: string, categoryName?: string, subcategory?: string, subcategoryName?: string) => void;
   onLocationClick?: (location?: string, region?: string) => void;
+  layout?: 'list' | 'grid';
 }
 
 export const EventPost: React.FC<EventPostProps> = ({ 
@@ -117,7 +118,9 @@ export const EventPost: React.FC<EventPostProps> = ({
   onAuthorClick,
   onCategoryClick,
   onLocationClick,
+  layout = 'list',
 }) => {
+  const isGrid = layout === 'grid';
   const isDemoEvent = !id || id === 'event';
   const title = rawTitle ?? (isDemoEvent ? "Literarni večer z domačimi avtorji in akustični koncert Dua Sever" : "Dogodek");
   const categoryName = rawCategoryName ?? (isDemoEvent ? "Kultura & Umetnost • Kranj" : "Dogodek");
@@ -402,19 +405,30 @@ export const EventPost: React.FC<EventPostProps> = ({
   });
 
   return (
-    <article className={`bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm border transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col sm:flex-row ${
-      isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/50 hover:border-surface-container-high'
+    <article className={`bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm border transition-all duration-200 hover:shadow-md flex flex-col ${
+      isGrid ? 'h-full min-w-0' : 'sm:flex-row'
+    } ${
+      isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-surface-container-high'
     }`}>
       {shouldShowMediaSlot && (
         <a 
           href={postUrl}
           onClick={handleOpenDetail}
-          className="sm:w-60 h-48 sm:h-auto bg-surface-container shrink-0 relative block cursor-pointer group overflow-hidden"
+          className={`${
+            isGrid
+              ? 'w-full h-44 overflow-hidden'
+              : 'w-full sm:w-56 md:w-64 bg-surface-container-low/60 flex items-center justify-center p-2.5 border-b sm:border-b-0 sm:border-r border-surface-container/60'
+          } shrink-0 relative block cursor-pointer group`}
           title="Odpri samostojno stran tega dogodka"
         >
           <ResilientEmbedImage
             alt={title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className={
+              isGrid
+                ? 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300'
+                : 'max-w-full max-h-[300px] sm:max-h-[260px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.02]'
+            }
+            placeholderClassName={isGrid ? undefined : 'min-h-[160px] sm:min-h-[180px] rounded-xl'}
             src={imgSrc}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
             showLoadingShimmer={true}
@@ -430,111 +444,195 @@ export const EventPost: React.FC<EventPostProps> = ({
               variant: 'card',
             }}
           />
-          <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap">
-            <div className="bg-surface-container-lowest/90 backdrop-blur-md rounded-xl p-1.5 text-center min-w-[44px] shadow-sm border border-black/5">
-              <div className="text-[10px] font-bold text-primary uppercase font-label-caps">{displayMonth}</div>
-              <div className="text-base font-black text-on-surface leading-none mt-0.5">{displayDay}</div>
-            </div>
-            {isPromoted && (
-              <PromotedBadge type={promotionBadgeType} size="sm" />
-            )}
-          </div>
-        </a>
-      )}
-      <div className="p-space-md flex flex-col justify-between flex-1 gap-3">
-        <div>
-          {/* Header row when no image is shown: display date badge & promo badge nicely */}
-          {!shouldShowMediaSlot && (
-            <div className="flex items-center gap-3 mb-2.5">
-              <div className="bg-primary/10 rounded-xl px-2.5 py-1 text-center min-w-[46px] border border-primary/20 shrink-0">
+          {isGrid && (
+            <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap">
+              <div className="bg-surface-container-lowest/90 backdrop-blur-md rounded-xl p-1.5 text-center min-w-[44px] shadow-sm border border-black/5">
                 <div className="text-[10px] font-bold text-primary uppercase font-label-caps">{displayMonth}</div>
-                <div className="text-base font-black text-primary leading-none mt-0.5">{displayDay}</div>
+                <div className="text-base font-black text-on-surface leading-none mt-0.5">{displayDay}</div>
               </div>
               {isPromoted && (
                 <PromotedBadge type={promotionBadgeType} size="sm" />
               )}
             </div>
           )}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {effectiveAuthorDisplayName && (
-                <a
-                  href={authorUrl}
-                  onClick={(e) => {
-                    if (onAuthorClick) {
-                      e.preventDefault();
-                      onAuthorClick({
-                        name: effectiveAuthorDisplayName,
-                        id: effectiveAuthorId,
-                        avatar: effectiveAuthorAvatar,
-                        role: effectiveAuthorRole,
-                        fromPostTarget: {
-                          type: 'event',
-                          id,
-                          initialData: {
-                            title,
-                            image: imgSrc,
-                            category: categoryName || category,
-                            location,
-                          }
-                        }
-                      });
-                    }
-                  }}
-                  data-author-name={effectiveAuthorDisplayName}
-                  data-author-id={effectiveAuthorId}
-                  data-author-avatar={effectiveAuthorAvatar || ''}
-                  data-author-role={effectiveAuthorRole}
-                  data-post-id={id}
-                  data-post-type="event"
-                  data-post-title={title}
-                  data-post-image={image}
-                  data-post-category={categoryName || category}
-                  data-post-location={location}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface hover:text-primary hover:underline transition-colors group/author"
-                  title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
-                >
-                  <UserAvatar
-                    src={effectiveAuthorAvatar}
-                    name={effectiveAuthorDisplayName}
-                    userId={effectiveAuthorId}
-                    role={effectiveAuthorRole}
-                    size="sm"
-                    className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 ring-1.5 ring-surface-container-high group-hover/author:ring-primary shadow-xs transition-all"
-                  />
-                  <span>{effectiveAuthorDisplayName}</span>
-                  {isAuthorVerified && (
-                    <VerifiedBadge size="xs" />
+        </a>
+      )}
+      <div className={`${isGrid ? 'p-3.5 sm:p-4 gap-2.5 min-w-0' : 'p-4 sm:p-5 gap-3 min-w-0'} flex flex-col justify-between flex-1`}>
+        <div>
+          {(!shouldShowMediaSlot || !isGrid) ? (
+            <div className="flex flex-col gap-2 mb-1">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="bg-primary/10 rounded-xl px-2.5 py-1 text-center min-w-[46px] border border-primary/20 shrink-0">
+                    <div className="text-[10px] font-bold text-primary uppercase font-label-caps leading-tight">{displayMonth}</div>
+                    <div className="text-sm font-black text-primary leading-none mt-0.5">{displayDay}</div>
+                  </div>
+                  {isPromoted && (
+                    <PromotedBadge type={promotionBadgeType} size="sm" />
                   )}
-                </a>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <BookmarkButton 
+                    id={id} 
+                    data={bookmarkData}
+                  />
+                  <ShareMenu 
+                    id={id} 
+                    type="event" 
+                    title={title} 
+                    description={cleanDescription} 
+                    url={`${window.location.origin}${postUrl}`}
+                    imageUrl={hasVisibleImage ? imgSrc : image}
+                    category={categoryName || category}
+                    author={effectiveAuthorDisplayName}
+                    date={date}
+                    location={location}
+                    price={price}
+                  />
+                  <ReportButton 
+                    targetId={id} 
+                    targetType="event" 
+                    targetTitle={title} 
+                    targetAuthor={effectiveAuthorDisplayName} 
+                  />
+                </div>
+              </div>
+              {effectiveAuthorDisplayName && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <a
+                    href={authorUrl}
+                    onClick={(e) => {
+                      if (onAuthorClick) {
+                        e.preventDefault();
+                        onAuthorClick({
+                          name: effectiveAuthorDisplayName,
+                          id: effectiveAuthorId,
+                          avatar: effectiveAuthorAvatar,
+                          role: effectiveAuthorRole,
+                          fromPostTarget: {
+                            type: 'event',
+                            id,
+                            initialData: {
+                              title,
+                              image: imgSrc,
+                              category: categoryName || category,
+                              location,
+                            }
+                          }
+                        });
+                      }
+                    }}
+                    data-author-name={effectiveAuthorDisplayName}
+                    data-author-id={effectiveAuthorId}
+                    data-author-avatar={effectiveAuthorAvatar || ''}
+                    data-author-role={effectiveAuthorRole}
+                    data-post-id={id}
+                    data-post-type="event"
+                    data-post-title={title}
+                    data-post-image={image}
+                    data-post-category={categoryName || category}
+                    data-post-location={location}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface hover:text-primary hover:underline transition-colors group/author break-words leading-snug"
+                    title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
+                  >
+                    <UserAvatar
+                      src={effectiveAuthorAvatar}
+                      name={effectiveAuthorDisplayName}
+                      userId={effectiveAuthorId}
+                      role={effectiveAuthorRole}
+                      size="sm"
+                      className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 ring-1.5 ring-surface-container-high group-hover/author:ring-primary shadow-xs transition-all"
+                    />
+                    <span>{effectiveAuthorDisplayName}</span>
+                    {isAuthorVerified && (
+                      <VerifiedBadge size="xs" />
+                    )}
+                  </a>
+                </div>
               )}
             </div>
-            <div className="flex items-center gap-1">
-              <BookmarkButton 
-                id={id} 
-                data={bookmarkData}
-              />
-              <ShareMenu 
-                id={id} 
-                type="event" 
-                title={title} 
-                description={cleanDescription} 
-                url={`${window.location.origin}${postUrl}`}
-                imageUrl={hasVisibleImage ? imgSrc : image}
-                category={categoryName || category}
-                author={effectiveAuthorDisplayName}
-                date={date}
-                location={location}
-                price={price}
-              />
-              <ReportButton 
-                targetId={id} 
-                targetType="event" 
-                targetTitle={title} 
-                targetAuthor={effectiveAuthorDisplayName} 
-              />
+          ) : (
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {effectiveAuthorDisplayName && (
+                  <a
+                    href={authorUrl}
+                    onClick={(e) => {
+                      if (onAuthorClick) {
+                        e.preventDefault();
+                        onAuthorClick({
+                          name: effectiveAuthorDisplayName,
+                          id: effectiveAuthorId,
+                          avatar: effectiveAuthorAvatar,
+                          role: effectiveAuthorRole,
+                          fromPostTarget: {
+                            type: 'event',
+                            id,
+                            initialData: {
+                              title,
+                              image: imgSrc,
+                              category: categoryName || category,
+                              location,
+                            }
+                          }
+                        });
+                      }
+                    }}
+                    data-author-name={effectiveAuthorDisplayName}
+                    data-author-id={effectiveAuthorId}
+                    data-author-avatar={effectiveAuthorAvatar || ''}
+                    data-author-role={effectiveAuthorRole}
+                    data-post-id={id}
+                    data-post-type="event"
+                    data-post-title={title}
+                    data-post-image={image}
+                    data-post-category={categoryName || category}
+                    data-post-location={location}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface hover:text-primary hover:underline transition-colors group/author"
+                    title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
+                  >
+                    <UserAvatar
+                      src={effectiveAuthorAvatar}
+                      name={effectiveAuthorDisplayName}
+                      userId={effectiveAuthorId}
+                      role={effectiveAuthorRole}
+                      size="sm"
+                      className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 ring-1.5 ring-surface-container-high group-hover/author:ring-primary shadow-xs transition-all"
+                    />
+                    <span>{effectiveAuthorDisplayName}</span>
+                    {isAuthorVerified && (
+                      <VerifiedBadge size="xs" />
+                    )}
+                  </a>
+                )}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <BookmarkButton 
+                  id={id} 
+                  data={bookmarkData}
+                />
+                <ShareMenu 
+                  id={id} 
+                  type="event" 
+                  title={title} 
+                  description={cleanDescription} 
+                  url={`${window.location.origin}${postUrl}`}
+                  imageUrl={hasVisibleImage ? imgSrc : image}
+                  category={categoryName || category}
+                  author={effectiveAuthorDisplayName}
+                  date={date}
+                  location={location}
+                  price={price}
+                />
+                <ReportButton 
+                  targetId={id} 
+                  targetType="event" 
+                  targetTitle={title} 
+                  targetAuthor={effectiveAuthorDisplayName} 
+                />
+              </div>
             </div>
-          </div>
+          )}
           <a
             href={postUrl}
             onClick={handleOpenDetail}
@@ -576,7 +674,7 @@ export const EventPost: React.FC<EventPostProps> = ({
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-container-low text-xs text-outline">
+        <div className={`flex ${isGrid ? 'flex-col items-stretch' : 'flex-wrap items-center justify-between'} gap-2 pt-2 border-t border-surface-container-low text-xs text-outline`}>
           <div className="flex items-center gap-1.5 flex-wrap">
             {hasMultipleLocations ? (
               <button
