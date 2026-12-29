@@ -8,6 +8,7 @@ import { BottomNav } from './components/BottomNav';
 import { BackToTopButton } from './components/BackToTopButton';
 import { Breadcrumbs } from './components/Breadcrumbs';
 import { PromotionBannerZone } from './components/common/PromotionBannerZone';
+import { FeaturedPromotedSidebar } from './components/common/FeaturedPromotedSidebar';
 
 const RightSidebarAds = lazy(() => import('./components/RightSidebarAds').then(m => ({ default: m.RightSidebarAds })));
 const RightSidebarEvents = lazy(() => import('./components/RightSidebarEvents').then(m => ({ default: m.RightSidebarEvents })));
@@ -1145,11 +1146,16 @@ export default function App() {
 
             {/* Spodnja pasica desne stranske vrstice (3rd party banner) pod feedi in objavami na mobilnih in tabličnih zaslonih */}
             {currentView !== 'admin' && (
-              <PromotionBannerZone
-                position="right_sidebar"
-                viewportVisibility="mobile-only"
-                className="lg:hidden"
-              />
+              <>
+                <PromotionBannerZone
+                  position="right_sidebar"
+                  viewportVisibility="mobile-only"
+                  className="lg:hidden"
+                />
+                <div className="lg:hidden">
+                  <FeaturedPromotedSidebar onNavigatePost={handleNavigatePost} />
+                </div>
+              </>
             )}
           </main>
 
