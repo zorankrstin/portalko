@@ -80,12 +80,200 @@ function MaliOglasiFeedAdCard({
 
   const shouldShowMediaSlot = Boolean(displayImage || effectiveIsExternal || ad.embedCode);
 
+  const authorAvatar = resolveUserUploadedAvatar(ad.authorAvatar, ad.authorId, ad.authorName, users);
+  const isAuthorVerified = isUserVerified({
+    role: ad.authorRole,
+    userId: ad.authorId,
+    name: ad.authorName,
+    users,
+  });
+
   return (
     <article
-      className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col sm:flex-row sm:items-center p-3 sm:p-3.5 gap-3 sm:gap-4 min-w-0 ${
-        isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-surface-container-high'
+      className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col gap-3.5 min-w-0 ${
+        isPromoted
+          ? 'border-amber-500/40 ring-1 ring-amber-500/20'
+          : 'border-surface-container/60 hover:border-surface-container-high'
       }`}
     >
+      {/* 1. ROW: Profile image, user name (+ subtle meta) on top-left; actions on top-right */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <a
+            href={`/avtor/${slugify(ad.authorName || 'Uporabnik')}`}
+            data-author-name={ad.authorName || 'Uporabnik'}
+            data-author-id={ad.authorId}
+            data-author-avatar={authorAvatar || ''}
+            data-author-role={ad.authorRole || 'uporabnik'}
+            data-post-id={ad.id}
+            data-post-type="ad"
+            data-post-title={ad.title}
+            data-post-image={displayImage || ad.imageUrl}
+            data-post-category={ad.categoryName || ad.category}
+            data-post-price={displayPrice}
+            data-post-location={ad.location || ad.region}
+            className="shrink-0 group/avatar focus:outline-none"
+            title={`Ogled profila: ${ad.authorName || 'Uporabnik'}`}
+          >
+            <UserAvatar
+              src={authorAvatar}
+              name={ad.authorName || 'Uporabnik'}
+              userId={ad.authorId}
+              role={ad.authorRole}
+              size="md"
+              className="w-10 h-10 sm:w-11 sm:h-11 ring-2 ring-primary/10 group-hover/avatar:ring-primary/40 shadow-xs transition-all"
+            />
+          </a>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <a
+                href={`/avtor/${slugify(ad.authorName || 'Uporabnik')}`}
+                data-author-name={ad.authorName || 'Uporabnik'}
+                data-author-id={ad.authorId}
+                data-author-avatar={authorAvatar || ''}
+                data-author-role={ad.authorRole || 'uporabnik'}
+                data-post-id={ad.id}
+                data-post-type="ad"
+                data-post-title={ad.title}
+                data-post-image={displayImage || ad.imageUrl}
+                data-post-category={ad.categoryName || ad.category}
+                data-post-price={displayPrice}
+                data-post-location={ad.location || ad.region}
+                className="font-headline-sm text-sm font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors"
+                title={`Ogled profila: ${ad.authorName || 'Uporabnik'}`}
+              >
+                {ad.authorName || 'Uporabnik'}
+              </a>
+              {isAuthorVerified && <VerifiedBadge size="xs" />}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline mt-0.5">
+              <span className="text-primary font-semibold">{ad.categoryName || ad.category || 'Mali oglas'}</span>
+              {ad.subcategoryName && (
+                <>
+                  <span>•</span>
+                  <span>{ad.subcategoryName}</span>
+                </>
+              )}
+              <span>•</span>
+              <span className="inline-flex items-center gap-0.5">
+                <MapPin className="w-3 h-3 text-primary shrink-0" />
+                {ad.location || ad.region || 'Slovenija'}
+              </span>
+              {(effectiveIsExternal || effectiveExternalUrl) && (
+                <>
+                  <span>•</span>
+                  <ExternalSourceInline
+                    isExternalEmbed={effectiveIsExternal}
+                    externalUrl={effectiveExternalUrl}
+                    sourceName={effectiveSourceName}
+                    sourceDomain={effectiveSourceDomain}
+                    sourceFavicon={effectiveSourceFavicon}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col-reverse sm:flex-row items-end sm:items-center gap-1 shrink-0">
+          {isPromoted && (
+            <div className="sm:mr-1">
+              <PromotedBadge type={badgeType} size="sm" />
+            </div>
+          )}
+          <div className="flex items-center gap-1 shrink-0">
+            <BookmarkButton
+            id={ad.id}
+            data={{
+              id: ad.id,
+              type: 'ad',
+              category: 'ads',
+              categoryName: ad.categoryName || ad.category,
+              subcategory: ad.subcategory,
+              subcategoryName: ad.subcategoryName,
+              title: cleanTitle,
+              description: cleanDescription,
+              location: ad.location || ad.region,
+              price: displayPrice,
+              image: displayImage || undefined,
+              imageUrl: displayImage || undefined,
+              author: ad.authorName,
+              authorName: ad.authorName,
+              authorId: ad.authorId,
+              authorAvatar: ad.authorAvatar,
+              authorRole: ad.authorRole,
+              externalUrl: effectiveExternalUrl,
+              isExternalEmbed: effectiveIsExternal,
+              sourceName: effectiveSourceName,
+              sourceDomain: effectiveSourceDomain,
+              sourceFavicon: effectiveSourceFavicon,
+            }}
+          />
+          <ShareMenu
+            title={cleanTitle}
+            description={cleanDescription}
+            type="ad"
+            id={ad.id}
+            imageUrl={displayImage || undefined}
+            category={ad.categoryName || ad.category}
+            author={ad.authorName}
+            price={displayPrice}
+            location={ad.location || ad.region}
+          />
+            <ReportButton
+              targetId={ad.id}
+              targetType="ad"
+              targetTitle={cleanTitle}
+              targetAuthor={ad.authorName}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. ROW: Title (H1 from post) */}
+      <h2 className="font-headline-md text-[19px] sm:text-[22px] text-on-surface font-extrabold leading-[1.28] tracking-[-0.015em] hover:text-primary transition-colors">
+        <a
+          href={`#ad-${ad.id}`}
+          onClick={(e) => {
+            e.preventDefault();
+            window.location.hash = `ad-${ad.id}`;
+          }}
+        >
+          {cleanTitle}
+        </a>
+      </h2>
+
+      {/* 3. ROW: Post text excerpt */}
+      <p className="font-body-md text-sm sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.6]">
+        {cleanDescription}
+      </p>
+
+      {/* 4. ROW: Tags from post */}
+      {parseTags(ad.tags).length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {parseTags(ad.tags).slice(0, 6).map((tag, tagIdx) => (
+            <a
+              key={`${tag}-${tagIdx}`}
+              href={buildTagUrl(tag)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (onTagClick) {
+                  onTagClick(tag);
+                } else {
+                  navigateApp(buildTagUrl(tag));
+                }
+              }}
+              className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
+              title={`Prikaži vse objave z oznako #${tag}`}
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {/* 5. ROW: Featured photo (full image, tight soft neutral frame, no overlays) */}
       {shouldShowMediaSlot && (
         <a
           href={`#ad-${ad.id}`}
@@ -93,13 +281,13 @@ function MaliOglasiFeedAdCard({
             e.preventDefault();
             window.location.hash = `ad-${ad.id}`;
           }}
-          className="w-fit max-w-full sm:max-w-[260px] md:max-w-[300px] mx-auto sm:mx-0 bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer group"
+          className="w-fit max-w-full bg-surface-container-low/70 border border-surface-container rounded-xl p-1 relative flex items-center justify-center overflow-hidden cursor-pointer group"
           title="Odpri samostojno stran tega oglasa"
         >
           <ResilientEmbedImage
             alt={cleanTitle}
-            className="block max-w-full max-h-[300px] sm:max-h-[280px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]"
-            placeholderClassName="w-56 min-h-[160px] sm:min-h-[180px] rounded-lg"
+            className="block max-w-full max-h-[420px] sm:max-h-[460px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
+            placeholderClassName="w-full sm:w-80 min-h-[200px] rounded-lg"
             src={displayImage}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExt?.images || [])]}
             showLoadingShimmer={true}
@@ -116,200 +304,43 @@ function MaliOglasiFeedAdCard({
           />
         </a>
       )}
-      <div className="p-0.5 sm:py-0.5 sm:pr-1 flex flex-col justify-between flex-1 gap-3 min-w-0 self-stretch">
-        <div>
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-              {isPromoted && <PromotedBadge type={badgeType} size="sm" />}
-              <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 font-label-caps text-[10px] font-bold uppercase tracking-wider">
-                {ad.categoryName || ad.category || 'Mali oglas'}
-              </span>
-              {ad.subcategoryName && (
-                <span className="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-label-caps text-[10px] font-semibold">
-                  {ad.subcategoryName}
-                </span>
-              )}
-              <span className="font-label-caps text-[10px] text-outline flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-primary shrink-0" /> {ad.location || ad.region || 'Slovenija'}
-              </span>
-              {(effectiveIsExternal || effectiveExternalUrl) && (
-                <>
-                  <span className="text-[10px] text-outline">·</span>
-                  <ExternalSourceInline
-                    isExternalEmbed={effectiveIsExternal}
-                    externalUrl={effectiveExternalUrl}
-                    sourceName={effectiveSourceName}
-                    sourceDomain={effectiveSourceDomain}
-                    sourceFavicon={effectiveSourceFavicon}
-                  />
-                </>
-              )}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <BookmarkButton
-                id={ad.id}
-                data={{
-                  id: ad.id,
-                  type: 'ad',
-                  category: 'ads',
-                  categoryName: ad.categoryName || ad.category,
-                  subcategory: ad.subcategory,
-                  subcategoryName: ad.subcategoryName,
-                  title: cleanTitle,
-                  description: cleanDescription,
-                  location: ad.location || ad.region,
-                  price: displayPrice,
-                  image: displayImage || undefined,
-                  imageUrl: displayImage || undefined,
-                  author: ad.authorName,
-                  authorName: ad.authorName,
-                  authorId: ad.authorId,
-                  authorAvatar: ad.authorAvatar,
-                  authorRole: ad.authorRole,
-                  externalUrl: effectiveExternalUrl,
-                  isExternalEmbed: effectiveIsExternal,
-                  sourceName: effectiveSourceName,
-                  sourceDomain: effectiveSourceDomain,
-                  sourceFavicon: effectiveSourceFavicon,
-                }}
-              />
-              <ShareMenu
-                title={cleanTitle}
-                description={cleanDescription}
-                type="ad"
-                id={ad.id}
-                imageUrl={displayImage || undefined}
-                category={ad.categoryName || ad.category}
-                author={ad.authorName}
-                price={displayPrice}
-                location={ad.location || ad.region}
-              />
-              <ReportButton
-                targetId={ad.id}
-                targetType="ad"
-                targetTitle={cleanTitle}
-                targetAuthor={ad.authorName}
-              />
-            </div>
-          </div>
-          <h2 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface mt-1 hover:text-primary transition-colors cursor-pointer">
-            <a
-              href={`#ad-${ad.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                window.location.hash = `ad-${ad.id}`;
-              }}
-            >
-              {cleanTitle}
-            </a>
-          </h2>
-          <p className="font-body-sm text-xs text-on-surface-variant line-clamp-2 mt-1">
-            {cleanDescription}
-          </p>
-          {parseTags(ad.tags).length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {parseTags(ad.tags).slice(0, 4).map((tag, tagIdx) => (
-                <a
-                  key={`${tag}-${tagIdx}`}
-                  href={buildTagUrl(tag)}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (onTagClick) {
-                      onTagClick(tag);
-                    } else {
-                      navigateApp(buildTagUrl(tag));
-                    }
-                  }}
-                  className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
-                  title={`Prikaži vse objave z oznako #${tag}`}
-                >
-                  #{tag}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-surface-container-low">
-          <div className="flex flex-col">
-            <span className="font-headline-md text-base sm:text-lg font-black text-primary">
-              {displayPrice || 'Po dogovoru'}
-            </span>
-            <span className="text-[10px] text-outline flex items-center gap-1">
-              <span>Objavil:</span>
-              {(() => {
-                const authorAvatar = resolveUserUploadedAvatar(ad.authorAvatar, ad.authorId, ad.authorName, users);
-                const isAuthorVerified = isUserVerified({
-                  role: ad.authorRole,
-                  userId: ad.authorId,
-                  name: ad.authorName,
-                  users,
-                });
-                return (
-                  <a
-                    href={`/avtor/${slugify(ad.authorName || 'Uporabnik')}`}
-                    data-author-name={ad.authorName || 'Uporabnik'}
-                    data-author-id={ad.authorId}
-                    data-author-avatar={authorAvatar || ''}
-                    data-author-role={ad.authorRole || 'uporabnik'}
-                    data-post-id={ad.id}
-                    data-post-type="ad"
-                    data-post-title={ad.title}
-                    data-post-image={displayImage || ad.imageUrl}
-                    data-post-category={ad.categoryName || ad.category}
-                    data-post-price={displayPrice}
-                    data-post-location={ad.location || ad.region}
-                    className="font-semibold text-on-surface hover:text-primary hover:underline transition-colors inline-flex items-center gap-1"
-                    title={`Ogled profila: ${ad.authorName || 'Uporabnik'}`}
-                  >
-                    <UserAvatar
-                      src={authorAvatar}
-                      name={ad.authorName || 'Uporabnik'}
-                      userId={ad.authorId}
-                      role={ad.authorRole}
-                      size="xs"
-                      className="w-4 h-4 text-[8px] shrink-0 ring-1 ring-surface-container/60 shadow-xs"
-                    />
-                    <span>{ad.authorName || 'Uporabnik'}</span>
-                    {isAuthorVerified && <VerifiedBadge size="xs" />}
-                  </a>
-                );
-              })()}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <ShareMenu
-              title={ad.title}
-              description={cleanDescription || ad.description}
-              type="ad"
-              id={ad.id}
-              imageUrl={displayImage || ad.imageUrl}
-              showLabel={true}
-              buttonClassName="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container"
-            />
-            {effectiveExternalUrl && (
-              <a
-                href={normalizeExternalUrl(effectiveExternalUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 border border-primary/25"
-                title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(effectiveExternalUrl)}`}
-              >
-                <span>Odpri vir</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-            <button
-              onClick={() => {
-                window.location.hash = `ad-${ad.id}`;
-              }}
-              className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+      {/* FOOTER: Price & actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-surface-container-low">
+        <span className="font-headline-md text-lg sm:text-xl font-black text-primary">
+          {displayPrice || 'Po dogovoru'}
+        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <ShareMenu
+            title={ad.title}
+            description={cleanDescription || ad.description}
+            type="ad"
+            id={ad.id}
+            imageUrl={displayImage || ad.imageUrl}
+            showLabel={true}
+            buttonClassName="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container"
+          />
+          {effectiveExternalUrl && (
+            <a
+              href={normalizeExternalUrl(effectiveExternalUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 border border-primary/25"
+              title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(effectiveExternalUrl)}`}
             >
-              {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
-              <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
-            </button>
-          </div>
+              <span>Odpri vir</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+          <button
+            onClick={() => {
+              window.location.hash = `ad-${ad.id}`;
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+            <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
+          </button>
         </div>
       </div>
     </article>

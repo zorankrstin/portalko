@@ -405,30 +405,223 @@ export const EventPost: React.FC<EventPostProps> = ({
   });
 
   return (
-    <article className={`bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm border transition-all duration-200 hover:shadow-md flex flex-col ${
-      isGrid ? 'h-full min-w-0' : 'sm:flex-row sm:items-center p-3 sm:p-3.5 gap-3 sm:gap-4'
-    } ${
-      isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-surface-container-high'
-    }`}>
+    <article
+      className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 shadow-sm border transition-all duration-200 hover:shadow-md flex flex-col gap-3.5 min-w-0 ${
+        isGrid ? 'h-full' : ''
+      } ${
+        isPromoted
+          ? 'border-amber-500/40 ring-1 ring-amber-500/20'
+          : 'border-surface-container/60 hover:border-surface-container-high'
+      }`}
+    >
+      {/* 1. ROW: Profile image, user name (+ subtle meta) on top-left; actions on top-right */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          {effectiveAuthorDisplayName && (
+            <a
+              href={authorUrl}
+              onClick={(e) => {
+                if (onAuthorClick) {
+                  e.preventDefault();
+                  onAuthorClick({
+                    name: effectiveAuthorDisplayName,
+                    id: effectiveAuthorId,
+                    avatar: effectiveAuthorAvatar,
+                    role: effectiveAuthorRole,
+                    fromPostTarget: {
+                      type: 'event',
+                      id,
+                      initialData: {
+                        title,
+                        image: imgSrc,
+                        category: categoryName || category,
+                        location,
+                      }
+                    }
+                  });
+                }
+              }}
+              data-author-name={effectiveAuthorDisplayName}
+              data-author-id={effectiveAuthorId}
+              data-author-avatar={effectiveAuthorAvatar || ''}
+              data-author-role={effectiveAuthorRole}
+              data-post-id={id}
+              data-post-type="event"
+              data-post-title={title}
+              data-post-image={image}
+              data-post-category={categoryName || category}
+              data-post-location={location}
+              className="shrink-0 group/avatar focus:outline-none"
+              title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
+            >
+              <UserAvatar
+                src={effectiveAuthorAvatar}
+                name={effectiveAuthorDisplayName}
+                userId={effectiveAuthorId}
+                role={effectiveAuthorRole}
+                size="md"
+                className="w-10 h-10 sm:w-11 sm:h-11 ring-2 ring-primary/10 group-hover/avatar:ring-primary/40 shadow-xs transition-all"
+              />
+            </a>
+          )}
+          <div className="min-w-0 flex-1">
+            {effectiveAuthorDisplayName && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <a
+                  href={authorUrl}
+                  onClick={(e) => {
+                    if (onAuthorClick) {
+                      e.preventDefault();
+                      onAuthorClick({
+                        name: effectiveAuthorDisplayName,
+                        id: effectiveAuthorId,
+                        avatar: effectiveAuthorAvatar,
+                        role: effectiveAuthorRole,
+                        fromPostTarget: {
+                          type: 'event',
+                          id,
+                          initialData: {
+                            title,
+                            image: imgSrc,
+                            category: categoryName || category,
+                            location,
+                          }
+                        }
+                      });
+                    }
+                  }}
+                  data-author-name={effectiveAuthorDisplayName}
+                  data-author-id={effectiveAuthorId}
+                  data-author-avatar={effectiveAuthorAvatar || ''}
+                  data-author-role={effectiveAuthorRole}
+                  data-post-id={id}
+                  data-post-type="event"
+                  data-post-title={title}
+                  data-post-image={image}
+                  data-post-category={categoryName || category}
+                  data-post-location={location}
+                  className="font-headline-sm text-sm font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors"
+                  title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
+                >
+                  {effectiveAuthorDisplayName}
+                </a>
+                {isAuthorVerified && <VerifiedBadge size="xs" />}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline mt-0.5">
+              <span className="text-primary font-semibold">{categoryName || category || 'Dogodek'}</span>
+              {subcategoryName && (
+                <>
+                  <span>•</span>
+                  <span>{subcategoryName}</span>
+                </>
+              )}
+              {(isExternalEmbed || externalUrl || embedCode) && (sourceEmbedUrl || externalUrl) && (
+                <>
+                  <span>•</span>
+                  <EmbedSourceBadge
+                    externalUrl={sourceEmbedUrl || externalUrl}
+                    sourceName={resolvedEmbedMeta?.siteName}
+                    sourceDomain={resolvedEmbedMeta?.domain}
+                    sourceFavicon={resolvedEmbedMeta?.faviconUrl}
+                    size="sm"
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col-reverse sm:flex-row items-end sm:items-center gap-1 shrink-0">
+          {isPromoted && (
+            <div className="sm:mr-1">
+              <PromotedBadge type={promotionBadgeType} size="sm" />
+            </div>
+          )}
+          <div className="flex items-center gap-1 shrink-0">
+            <BookmarkButton id={id} data={bookmarkData} />
+          <ShareMenu
+            id={id}
+            type="event"
+            title={title}
+            description={cleanDescription}
+            url={`${window.location.origin}${postUrl}`}
+            imageUrl={hasVisibleImage ? imgSrc : image}
+            category={categoryName || category}
+            author={effectiveAuthorDisplayName}
+            date={date}
+            location={location}
+            price={price}
+          />
+            <ReportButton
+              targetId={id}
+              targetType="event"
+              targetTitle={title}
+              targetAuthor={effectiveAuthorDisplayName}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 2. ROW: Title (H1 from post) */}
+      <a
+        href={postUrl}
+        onClick={handleOpenDetail}
+        className="block group/title cursor-pointer"
+        title="Odpri samostojno stran tega dogodka"
+      >
+        <h2 className="font-headline-md text-[19px] sm:text-[22px] text-on-surface font-extrabold leading-[1.28] tracking-[-0.015em] group-hover/title:text-primary transition-colors">
+          {title}
+        </h2>
+        {subtitle && subtitle.trim() && (
+          <p className="text-sm font-semibold text-primary/85 leading-snug mt-1">
+            {subtitle.trim()}
+          </p>
+        )}
+      </a>
+
+      {/* 3. ROW: Post text excerpt */}
+      <p className="font-body-md text-sm sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.6]">
+        {cleanDescription || 'Vabljeni na prireditev v prijetnem vzdušju.'}
+      </p>
+
+      {/* 4. ROW: Tags from post */}
+      {normalizedTags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {normalizedTags.slice(0, 6).map((tag, idx) => (
+            <a
+              key={`${tag}-${idx}`}
+              href={buildTagUrl(tag)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (onTagClick) {
+                  onTagClick(tag);
+                } else {
+                  navigateApp(buildTagUrl(tag));
+                }
+              }}
+              className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
+              title={`Prikaži vse objave z oznako #${tag}`}
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {/* 5. ROW: Featured photo (full image, tight soft neutral frame, no overlays) */}
       {shouldShowMediaSlot && (
-        <a 
+        <a
           href={postUrl}
           onClick={handleOpenDetail}
-          className={`${
-            isGrid
-              ? 'w-full h-44 block'
-              : 'w-fit max-w-full sm:max-w-[260px] md:max-w-[300px] mx-auto sm:mx-0 bg-surface-container-low/70 border border-surface-container rounded-xl p-1 flex items-center justify-center'
-          } shrink-0 relative cursor-pointer group overflow-hidden`}
+          className="w-fit max-w-full bg-surface-container-low/70 border border-surface-container rounded-xl p-1 relative flex items-center justify-center cursor-pointer group overflow-hidden"
           title="Odpri samostojno stran tega dogodka"
         >
           <ResilientEmbedImage
             alt={title}
-            className={
-              isGrid
-                ? 'w-full h-full object-cover group-hover:scale-105 transition-transform duration-300'
-                : 'block max-w-full max-h-[300px] sm:max-h-[280px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]'
-            }
-            placeholderClassName={isGrid ? undefined : 'w-56 min-h-[160px] sm:min-h-[180px] rounded-lg'}
+            className="block max-w-full max-h-[420px] sm:max-h-[460px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
+            placeholderClassName="w-full sm:w-80 min-h-[200px] rounded-lg"
             src={imgSrc}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
             showLoadingShimmer={true}
@@ -444,237 +637,16 @@ export const EventPost: React.FC<EventPostProps> = ({
               variant: 'card',
             }}
           />
-          {isGrid && (
-            <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap">
-              <div className="bg-surface-container-lowest/90 backdrop-blur-md rounded-xl p-1.5 text-center min-w-[44px] shadow-sm border border-black/5">
-                <div className="text-[10px] font-bold text-primary uppercase font-label-caps">{displayMonth}</div>
-                <div className="text-base font-black text-on-surface leading-none mt-0.5">{displayDay}</div>
-              </div>
-              {isPromoted && (
-                <PromotedBadge type={promotionBadgeType} size="sm" />
-              )}
-            </div>
-          )}
         </a>
       )}
-      <div className={`${isGrid ? 'p-3.5 sm:p-4 gap-2.5 min-w-0' : 'p-0.5 sm:py-0.5 sm:pr-1 gap-3 min-w-0 self-stretch'} flex flex-col justify-between flex-1`}>
-        <div>
-          {(!shouldShowMediaSlot || !isGrid) ? (
-            <div className="flex flex-col gap-2 mb-1">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="bg-primary/10 rounded-xl px-2.5 py-1 text-center min-w-[46px] border border-primary/20 shrink-0">
-                    <div className="text-[10px] font-bold text-primary uppercase font-label-caps leading-tight">{displayMonth}</div>
-                    <div className="text-sm font-black text-primary leading-none mt-0.5">{displayDay}</div>
-                  </div>
-                  {isPromoted && (
-                    <PromotedBadge type={promotionBadgeType} size="sm" />
-                  )}
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <BookmarkButton 
-                    id={id} 
-                    data={bookmarkData}
-                  />
-                  <ShareMenu 
-                    id={id} 
-                    type="event" 
-                    title={title} 
-                    description={cleanDescription} 
-                    url={`${window.location.origin}${postUrl}`}
-                    imageUrl={hasVisibleImage ? imgSrc : image}
-                    category={categoryName || category}
-                    author={effectiveAuthorDisplayName}
-                    date={date}
-                    location={location}
-                    price={price}
-                  />
-                  <ReportButton 
-                    targetId={id} 
-                    targetType="event" 
-                    targetTitle={title} 
-                    targetAuthor={effectiveAuthorDisplayName} 
-                  />
-                </div>
-              </div>
-              {effectiveAuthorDisplayName && (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <a
-                    href={authorUrl}
-                    onClick={(e) => {
-                      if (onAuthorClick) {
-                        e.preventDefault();
-                        onAuthorClick({
-                          name: effectiveAuthorDisplayName,
-                          id: effectiveAuthorId,
-                          avatar: effectiveAuthorAvatar,
-                          role: effectiveAuthorRole,
-                          fromPostTarget: {
-                            type: 'event',
-                            id,
-                            initialData: {
-                              title,
-                              image: imgSrc,
-                              category: categoryName || category,
-                              location,
-                            }
-                          }
-                        });
-                      }
-                    }}
-                    data-author-name={effectiveAuthorDisplayName}
-                    data-author-id={effectiveAuthorId}
-                    data-author-avatar={effectiveAuthorAvatar || ''}
-                    data-author-role={effectiveAuthorRole}
-                    data-post-id={id}
-                    data-post-type="event"
-                    data-post-title={title}
-                    data-post-image={image}
-                    data-post-category={categoryName || category}
-                    data-post-location={location}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface hover:text-primary hover:underline transition-colors group/author break-words leading-snug"
-                    title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
-                  >
-                    <UserAvatar
-                      src={effectiveAuthorAvatar}
-                      name={effectiveAuthorDisplayName}
-                      userId={effectiveAuthorId}
-                      role={effectiveAuthorRole}
-                      size="sm"
-                      className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 ring-1.5 ring-surface-container-high group-hover/author:ring-primary shadow-xs transition-all"
-                    />
-                    <span>{effectiveAuthorDisplayName}</span>
-                    {isAuthorVerified && (
-                      <VerifiedBadge size="xs" />
-                    )}
-                  </a>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {effectiveAuthorDisplayName && (
-                  <a
-                    href={authorUrl}
-                    onClick={(e) => {
-                      if (onAuthorClick) {
-                        e.preventDefault();
-                        onAuthorClick({
-                          name: effectiveAuthorDisplayName,
-                          id: effectiveAuthorId,
-                          avatar: effectiveAuthorAvatar,
-                          role: effectiveAuthorRole,
-                          fromPostTarget: {
-                            type: 'event',
-                            id,
-                            initialData: {
-                              title,
-                              image: imgSrc,
-                              category: categoryName || category,
-                              location,
-                            }
-                          }
-                        });
-                      }
-                    }}
-                    data-author-name={effectiveAuthorDisplayName}
-                    data-author-id={effectiveAuthorId}
-                    data-author-avatar={effectiveAuthorAvatar || ''}
-                    data-author-role={effectiveAuthorRole}
-                    data-post-id={id}
-                    data-post-type="event"
-                    data-post-title={title}
-                    data-post-image={image}
-                    data-post-category={categoryName || category}
-                    data-post-location={location}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface hover:text-primary hover:underline transition-colors group/author"
-                    title={`Ogled profila avtorja: ${effectiveAuthorDisplayName}`}
-                  >
-                    <UserAvatar
-                      src={effectiveAuthorAvatar}
-                      name={effectiveAuthorDisplayName}
-                      userId={effectiveAuthorId}
-                      role={effectiveAuthorRole}
-                      size="sm"
-                      className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 ring-1.5 ring-surface-container-high group-hover/author:ring-primary shadow-xs transition-all"
-                    />
-                    <span>{effectiveAuthorDisplayName}</span>
-                    {isAuthorVerified && (
-                      <VerifiedBadge size="xs" />
-                    )}
-                  </a>
-                )}
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <BookmarkButton 
-                  id={id} 
-                  data={bookmarkData}
-                />
-                <ShareMenu 
-                  id={id} 
-                  type="event" 
-                  title={title} 
-                  description={cleanDescription} 
-                  url={`${window.location.origin}${postUrl}`}
-                  imageUrl={hasVisibleImage ? imgSrc : image}
-                  category={categoryName || category}
-                  author={effectiveAuthorDisplayName}
-                  date={date}
-                  location={location}
-                  price={price}
-                />
-                <ReportButton 
-                  targetId={id} 
-                  targetType="event" 
-                  targetTitle={title} 
-                  targetAuthor={effectiveAuthorDisplayName} 
-                />
-              </div>
-            </div>
-          )}
-          <a
-            href={postUrl}
-            onClick={handleOpenDetail}
-            className="block group/title cursor-pointer"
-          >
-            <h3 className="font-headline-md text-base font-bold text-on-surface line-clamp-2 mt-1 group-hover/title:text-primary transition-colors">
-              {title}
-            </h3>
-            {subtitle && subtitle.trim() && (
-              <p className="font-headline-xs text-xs font-medium text-on-surface-variant/90 line-clamp-1 mt-0.5">
-                {subtitle.trim()}
-              </p>
-            )}
-          </a>
-          <p className="font-body-md text-xs sm:text-sm text-on-surface-variant line-clamp-2 mt-1 leading-relaxed">
-            {cleanDescription || 'Vabljeni na prireditev v prijetnem vzdušju.'}
-          </p>
-          {normalizedTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {normalizedTags.slice(0, 4).map((tag, idx) => (
-                <a
-                  key={`${tag}-${idx}`}
-                  href={buildTagUrl(tag)}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (onTagClick) {
-                      onTagClick(tag);
-                    } else {
-                      navigateApp(buildTagUrl(tag));
-                    }
-                  }}
-                  className="text-[11px] font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
-                  title={`Prikaži vse objave z oznako #${tag}`}
-                >
-                  #{tag}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className={`flex ${isGrid ? 'flex-col items-stretch' : 'flex-wrap items-center justify-between'} gap-2 pt-2 border-t border-surface-container-low text-xs text-outline`}>
+
+      {/* FOOTER: Date badge, location/date/time info & actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-auto border-t border-surface-container-low text-xs text-outline">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <div className="bg-primary/10 rounded-xl px-2.5 py-1 text-center min-w-[46px] border border-primary/20 shrink-0">
+            <div className="text-[10px] font-bold text-primary uppercase font-label-caps leading-tight">{displayMonth}</div>
+            <div className="text-sm font-black text-primary leading-none mt-0.5">{displayDay}</div>
+          </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {hasMultipleLocations ? (
               <button
@@ -720,68 +692,57 @@ export const EventPost: React.FC<EventPostProps> = ({
                 </span>
               </>
             )}
-            {(isExternalEmbed || externalUrl || embedCode) && (sourceEmbedUrl || externalUrl) && (
-              <>
-                <span>•</span>
-                <EmbedSourceBadge
-                  externalUrl={sourceEmbedUrl || externalUrl}
-                  sourceName={resolvedEmbedMeta?.siteName}
-                  sourceDomain={resolvedEmbedMeta?.domain}
-                  sourceFavicon={resolvedEmbedMeta?.faviconUrl}
-                  size="sm"
-                />
-              </>
-            )}
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <EventReminderButton
-              eventId={id}
-              eventTitle={title}
-              eventDate={resolvedDate.dateYmd}
-              eventTime={displayTime}
-              location={displayLocation}
-              description={cleanDescription}
-            />
-            <LikeButton 
-              id={id} 
-              targetType="event" 
-              initialLikesCount={likesCount} 
-              variant="pill" 
-              itemTitle={title} 
-              authorId={effectiveAuthorId}
-              showLabel={false}
-              className="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer border border-surface-container" 
-            />
-            {ticketUrl && (
-              <a 
-                href={ticketUrl.startsWith('http') ? ticketUrl : `https://${ticketUrl}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-label-md text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
-                title="Kupi vstopnice za ta dogodek"
-              >
-                <Ticket className="w-3.5 h-3.5" />
-                <span>Kupi vstopnice</span>
-                <ExternalLink className="w-3 h-3 opacity-80" />
-              </a>
-            )}
-            <ShareMenu 
-              id={id} 
-              type="event" 
-              title={title} 
-              description={cleanDescription} 
-              url={`${window.location.origin}${postUrl}`}
-              imageUrl={hasVisibleImage ? imgSrc : image}
-              category={categoryName || category}
-              author={effectiveAuthorDisplayName}
-              date={date}
-              location={location}
-              price={price}
-              showLabel={true} 
-              buttonClassName="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container" 
-            />
-          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <EventReminderButton
+            eventId={id}
+            eventTitle={title}
+            eventDate={resolvedDate.dateYmd}
+            eventTime={displayTime}
+            location={displayLocation}
+            description={cleanDescription}
+          />
+          <LikeButton
+            id={id}
+            targetType="event"
+            initialLikesCount={likesCount}
+            variant="pill"
+            itemTitle={title}
+            authorId={effectiveAuthorId}
+            showLabel={false}
+            className="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer border border-surface-container"
+          />
+          {ticketUrl && (
+            <a
+              href={ticketUrl.startsWith('http') ? ticketUrl : `https://${ticketUrl}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-label-md text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+              title="Kupi vstopnice za ta dogodek"
+            >
+              <Ticket className="w-3.5 h-3.5" />
+              <span>Kupi vstopnice</span>
+              <ExternalLink className="w-3 h-3 opacity-80" />
+            </a>
+          )}
+          <ShareMenu
+            id={id}
+            type="event"
+            title={title}
+            description={cleanDescription}
+            url={`${window.location.origin}${postUrl}`}
+            imageUrl={hasVisibleImage ? imgSrc : image}
+            category={categoryName || category}
+            author={effectiveAuthorDisplayName}
+            date={date}
+            location={location}
+            price={price}
+            showLabel={true}
+            buttonClassName="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container"
+          />
         </div>
       </div>
     </article>
