@@ -1400,13 +1400,16 @@ async function startServer() {
         ? Math.min(Math.floor(req.body.badgeCount), 99)
         : pendingCount;
 
+      const badgeValue = Math.max(badgeCount, 1);
       const result = await dispatchPushToSuperAdmins({
         title: "Testno obvestilo za verifikacijo",
-        body: "Potisna obvestila Portalko za superadmina delujejo na namizju in telefonu.",
-        tag: "portalko-verification-test",
+        body: badgeCount > 1
+          ? `Potisna obvestila Portalko za superadmina delujejo (${badgeCount} čakajočih prošenj).`
+          : "Potisna obvestila Portalko za superadmina delujejo na namizju in telefonu.",
+        tag: `portalko-verification-test-${Date.now()}`,
         url: "/admin?tab=users&filter=verification",
         type: "verification",
-        badgeCount: Math.max(badgeCount, 1),
+        badgeCount: badgeValue,
       });
 
       return res.json({

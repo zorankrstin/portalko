@@ -31,13 +31,21 @@ function sanitizeTargetUrl(rawUrl) {
   return '/';
 }
 
-async function applyAppBadge(badgeCount) {
+async function syncAppBadgeWithNotifications(explicitCount) {
   if (typeof self.navigator === 'undefined') return;
   try {
-    const numeric = Number(badgeCount);
-    if (Number.isFinite(numeric) && numeric > 0 && typeof self.navigator.setAppBadge === 'function') {
-      await self.navigator.setAppBadge(Math.min(Math.floor(numeric), 99));
-    } else if (numeric === 0 && typeof self.navigator.clearAppBadge === 'function') {
+    let count = 0;
+    if (self.registration && typeof self.registration.getNotifications === 'function') {
+      const active = await self.registration.getNotifications();
+      count = Array.isArray(active) ? active.length : 0;
+    }
+    const parsedExplicit = Number(explicitCount);
+    if (Number.isFinite(parsedExplicit) && parsedExplicit > count) {
+      count = Math.floor(parsedExplicit);
+    }
+    if (count > 0 && typeof self.navigator.setAppBadge === 'function') {
+      await self.navigator.setAppBadge(Math.min(count, 99));
+    } else if (count === 0 && typeof self.navigator.clearAppBadge === 'function') {
       await self.navigator.clearAppBadge();
     }
   } catch {
@@ -45,7 +53,7 @@ async function applyAppBadge(badgeCount) {
   }
 }
 
-function showPortalNotification(title, body, data, tag) {
+async function showPortalNotification(title, body, data, tag) {
   const safeUrl = sanitizeTargetUrl(data?.url || '/');
   const notificationOptions = {
     body: body || 'Imate novo obvestilo na Portalko.net.',
@@ -64,10 +72,8 @@ function showPortalNotification(title, body, data, tag) {
       : [],
   };
 
-  return Promise.allSettled([
-    self.registration.showNotification(title || 'Portalko.net', notificationOptions),
-    data?.badgeCount !== undefined ? applyAppBadge(data.badgeCount) : Promise.resolve(),
-  ]);
+  await self.registration.showNotification(title || 'Portalko.net', notificationOptions);
+  await syncAppBadgeWithNotifications(data?.badgeCount);
 }
 
 // Standard Web Push handler (VAPID push from /api/push/*)
@@ -126,18 +132,25 @@ self.addEventListener('notificationclick', (event) => {
   const clickTargetUrl = sanitizeTargetUrl(event.notification.data?.url || '/');
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if (client.url && client.url.startsWith(self.location.origin) && 'focus' in client) {
-          if ('navigate' in client && clickTargetUrl) {
-            return client.navigate(clickTargetUrl).then((navigated) => navigated?.focus() || client.focus()).catch(() => client.focus());
+    Promise.allSettled([
+      syncAppBadgeWithNotifications(),
+      clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url && client.url.startsWith(self.location.origin) && 'focus' in client) {
+            if ('navigate' in client && clickTargetUrl) {
+              return client.navigate(clickTargetUrl).then((navigated) => navigated?.focus() || client.focus()).catch(() => client.focus());
+            }
+            return client.focus();
           }
-          return client.focus();
         }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(clickTargetUrl);
-      }
-    })
+        if (clients.openWindow) {
+          return clients.openWindow(clickTargetUrl);
+        }
+      }),
+    ])
   );
+});
+
+self.addEventListener('notificationclose', (event) => {
+  event.waitUntil(syncAppBadgeWithNotifications());
 });

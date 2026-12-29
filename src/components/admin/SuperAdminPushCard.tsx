@@ -253,10 +253,10 @@ export function SuperAdminPushCard({ userId, pendingCount }: SuperAdminPushCardP
       )}
 
       {!status.isStandalonePwa && status.supported && (
-        <div className="flex items-center gap-2 text-[11px] text-on-surface-variant">
-          <Smartphone className="w-3.5 h-3.5 text-primary shrink-0" />
+        <div className="flex items-start gap-2 text-[11px] text-on-surface-variant">
+          <Smartphone className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
           <span>
-            Na telefonu Android odprite Portalko v Chrome, izberite »Namesti aplikacijo« ali »Dodaj na začetni zaslon« in vklopite obvestila za pikico/številko na ikoni.
+            Za številko/pikico na ikoni aplikacije na Androidu odprite Portalko v Chrome → <strong>Namesti aplikacijo</strong> (ne samo bližnjica), nato v <strong>Nastavitve → Aplikacije → Portalko → Obvestila</strong> vklopite <strong>Dovoli pikico obvestila</strong> (na Samsung One UI še: <strong>Začetni zaslon → Značke ikon → Številka</strong>). Opomba: Chrome na Androidu šteje aktivna obvestila v vrstici; Pixel Launcher prikazuje le pikico.
           </span>
         </div>
       )}

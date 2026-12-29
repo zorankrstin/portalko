@@ -46,7 +46,16 @@ export function isStandalonePwaInstalled(): boolean {
 export async function updateAppIconBadge(count: number): Promise<void> {
   if (typeof navigator === 'undefined') return;
   try {
-    const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(Math.floor(count), 99)) : 0;
+    let safeCount = Number.isFinite(count) ? Math.max(0, Math.min(Math.floor(count), 99)) : 0;
+    if (safeCount === 0 && 'serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      if (reg && typeof reg.getNotifications === 'function') {
+        const active = await reg.getNotifications();
+        if (active.length > 0) {
+          safeCount = Math.min(active.length, 99);
+        }
+      }
+    }
     if (safeCount > 0 && typeof (navigator as any).setAppBadge === 'function') {
       await (navigator as any).setAppBadge(safeCount);
     } else if (safeCount === 0 && typeof (navigator as any).clearAppBadge === 'function') {
@@ -294,12 +303,14 @@ export async function sendSuperAdminTestPush(pendingCount = 1): Promise<{
 
   if (!deliveredViaServer && isPushNotificationApiSupported() && Notification.permission === 'granted') {
     const reg = (await navigator.serviceWorker.getRegistration('/')) || (await registerPushServiceWorker());
+    const uniqueTag = `portalko-verification-test-${Date.now()}`;
+    const displayCount = Math.max(pendingCount, 1);
     const options: NotificationOptions = {
-      body,
+      body: pendingCount > 1 ? `${body} (${pendingCount} čakajočih prošenj)` : body,
       icon: '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
-      tag: 'portalko-verification-test',
-      data: { url: VERIFICATION_ADMIN_URL, type: 'verification', badgeCount: pendingCount },
+      tag: uniqueTag,
+      data: { url: VERIFICATION_ADMIN_URL, type: 'verification', badgeCount: displayCount },
     };
     (options as any).renotify = true;
     (options as any).vibrate = [200, 100, 200];
@@ -309,7 +320,7 @@ export async function sendSuperAdminTestPush(pendingCount = 1): Promise<{
     } else {
       new Notification(title, options);
     }
-    await updateAppIconBadge(pendingCount);
+    await updateAppIconBadge(displayCount);
     return {
       success: true,
       deliveredViaServer: false,
