@@ -41,6 +41,19 @@ import {
 } from "./src/services/ssrPrerenderService";
 import { isMaliciousSecurityPath, verifyIncomingRequestSecurity } from "./src/utils/securityGuard";
 import { assertSafePublicUrl, fetchExternalEmbedMetadata } from "./src/services/externalEmbedFetcher";
+import {
+  countPendingVerificationUsers,
+  dispatchPushToSuperAdmins,
+  getPublicVapidInfo,
+  getSuperAdminDeviceCount,
+  isVerifiedSuperAdmin,
+  removeSuperAdminSubscription,
+  shouldSendVerificationPush,
+  upsertSuperAdminSubscription,
+  validatePushSubscription,
+  verifyFirebaseBearerToken,
+  verifyUserRequestedVerificationInFirestore,
+} from "./src/services/serverPushService";
 
 dotenv.config();
 
@@ -1301,6 +1314,152 @@ async function startServer() {
   // Health endpoint
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+
+  // ==========================================
+  // SUPERADMIN WEB PUSH NOTIFICATIONS (Desktop & Android PWA)
+  // ==========================================
+  app.get("/api/push/vapid-public-key", (_req, res) => {
+    const info = getPublicVapidInfo();
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      configured: info.configured,
+      publicKey: info.publicKey,
+    });
+  });
+
+  app.post("/api/push/subscribe", async (req, res) => {
+    try {
+      const fbUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      if (!fbUser) {
+        return res.status(401).json({ error: "Za vklop potisnih obvestil v ozadju se prijavite s svojim Google/Firebase računom superadmina." });
+      }
+      const isSuper = await isVerifiedSuperAdmin(fbUser, getServerFirestoreDb);
+      if (!isSuper) {
+        return res.status(403).json({ error: "Dostop je dovoljen samo superadminu." });
+      }
+
+      const validSub = validatePushSubscription(req.body?.subscription);
+      if (!validSub) {
+        return res.status(400).json({ error: "Neveljavni podatki potisne naročnine." });
+      }
+
+      const deviceLabel = typeof req.body?.deviceLabel === "string" ? req.body.deviceLabel.slice(0, 180) : "";
+      const result = upsertSuperAdminSubscription({
+        userId: fbUser.uid,
+        userEmail: fbUser.email,
+        deviceLabel,
+        subscription: validSub,
+      });
+
+      return res.json({
+        success: true,
+        subscriptionId: result.id,
+        totalDevices: result.totalDevices,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Napaka pri shranjevanju naročnine." });
+    }
+  });
+
+  app.post("/api/push/unsubscribe", async (req, res) => {
+    try {
+      const fbUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      if (!fbUser) {
+        return res.status(401).json({ error: "Prijava je obvezna." });
+      }
+      const isSuper = await isVerifiedSuperAdmin(fbUser, getServerFirestoreDb);
+      if (!isSuper) {
+        return res.status(403).json({ error: "Dostop je dovoljen samo superadminu." });
+      }
+
+      const endpoint = typeof req.body?.endpoint === "string" ? req.body.endpoint.trim() : "";
+      if (!endpoint || endpoint.length > 2048) {
+        return res.status(400).json({ error: "Manjkajoč naslov naročnine." });
+      }
+      const removed = removeSuperAdminSubscription(endpoint, fbUser.email);
+      return res.json({ success: true, removed });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Napaka pri odjavi naročnine." });
+    }
+  });
+
+  app.post("/api/push/test", async (req, res) => {
+    try {
+      const fbUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      if (!fbUser) {
+        return res.status(401).json({ error: "Za pošiljanje testnega obvestila se prijavite s svojim superadmin računom." });
+      }
+      const isSuper = await isVerifiedSuperAdmin(fbUser, getServerFirestoreDb);
+      if (!isSuper) {
+        return res.status(403).json({ error: "Dostop je dovoljen samo superadminu." });
+      }
+
+      const pendingCount = await countPendingVerificationUsers(getServerFirestoreDb);
+      const badgeCount = typeof req.body?.badgeCount === "number" && req.body.badgeCount >= 0
+        ? Math.min(Math.floor(req.body.badgeCount), 99)
+        : pendingCount;
+
+      const result = await dispatchPushToSuperAdmins({
+        title: "Testno obvestilo za verifikacijo",
+        body: "Potisna obvestila Portalko za superadmina delujejo na namizju in telefonu.",
+        tag: "portalko-verification-test",
+        url: "/admin?tab=users&filter=verification",
+        type: "verification",
+        badgeCount: Math.max(badgeCount, 1),
+      });
+
+      return res.json({
+        success: true,
+        ...result,
+        totalDevices: getSuperAdminDeviceCount(),
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Napaka pri pošiljanju testnega obvestila." });
+    }
+  });
+
+  app.post("/api/push/notify-verification", async (req, res) => {
+    try {
+      const userId = typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+      if (!userId || userId.length > 128) {
+        return res.status(400).json({ error: "Neveljaven ID uporabnika." });
+      }
+
+      // Verify the user actually has verificationRequested === true in Firestore
+      // so arbitrary unauthenticated callers cannot spoof push alerts.
+      const verifiedRecord = await verifyUserRequestedVerificationInFirestore(userId, getServerFirestoreDb);
+      if (!verifiedRecord.valid) {
+        return res.status(403).json({ error: "Zahtevek za verifikacijo ni potrjen v zbirki podatkov." });
+      }
+
+      const requestedAt = verifiedRecord.requestedAt || (typeof req.body?.requestedAt === "string" ? req.body.requestedAt : "");
+      if (!shouldSendVerificationPush(userId, requestedAt)) {
+        return res.json({ success: true, deduplicated: true });
+      }
+
+      const displayName = (verifiedRecord.name || (typeof req.body?.userName === "string" ? req.body.userName : "") || "Uporabnik").trim().slice(0, 80);
+      const safeEmail = (verifiedRecord.email || "").trim().slice(0, 120);
+      const safeNote = (verifiedRecord.note || "").trim().slice(0, 160);
+      const pendingCount = await countPendingVerificationUsers(getServerFirestoreDb);
+
+      const body = safeNote
+        ? `${displayName}${safeEmail ? ` (${safeEmail})` : ""} prosi za verifikacijo: "${safeNote}"`
+        : `${displayName}${safeEmail ? ` (${safeEmail})` : ""} prosi za verifikacijo računa.`;
+
+      const result = await dispatchPushToSuperAdmins({
+        title: `Nova prošnja za verifikacijo: ${displayName}`,
+        body,
+        tag: `portalko-verification-${userId}`,
+        url: "/admin?tab=users&filter=verification",
+        type: "verification",
+        badgeCount: Math.max(pendingCount, 1),
+      });
+
+      return res.json({ success: true, ...result });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Napaka pri pošiljanju obvestila." });
+    }
   });
 
   // ==========================================

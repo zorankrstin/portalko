@@ -128,8 +128,8 @@ export function showBrowserNotification(title: string, options?: NotificationOpt
 
   try {
     const finalOptions: NotificationOptions = {
-      icon: '/portalko_logo_clean.png',
-      badge: '/favicon.png',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
       ...options,
     };
     (finalOptions as any).vibrate = [200, 100, 200];
@@ -306,11 +306,17 @@ export function subscribeToUserNotifications(
           }
 
           // Fire native browser push notification
+          const isVerificationNotif = data.targetType === 'verification' || data.subType === 'verification_request';
+          const targetUrl = isVerificationNotif
+            ? '/admin?tab=users&filter=verification'
+            : (data.url || `/?post=${data.targetId}&type=${data.targetType}`);
           showBrowserNotification(data.title || 'Portalko.net Novo obvestilo', {
             body: data.body || 'Imate novo interakcijo.',
-            tag: `portalko-${data.type}-${data.targetId}`,
+            tag: isVerificationNotif ? `portalko-verification-${data.targetId}` : `portalko-${data.type}-${data.targetId}`,
+            requireInteraction: isVerificationNotif,
             data: {
-              url: `/?post=${data.targetId}&type=${data.targetType}`,
+              url: targetUrl,
+              type: isVerificationNotif ? 'verification' : data.type,
               targetId: data.targetId,
               targetType: data.targetType,
             },

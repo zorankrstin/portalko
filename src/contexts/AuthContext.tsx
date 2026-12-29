@@ -23,6 +23,7 @@ import {
   recordUserAsDeletedLocally,
   syncDeletedUsersFromFirestore
 } from '../services/firestoreService';
+import { notifySuperAdminsOfVerificationRequest } from '../services/pushNotificationService';
 import { sendNoreplyConfirmationEmail, sendNoreplyPasswordResetEmail } from '../services/emailService';
 import { isDummyAvatar } from '../utils/avatarUtils';
 import { slugify } from '../utils/urlUtils';
@@ -1297,11 +1298,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const requestVerification = (userId: string, note?: string) => {
+    const requestedAt = new Date().toISOString();
+    const trimmedNote = (note || '').trim();
     updateUser(userId, {
       verificationRequested: true,
-      verificationRequestedAt: new Date().toISOString(),
-      verificationNote: note || '',
+      verificationRequestedAt: requestedAt,
+      verificationNote: trimmedNote,
     });
+    const requestingUser = users.find(u => u.id === userId) || (currentUser?.id === userId ? currentUser : undefined);
+    // Fire-and-forget notification after a short delay so Firestore receives verificationRequested: true first
+    setTimeout(() => {
+      notifySuperAdminsOfVerificationRequest({
+        userId,
+        userName: requestingUser?.name,
+        userEmail: requestingUser?.email,
+        note: trimmedNote,
+        requestedAt,
+      }).catch(() => {});
+    }, 800);
     return { success: true };
   };
 

@@ -119,9 +119,19 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
 
   const handleNotificationClick = (notif: typeof notifications[0]) => {
     markAsRead(notif.id);
+    if (notif.target?.type === 'verification' || notif.subType === 'verification_request' || notif.url?.startsWith('/admin')) {
+      setIsOpen(false);
+      const dest = notif.url || '/admin?tab=users&filter=verification';
+      if (typeof window !== 'undefined') {
+        window.history.pushState({}, '', dest);
+        window.dispatchEvent(new CustomEvent('portalko:admin-open-verifications'));
+      }
+      onViewChange?.('admin');
+      return;
+    }
     if (notif.target && onNavigatePost) {
       setIsOpen(false);
-      onNavigatePost(notif.target);
+      onNavigatePost(notif.target as PostDetailTarget);
     }
   };
 
@@ -377,7 +387,7 @@ export function NotificationCenter({ onNavigatePost, onViewChange }: Notificatio
                       </p>
                       {notif.target && (
                         <span className="inline-flex items-center gap-1 text-[10px] text-primary font-bold mt-1 group-hover:underline">
-                          <span>Poglej objavo</span>
+                          <span>{notif.target.type === 'verification' || notif.subType === 'verification_request' ? 'Preglej zahtevek' : 'Poglej objavo'}</span>
                           <ChevronRight className="w-3 h-3" aria-hidden="true" />
                         </span>
                       )}

@@ -8,3 +8,5 @@ coverage/
 !.env.example
 bun.lock*
 *.tmp
+data/push-subscriptions.json
+

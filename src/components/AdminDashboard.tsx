@@ -15,6 +15,7 @@ import { AdminActivityLog } from './admin/AdminActivityLog';
 import { AdminDirectoryTab } from './admin/AdminDirectoryTab';
 import { EmailDeliveryTracker } from './admin/EmailDeliveryTracker';
 import { SeoManager } from './admin/SeoManager';
+import { SuperAdminPushCard } from './admin/SuperAdminPushCard';
 import { VerifiedBadge } from './common/VerifiedBadge';
 import { subscribeToReports } from '../services/reportService';
 import { useAuth, Role, User, isDummyUser } from '../contexts/AuthContext';
@@ -127,7 +128,13 @@ function stripHtmlToPlainText(raw?: string): string {
 
 export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: AdminDashboardProps = {}) {
   const { users, currentUser, updateUser, deleteUser, register, resendVerificationEmail } = useAuth();
-  const [activeTab, setActiveTab] = useState<'posts' | 'users' | 'categories' | 'directory' | 'banners' | 'rss' | 'reports' | 'logs' | 'settings' | 'social' | 'emails' | 'seo'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'users' | 'categories' | 'directory' | 'banners' | 'rss' | 'reports' | 'logs' | 'settings' | 'social' | 'emails' | 'seo'>(() => {
+    if (typeof window !== 'undefined') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'users') return 'users';
+    }
+    return 'posts';
+  });
   const [pendingReportsCount, setPendingReportsCount] = useState<number>(0);
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
@@ -162,7 +169,24 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   const [postTypeFilter, setPostTypeFilter] = useState<string>('all');
   const [postStatusFilter, setPostStatusFilter] = useState<string>('all');
   const [postPromotionFilter, setPostPromotionFilter] = useState<'all' | 'promoted' | 'not_promoted' | 'home' | 'ads' | 'events' | 'deals' | 'blog' | 'news' | 'directory'>('all');
-  const [userFilterRole, setUserFilterRole] = useState<string>('all');
+  const [userFilterRole, setUserFilterRole] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const filterParam = new URLSearchParams(window.location.search).get('filter');
+      if (filterParam === 'verification') return 'verification';
+    }
+    return 'all';
+  });
+
+  useEffect(() => {
+    const handleOpenVerifications = () => {
+      setActiveTab('users');
+      setUserFilterRole('verification');
+    };
+    window.addEventListener('portalko:admin-open-verifications', handleOpenVerifications);
+    return () => {
+      window.removeEventListener('portalko:admin-open-verifications', handleOpenVerifications);
+    };
+  }, []);
   const [actionFeedback, setActionFeedback] = useState<{ id: string; message: string; type: 'success' | 'error' } | null>(null);
   const canManagePromotions = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
@@ -1582,6 +1606,11 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
                 </div>
               </div>
             </div>
+
+            {/* Superadmin Push Notification Settings (Desktop & Android PWA) */}
+            {currentUser?.role === 'superadmin' && (
+              <SuperAdminPushCard userId={currentUser.id} pendingCount={pendingVerifications.length} />
+            )}
 
             {/* Pending Verifications Notice Banner */}
             {pendingVerifications.length > 0 && userFilterRole !== 'verification' && (

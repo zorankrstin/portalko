@@ -1,5 +1,6 @@
-// Firebase Cloud Messaging Service Worker for Portalko.net
-// Handles background push notifications when browser/tab is in background or closed
+// Service Worker for Portalko.net
+// Handles both Firebase Cloud Messaging and standard Web Push notifications
+// on desktop browsers and Android installed PWAs (including app icon badges).
 
 importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js');
@@ -15,37 +16,122 @@ const firebaseConfig = {
   messagingSenderId: "365252321801",
 };
 
+function sanitizeTargetUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '/';
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // fallback to root
+  }
+  return '/';
+}
+
+async function applyAppBadge(badgeCount) {
+  if (typeof self.navigator === 'undefined') return;
+  try {
+    const numeric = Number(badgeCount);
+    if (Number.isFinite(numeric) && numeric > 0 && typeof self.navigator.setAppBadge === 'function') {
+      await self.navigator.setAppBadge(Math.min(Math.floor(numeric), 99));
+    } else if (numeric === 0 && typeof self.navigator.clearAppBadge === 'function') {
+      await self.navigator.clearAppBadge();
+    }
+  } catch {
+    // Badging API is optional across browsers/launchers
+  }
+}
+
+function showPortalNotification(title, body, data, tag) {
+  const safeUrl = sanitizeTargetUrl(data?.url || '/');
+  const notificationOptions = {
+    body: body || 'Imate novo obvestilo na Portalko.net.',
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    data: {
+      ...(data || {}),
+      url: safeUrl,
+    },
+    tag: tag || data?.tag || 'portalko-notification',
+    renotify: true,
+    requireInteraction: data?.type === 'verification',
+    vibrate: [200, 100, 200],
+    actions: data?.type === 'verification'
+      ? [{ action: 'open', title: 'Preglej zahtevek' }]
+      : [],
+  };
+
+  return Promise.allSettled([
+    self.registration.showNotification(title || 'Portalko.net', notificationOptions),
+    data?.badgeCount !== undefined ? applyAppBadge(data.badgeCount) : Promise.resolve(),
+  ]);
+}
+
+// Standard Web Push handler (VAPID push from /api/push/*)
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let payload = null;
+  try {
+    payload = event.data.json();
+  } catch {
+    try {
+      payload = { title: 'Portalko.net', body: event.data.text() };
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!payload) return;
+
+  // Skip raw FCM envelopes that firebase.messaging().onBackgroundMessage already handles
+  if (payload.from && payload.notification && !payload.source) {
+    return;
+  }
+
+  const title = payload.title || payload.notification?.title || 'Portalko.net Novo obvestilo';
+  const body = payload.body || payload.notification?.body || 'Imate novo obvestilo.';
+  const data = payload.data || {};
+  const tag = payload.tag || data.tag || 'portalko-push';
+
+  event.waitUntil(showPortalNotification(title, body, data, tag));
+});
+
 try {
   firebase.initializeApp(firebaseConfig);
   const messaging = firebase.messaging();
 
   messaging.onBackgroundMessage((payload) => {
-    console.log('[firebase-messaging-sw.js] Received background message:', payload);
-    const notificationTitle = payload.notification?.title || payload.data?.title || 'Portalko.net Novo obvestilo';
-    const notificationOptions = {
-      body: payload.notification?.body || payload.data?.body || 'Imate novo interakcijo na vaši objavi.',
-      icon: payload.notification?.icon || '/portalko_logo_clean.png',
-      badge: '/favicon.png',
-      data: payload.data || {},
-      tag: payload.data?.tag || 'portalko-interaction',
-      renotify: true,
-      vibrate: [200, 100, 200],
-    };
-
-    self.registration.showNotification(notificationTitle, notificationOptions);
+    const title = payload.notification?.title || payload.data?.title || 'Portalko.net Novo obvestilo';
+    const body = payload.notification?.body || payload.data?.body || 'Imate novo interakcijo na vaši objavi.';
+    return showPortalNotification(title, body, payload.data || {}, payload.data?.tag || 'portalko-interaction');
   });
 } catch (e) {
   console.log('[firebase-messaging-sw.js] Init note:', e);
 }
 
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const clickTargetUrl = event.notification.data?.url || '/';
+  const clickTargetUrl = sanitizeTargetUrl(event.notification.data?.url || '/');
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if (client.url && 'focus' in client) {
+        if (client.url && client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if ('navigate' in client && clickTargetUrl) {
+            return client.navigate(clickTargetUrl).then((navigated) => navigated?.focus() || client.focus()).catch(() => client.focus());
+          }
           return client.focus();
         }
       }

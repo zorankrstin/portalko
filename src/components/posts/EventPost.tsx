@@ -431,13 +431,13 @@ export const EventPost: React.FC<EventPostProps> = ({
             }}
           />
           <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap">
-            {isPromoted && (
-              <PromotedBadge type={promotionBadgeType} size="sm" />
-            )}
             <div className="bg-surface-container-lowest/90 backdrop-blur-md rounded-xl p-1.5 text-center min-w-[44px] shadow-sm border border-black/5">
               <div className="text-[10px] font-bold text-primary uppercase font-label-caps">{displayMonth}</div>
               <div className="text-base font-black text-on-surface leading-none mt-0.5">{displayDay}</div>
             </div>
+            {isPromoted && (
+              <PromotedBadge type={promotionBadgeType} size="sm" />
+            )}
           </div>
         </a>
       )}

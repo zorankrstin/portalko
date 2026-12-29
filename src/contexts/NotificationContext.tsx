@@ -14,6 +14,10 @@ import {
   sendTargetAuthorNotification,
   sendWelcomeNotificationForNewUser,
 } from '../services/fcmService';
+import {
+  subscribeSuperAdminDevice,
+  updateAppIconBadge,
+} from '../services/pushNotificationService';
 import { formatRelativeTime } from '../utils/dateUtils';
 
 export type NotificationType = 'comment' | 'reply' | 'interaction' | 'system' | 'like' | 'deal' | 'event' | 'ad';
@@ -21,15 +25,17 @@ export type NotificationType = 'comment' | 'reply' | 'interaction' | 'system' | 
 export interface AppNotification {
   id: string;
   type: NotificationType;
+  subType?: string;
   title: string;
   description: string;
   time: string;
   timestamp: number;
   read: boolean;
   target?: {
-    type: PostDetailType;
+    type: PostDetailType | 'verification';
     id: string;
   };
+  url?: string;
   authorName?: string;
   authorAvatar?: string;
 }
@@ -100,7 +106,7 @@ const LOCAL_STORAGE_KEY = 'portalko_notifications_v1';
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const { currentUser } = useAuth();
+  const { currentUser, users } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -144,8 +150,21 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (currentUser?.id && pushPermission === 'granted') {
       requestFcmToken(currentUser.id).catch(() => {});
+      if (currentUser.role === 'superadmin') {
+        subscribeSuperAdminDevice(currentUser.id).catch(() => {});
+      }
     }
-  }, [currentUser?.id, pushPermission]);
+  }, [currentUser?.id, currentUser?.role, pushPermission]);
+
+  // Keep Android/desktop PWA app icon badge synchronized with pending verifications for superadmin
+  useEffect(() => {
+    if (currentUser?.role !== 'superadmin') {
+      updateAppIconBadge(0).catch(() => {});
+      return;
+    }
+    const pendingCount = users.filter((u) => u.verificationRequested).length;
+    updateAppIconBadge(pendingCount).catch(() => {});
+  }, [currentUser?.role, users]);
 
   // Real-time Firestore subscription for notifications directed to currentUser
   useEffect(() => {
@@ -198,6 +217,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             return {
               id: item.id || `notif-${Date.now()}`,
               type: (item.type || 'comment') as NotificationType,
+              subType: item.subType,
               title: item.title || 'Novo obvestilo',
               description: item.body || item.description || '',
               time: formatRelativeTime(rawTime),
@@ -207,6 +227,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 type: item.targetType || 'post',
                 id: item.targetId,
               } : undefined,
+              url: typeof item.url === 'string' ? item.url : undefined,
               authorName: item.senderName,
               authorAvatar: item.senderAvatar,
             };
@@ -309,8 +330,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       const res = await requestFcmToken(currentUser?.id);
       setPushPermission(res.permission);
       if (res.permission === 'granted') {
+        if (currentUser?.role === 'superadmin') {
+          await subscribeSuperAdminDevice(currentUser.id).catch(() => {});
+        }
         showBrowserNotification('🎉 Obvestila Portalko.net so vklopljena!', {
-          body: 'Prejemali boste takojšnja obvestila v brskalniku ob novih komentarjih in odgovorih.',
+          body: currentUser?.role === 'superadmin'
+            ? 'Prejemali boste takojšnja obvestila ob novih zahtevkih za verifikacijo in interakcijah.'
+            : 'Prejemali boste takojšnja obvestila v brskalniku ob novih komentarjih in odgovorih.',
         });
         return true;
       }
