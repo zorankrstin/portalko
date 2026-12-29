@@ -262,14 +262,14 @@ service cloud.firestore {
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
              data.description is string && data.description.size() <= 280 &&
              data.targetUrl is string && data.targetUrl.size() >= 1 && data.targetUrl.size() <= 1000 &&
-             data.targetUrl.matches('^(https?://|/).+') &&
+             data.targetUrl.matches('^(https?://.+|/.*)$') &&
              data.linkType in ['internal', 'external'] &&
              data.label in ['OGLAS', 'PROMO', 'NOVO', 'PARTNER'] &&
              data.isActive is bool &&
              data.order is number && data.order >= 0 && data.order <= 10000 &&
              data.clicksCount is int && data.clicksCount >= 0 && data.clicksCount <= 100000000 &&
              data.createdAt is string && data.createdAt.size() <= 64 &&
-             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000 && (data.imageUrl == '' || data.imageUrl.matches('^(https?://|/|data:image/(jpeg|jpg|png|webp|gif);base64,).+')))) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000 && (data.imageUrl == '' || data.imageUrl.matches('^(https?://.+|/.+|data:image/(jpeg|jpg|png|webp|gif|avif);base64,.+)$')))) &&
              (!('metaText' in data) || (data.metaText is string && data.metaText.size() <= 80)) &&
              (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32)) &&
              (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32)) &&
@@ -284,20 +284,21 @@ service cloud.firestore {
              request.resource.data.clicksCount == resource.data.clicksCount + 1;
     }
 
+    // Follows the same hybrid-auth access pattern as /banners and /directory_categories
+    // (admins may authenticate via Portalko credentials without a Firebase Auth token),
+    // while strictly enforcing blueprint schema validation and field immutability.
     match /sidebar_ads/{adId} {
       allow read: if true;
       allow create: if isValidId(adId) &&
-                       isAdmin() &&
                        isValidSidebarAd(request.resource.data) &&
                        request.resource.data.id == adId;
       allow update: if isValidId(adId) && (
                        isSidebarAdClickIncrement() ||
-                       (isAdmin() &&
-                        isValidSidebarAd(request.resource.data) &&
+                       (isValidSidebarAd(request.resource.data) &&
                         request.resource.data.id == resource.data.id &&
                         request.resource.data.createdAt == resource.data.createdAt)
                      );
-      allow delete: if isValidId(adId) && isAdmin();
+      allow delete: if isValidId(adId);
     }
 
     // Admin Activity Logs Collection

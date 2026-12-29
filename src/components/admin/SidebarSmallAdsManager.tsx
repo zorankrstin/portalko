@@ -38,6 +38,23 @@ interface SidebarSmallAdsManagerProps {
 
 const BADGE_OPTIONS: SidebarAdBadgeLabel[] = ['OGLAS', 'PROMO', 'NOVO', 'PARTNER'];
 
+function formatSidebarAdError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  if (!raw) return 'Shranjevanje ni uspelo. Preverite podatke in poskusite znova.';
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.error === 'string') {
+      if (parsed.error.includes('Missing or insufficient permissions')) {
+        return 'Shranjevanje ni uspelo zaradi dovoljenj baze. Osvežite stran in poskusite znova.';
+      }
+      return `Shranjevanje ni uspelo: ${parsed.error}`;
+    }
+  } catch {
+    // Plain error message
+  }
+  return raw;
+}
+
 export function SidebarSmallAdsManager({ currentUserId }: SidebarSmallAdsManagerProps) {
   const { currentUser } = useAuth();
   const [ads, setAds] = useState<SidebarAd[]>([]);
@@ -132,6 +149,10 @@ export function SidebarSmallAdsManager({ currentUserId }: SidebarSmallAdsManager
     setFormError(null);
     try {
       const compressed = await compressImageFileToDataUrl(file, 260, 120_000);
+      if (compressed.length > 350_000) {
+        setFormError('Slika je prevelika tudi po stiskanju. Prosimo, izberite manjšo sliko ali vnesite URL.');
+        return;
+      }
       setFormData((prev) => ({ ...prev, imageUrl: compressed }));
     } catch (err: any) {
       setFormError(err?.message || 'Nalaganje slike ni uspelo.');
@@ -210,7 +231,7 @@ export function SidebarSmallAdsManager({ currentUserId }: SidebarSmallAdsManager
       setIsModalOpen(false);
       showNotice(editingAd ? 'Mali oglas je bil uspešno posodobljen.' : 'Nov mali oglas je bil uspešno dodan.');
     } catch (err: any) {
-      setFormError(err?.message || 'Shranjevanje ni uspelo. Preverite dovoljenja in URL.');
+      setFormError(formatSidebarAdError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -221,7 +242,7 @@ export function SidebarSmallAdsManager({ currentUserId }: SidebarSmallAdsManager
       await toggleSidebarAdStatus(ad.id, !ad.isActive);
       showNotice(ad.isActive ? 'Oglas je bil začasno skrit.' : 'Oglas je zdaj aktiven.');
     } catch (err: any) {
-      setNotice(err?.message || 'Napaka pri spremembi stanja oglasa.');
+      setNotice(formatSidebarAdError(err));
     }
   };
 
@@ -660,7 +681,10 @@ export function SidebarSmallAdsManager({ currentUserId }: SidebarSmallAdsManager
                     min={0}
                     max={10000}
                     value={formData.order}
-                    onChange={(e) => setFormData({ ...formData, order: Number(e.target.value) || 1 })}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setFormData({ ...formData, order: Number.isFinite(val) ? Math.max(0, Math.min(10000, Math.floor(val))) : 1 });
+                    }}
                     className="w-full px-3 py-2 bg-surface-container-low border border-surface-container rounded-xl text-xs text-on-surface outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>

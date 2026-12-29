@@ -6,7 +6,6 @@ import {
   deleteDoc,
   onSnapshot,
   query,
-  orderBy,
   limit,
   increment,
 } from 'firebase/firestore';
@@ -16,7 +15,8 @@ import type { SidebarAd, SidebarAdBadgeLabel, SidebarAdLinkType } from '../types
 const SIDEBAR_ADS_COLLECTION = 'sidebar_ads';
 const LOCAL_STORAGE_CACHE_KEY = 'portalko_sidebar_small_ads_cache_v1';
 const VALID_LABELS: SidebarAdBadgeLabel[] = ['OGLAS', 'PROMO', 'NOVO', 'PARTNER'];
-const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i;
+const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,/i;
+const BARE_DOMAIN_RE = /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(\/.*)?$/;
 
 export const INTERNAL_PORTAL_PRESETS: Array<{ label: string; path: string }> = [
   { label: 'Naslovnica', path: '/' },
@@ -54,8 +54,14 @@ export function sanitizeSidebarAdUrl(rawUrl: string): string | null {
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     return trimmed;
   }
+  const candidate = trimmed.startsWith('//')
+    ? `https:${trimmed}`
+    : !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && BARE_DOMAIN_RE.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
+  if (candidate.length > 1000) return null;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(candidate);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.toString();
     }
@@ -104,10 +110,17 @@ export function toInternalRelativePath(rawUrl: string): string {
   }
 }
 
+function getLocalTodayYmd(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function isSidebarAdCurrentlyVisible(ad: SidebarAd): boolean {
   if (!ad || !ad.isActive) return false;
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = getLocalTodayYmd();
   if (ad.startDate && ad.startDate.trim() && ad.startDate.slice(0, 10) > todayStr) {
     return false;
   }
@@ -129,10 +142,25 @@ function readCachedSidebarAds(): SidebarAd[] {
   }
 }
 
+let cachedSidebarAds: SidebarAd[] = readCachedSidebarAds();
+const sidebarAdsSubscribers = new Set<(ads: SidebarAd[]) => void>();
+
+function notifySidebarAdsSubscribers(ads: SidebarAd[]): void {
+  const sorted = [...ads].sort((a, b) => (a.order || 0) - (b.order || 0));
+  cachedSidebarAds = sorted;
+  writeCachedSidebarAds(sorted);
+  sidebarAdsSubscribers.forEach((cb) => {
+    try {
+      cb(sorted);
+    } catch {
+      // Ignore listener errors
+    }
+  });
+}
+
 function writeCachedSidebarAds(ads: SidebarAd[]): void {
   if (typeof window === 'undefined') return;
   try {
-    // Store metadata-safe copy in localStorage (skip large data URLs if cache quota is tight)
     localStorage.setItem(LOCAL_STORAGE_CACHE_KEY, JSON.stringify(ads));
   } catch {
     // Ignore storage quota errors
@@ -173,38 +201,39 @@ function normalizeSidebarAd(docId: string, data: any): SidebarAd {
 export function subscribeToSidebarAds(
   onUpdate: (ads: SidebarAd[]) => void
 ): () => void {
-  const cached = readCachedSidebarAds();
-  if (cached.length > 0) {
-    onUpdate(cached);
+  sidebarAdsSubscribers.add(onUpdate);
+  if (cachedSidebarAds.length > 0) {
+    onUpdate(cachedSidebarAds);
   }
 
+  let firestoreUnsub: (() => void) | null = null;
   try {
     const q = query(
       collection(db, SIDEBAR_ADS_COLLECTION),
-      orderBy('order', 'asc'),
       limit(50)
     );
 
-    const unsubscribe = onSnapshot(
+    firestoreUnsub = onSnapshot(
       q,
       (snapshot) => {
         const list = snapshot.docs
           .map((d) => normalizeSidebarAd(d.id, d.data()))
           .sort((a, b) => (a.order || 0) - (b.order || 0));
-        writeCachedSidebarAds(list);
-        onUpdate(list);
+        notifySidebarAdsSubscribers(list);
       },
       (err) => {
         console.warn('[SidebarAds] onSnapshot notice:', err?.message || err);
-        onUpdate(cached);
+        onUpdate(cachedSidebarAds);
       }
     );
-
-    return unsubscribe;
   } catch (err) {
     console.warn('[SidebarAds] subscription init error:', err);
-    return () => {};
   }
+
+  return () => {
+    sidebarAdsSubscribers.delete(onUpdate);
+    if (firestoreUnsub) firestoreUnsub();
+  };
 }
 
 export async function saveSidebarAd(
@@ -252,6 +281,11 @@ export async function saveSidebarAd(
   try {
     const docRef = doc(db, SIDEBAR_ADS_COLLECTION, cleanId);
     await setDoc(docRef, payload);
+    const exists = cachedSidebarAds.some((a) => a.id === cleanId);
+    const nextList = exists
+      ? cachedSidebarAds.map((a) => (a.id === cleanId ? payload : a))
+      : [...cachedSidebarAds, payload];
+    notifySidebarAdsSubscribers(nextList);
     return payload;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `${SIDEBAR_ADS_COLLECTION}/${cleanId}`);
@@ -260,12 +294,18 @@ export async function saveSidebarAd(
 }
 
 export async function toggleSidebarAdStatus(adId: string, nextActive: boolean): Promise<void> {
+  const now = new Date().toISOString();
   try {
     const docRef = doc(db, SIDEBAR_ADS_COLLECTION, adId);
     await updateDoc(docRef, {
       isActive: Boolean(nextActive),
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     });
+    notifySidebarAdsSubscribers(
+      cachedSidebarAds.map((a) =>
+        a.id === adId ? { ...a, isActive: Boolean(nextActive), updatedAt: now } : a
+      )
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `${SIDEBAR_ADS_COLLECTION}/${adId}`);
     throw err;
@@ -276,6 +316,7 @@ export async function deleteSidebarAd(adId: string): Promise<void> {
   try {
     const docRef = doc(db, SIDEBAR_ADS_COLLECTION, adId);
     await deleteDoc(docRef);
+    notifySidebarAdsSubscribers(cachedSidebarAds.filter((a) => a.id !== adId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `${SIDEBAR_ADS_COLLECTION}/${adId}`);
     throw err;
