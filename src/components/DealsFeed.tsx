@@ -2441,26 +2441,8 @@ function DealFeedCard({
               >
                 <UserDisplayName name={deal.partner} role={deal.partnerRole} />
               </a>
-              {deal.date && (
-                <>
-                  <span className="text-outline-variant" aria-hidden="true">·</span>
-                  <span className="text-on-surface-variant whitespace-nowrap">{deal.date}</span>
-                </>
-              )}
               <span className="text-outline-variant" aria-hidden="true">·</span>
               <span className="text-on-surface-variant whitespace-nowrap">{displayCategory}</span>
-              {displayLocation && (
-                <>
-                  <span className="text-outline-variant" aria-hidden="true">·</span>
-                  <span
-                    className="text-on-surface-variant inline-flex items-center gap-0.5 whitespace-nowrap"
-                    title={deal.location ? `${deal.location} (${deal.region})` : deal.region}
-                  >
-                    <MapPin className="w-3 h-3 text-outline shrink-0" />
-                    <span>{displayLocation}</span>
-                  </span>
-                </>
-              )}
             </div>
 
             <div className="flex items-center gap-1 shrink-0">

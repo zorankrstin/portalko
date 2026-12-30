@@ -3,7 +3,7 @@ import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
-import { Copy, Check, ExternalLink, MapPin } from 'lucide-react';
+import { Copy, Check, ExternalLink } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
 import { PromotionBadgeType, PostDetailTarget, PostEntryType } from "../../types";
 import { getExternalSourceUrl, inferPostEntryType } from "../../utils/postModeUtils";
@@ -436,23 +436,8 @@ export const DealPost: React.FC<DealPostProps> = ({
               <span>{displayAuthor}</span>
               {isAuthorVerified && <VerifiedBadge size="xs" />}
             </a>
-            {effectiveDate && (
-              <>
-                <span className="text-outline-variant" aria-hidden="true">·</span>
-                <span className="text-on-surface-variant whitespace-nowrap">{effectiveDate}</span>
-              </>
-            )}
             <span className="text-outline-variant" aria-hidden="true">·</span>
             <span className="text-on-surface-variant whitespace-nowrap">{displayCategory}</span>
-            {region && (
-              <>
-                <span className="text-outline-variant" aria-hidden="true">·</span>
-                <span className="text-on-surface-variant inline-flex items-center gap-0.5 whitespace-nowrap">
-                  <MapPin className="w-3 h-3 text-outline shrink-0" />
-                  {region}
-                </span>
-              </>
-            )}
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {isPromoted && <PromotedBadge type={promotionBadgeType} size="sm" />}

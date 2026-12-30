@@ -243,12 +243,6 @@ export function NewsFeed({
     }, 400);
   };
 
-  // Build dynamic source buttons based on active RSS feeds
-  const dynamicFilterPills = [
-    { id: 'all', label: 'Vse novice' },
-    ...activeFeeds.map(feed => ({ id: getRssSourceSlug(feed), label: feed.name })),
-  ];
-
   return (
     <div className="flex flex-col animate-feed-item">
       {/* Header section */}
@@ -278,32 +272,50 @@ export function NewsFeed({
           </button>
         </div>
 
-        {/* Active Sources Badges */}
+        {/* Active Sources Badges (SEO-friendly crawlable internal links) */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline">
           {activeFeeds.length === 0 ? (
             <span className="text-error font-medium">Ni aktivnih virov v nadzorni plošči</span>
           ) : (
-            activeFeeds.map(feed => {
-              const feedSlug = getRssSourceSlug(feed);
-              const isCurrent = selectedSourceKey === feedSlug;
-              return (
-                <a
-                  key={feed.id}
-                  href={buildNewsUrl(feedSlug)}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleSelectSourcePill(feedSlug);
-                  }}
-                  className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap ${
-                    isCurrent
-                      ? 'bg-on-surface text-white font-semibold'
-                      : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {feed.name}
-                </a>
-              );
-            })
+            <>
+              <a
+                href={buildNewsUrl(undefined)}
+                aria-current={selectedSourceKey === 'all' ? 'page' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectSourcePill('all');
+                }}
+                className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap ${
+                  selectedSourceKey === 'all'
+                    ? 'bg-on-surface text-white font-semibold'
+                    : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                Vse novice
+              </a>
+              {activeFeeds.map(feed => {
+                const feedSlug = getRssSourceSlug(feed);
+                const isCurrent = selectedSourceKey === feedSlug;
+                return (
+                  <a
+                    key={feed.id}
+                    href={buildNewsUrl(feedSlug)}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleSelectSourcePill(feedSlug);
+                    }}
+                    className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap ${
+                      isCurrent
+                        ? 'bg-on-surface text-white font-semibold'
+                        : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {feed.name}
+                  </a>
+                );
+              })}
+            </>
           )}
         </div>
       </div>
@@ -324,23 +336,6 @@ export function NewsFeed({
           </button>
         </div>
       )}
-
-      {/* Category & Source filters */}
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
-        {dynamicFilterPills.map(cat => (
-          <button
-            key={cat.id}
-            onClick={() => handleSelectSourcePill(cat.id)}
-            className={`px-3.5 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-colors shadow-sm cursor-pointer ${
-              selectedSourceKey === cat.id
-                ? 'bg-primary text-on-primary font-bold'
-                : 'bg-surface-container-lowest hover:bg-surface-container border border-surface-container text-on-surface-variant'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
-      </div>
 
       {/* Promoted posts from all categories targeting Novice */}
       <PromotedCrossFeedSection
