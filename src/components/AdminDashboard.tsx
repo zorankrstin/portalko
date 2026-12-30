@@ -138,6 +138,8 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
   });
   const [pendingReportsCount, setPendingReportsCount] = useState<number>(0);
   const [bannersSubTab, setBannersSubTab] = useState<'banners' | 'sidebar_ads'>('banners');
+  const [seoTargetMode, setSeoTargetMode] = useState<'pages' | 'tags' | 'weather' | 'newsSources' | 'directory' | undefined>(undefined);
+  const [seoTargetDirectoryEntryId, setSeoTargetDirectoryEntryId] = useState<string | undefined>(undefined);
   const [userSearchQuery, setUserSearchQuery] = useState('');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [showUserGrowthChart, setShowUserGrowthChart] = useState(true);
@@ -2603,7 +2605,13 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
 
         {/* Tab Content: Imenik (Slovenian Web Directory) */}
         {activeTab === 'directory' && (
-          <AdminDirectoryTab />
+          <AdminDirectoryTab
+            onManageSeo={(entry) => {
+              setSeoTargetMode('directory');
+              setSeoTargetDirectoryEntryId(entry.id);
+              setActiveTab('seo');
+            }}
+          />
         )}
 
         {/* Tab Content: RSS */}
@@ -2867,7 +2875,11 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
         {/* Tab Content: SEO & Meta Tags Management */}
         {activeTab === 'seo' && (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <SeoManager currentUserId={currentUser?.id} />
+            <SeoManager
+              currentUserId={currentUser?.id}
+              initialMode={seoTargetMode}
+              initialDirectoryEntryId={seoTargetDirectoryEntryId}
+            />
           </div>
         )}
       </div>

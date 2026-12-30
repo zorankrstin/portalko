@@ -2523,7 +2523,7 @@ function DealFeedCard({
           </a>
           <div className="flex flex-col gap-2.5 flex-1 min-w-0">
             <a href={dealUrl} onClick={handleOpenDeal} className="block group/title cursor-pointer">
-              <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight group-hover/title:text-primary transition-colors">
+              <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight group-hover/title:text-primary transition-colors">
                 {cleanTitle}
               </h2>
             </a>

@@ -600,7 +600,7 @@ export const EventPost: React.FC<EventPostProps> = ({
             className="block group/title cursor-pointer"
             title="Odpri samostojno stran tega dogodka"
           >
-            <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight group-hover/title:text-primary transition-colors">
+            <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight group-hover/title:text-primary transition-colors">
               {title}
             </h2>
             {subtitle && subtitle.trim() && (

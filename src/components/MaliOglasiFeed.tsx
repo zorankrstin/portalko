@@ -263,7 +263,7 @@ function MaliOglasiFeedAdCard({
           </a>
         )}
         <div className="flex flex-col gap-2.5 flex-1 min-w-0">
-          <h2 className="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight hover:text-primary transition-colors">
+          <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight hover:text-primary transition-colors">
             <a
               href={`#ad-${ad.id}`}
               onClick={(e) => {

@@ -51,9 +51,23 @@ import { logAdminActivity } from '../../services/activityLogService';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { parseTags } from '../../utils/tagUtils';
 import { slugify, buildTagUrl, buildWeatherUrl, buildNewsUrl } from '../../utils/urlUtils';
+import {
+  DirectoryEntry,
+  DirectoryEntrySeoInput,
+  fetchAllDirectoryEntriesOnce,
+  getDirectoryEntrySlug,
+  hasCustomDirectoryEntrySeo,
+  resetDirectoryEntrySeo,
+  resolveDirectoryEntrySeo,
+  updateDirectoryEntrySeo,
+} from '../../services/directoryService';
+
+type SeoEditorMode = 'pages' | 'tags' | 'weather' | 'newsSources' | 'directory';
 
 interface SeoManagerProps {
   currentUserId?: string;
+  initialMode?: SeoEditorMode;
+  initialDirectoryEntryId?: string;
 }
 
 interface DiscoveredTagItem {
@@ -63,7 +77,11 @@ interface DiscoveredTagItem {
   hasCustomSeo: boolean;
 }
 
-export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
+export const SeoManager: React.FC<SeoManagerProps> = ({
+  currentUserId,
+  initialMode,
+  initialDirectoryEntryId,
+}) => {
   const { currentUser } = useAuth();
   const { seoMap, loading: pagesLoading, saveSeo, resetSeo } = usePageSeo();
   const { tagSeoMap, loading: tagsLoading, saveTagSeo, deleteTagSeo } = useTagSeo();
@@ -82,7 +100,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
 
   const isAuthorized = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
-  const [editorMode, setEditorMode] = useState<'pages' | 'tags' | 'weather' | 'newsSources'>('pages');
+  const [editorMode, setEditorMode] = useState<SeoEditorMode>(initialMode || 'pages');
 
   // --- Page SEO State ---
   const pageKeys = Object.keys(DEFAULT_PAGE_SEO);
@@ -138,6 +156,40 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     resolveNewsSourceSeoConfig(normalizeRssNewsSources(getAdminRssFeeds())[0], seoMap, newsSourceSeoMap)
   );
   const [confirmDeleteNewsSourceOpen, setConfirmDeleteNewsSourceOpen] = useState(false);
+
+  // --- Per-Entry Imenik SEO State ---
+  const [directoryEntries, setDirectoryEntries] = useState<DirectoryEntry[]>([]);
+  const [isLoadingDirectoryEntries, setIsLoadingDirectoryEntries] = useState(false);
+  const [hasLoadedDirectoryOnce, setHasLoadedDirectoryOnce] = useState(false);
+  const [directorySearchQuery, setDirectorySearchQuery] = useState('');
+  const [directoryFilter, setDirectoryFilter] = useState<'all' | 'custom' | 'missing' | 'published' | 'pending'>('all');
+  const [selectedDirectoryEntryId, setSelectedDirectoryEntryId] = useState<string>(initialDirectoryEntryId || '');
+  const [directoryFormState, setDirectoryFormState] = useState<DirectoryEntrySeoInput>({
+    seoH1: '',
+    seoH2: '',
+    seoTitle: '',
+    metaDescription: '',
+    metaKeywords: '',
+    ogImage: '',
+    canonicalUrl: '',
+    focusKeyword: '',
+    geoAreaServed: '',
+    priceRange: '',
+    foundingYear: '',
+  });
+  const [confirmResetDirectoryOpen, setConfirmResetDirectoryOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialMode) {
+      setEditorMode(initialMode);
+    }
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialDirectoryEntryId) {
+      setSelectedDirectoryEntryId(initialDirectoryEntryId);
+    }
+  }, [initialDirectoryEntryId]);
 
   useEffect(() => {
     const syncFeeds = () => {
@@ -206,6 +258,26 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
       loadPortalTags();
     }
   }, [editorMode, hasLoadedTagsOnce, isLoadingTagsList, loadPortalTags]);
+
+  // Load Imenik entries once for single-post SEO editing and counter badge
+  const loadDirectoryEntries = useCallback(async () => {
+    setIsLoadingDirectoryEntries(true);
+    try {
+      const list = await fetchAllDirectoryEntriesOnce();
+      setDirectoryEntries(list);
+      setHasLoadedDirectoryOnce(true);
+    } catch (err) {
+      console.warn('Napaka pri branju vnosov imenika:', err);
+    } finally {
+      setIsLoadingDirectoryEntries(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedDirectoryOnce && !isLoadingDirectoryEntries) {
+      loadDirectoryEntries();
+    }
+  }, [hasLoadedDirectoryOnce, isLoadingDirectoryEntries, loadDirectoryEntries]);
 
   // Combined sorted list of all discovered tags + custom tag overrides
   const allTagItems = useMemo<DiscoveredTagItem[]>(() => {
@@ -303,6 +375,70 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     );
   }, [rssSourcesList, newsSourceSearchQuery]);
 
+  const filteredDirectoryEntries = useMemo(() => {
+    const q = directorySearchQuery.trim().toLowerCase();
+    return directoryEntries
+      .filter((entry) => {
+        if (directoryFilter === 'custom' && !hasCustomDirectoryEntrySeo(entry)) return false;
+        if (directoryFilter === 'missing' && hasCustomDirectoryEntrySeo(entry)) return false;
+        if (directoryFilter === 'published' && entry.status !== 'published') return false;
+        if (directoryFilter === 'pending' && entry.status !== 'pending') return false;
+        if (!q) return true;
+        const entrySlug = getDirectoryEntrySlug(entry);
+        return (
+          entry.name.toLowerCase().includes(q) ||
+          entry.domain.toLowerCase().includes(q) ||
+          entry.categoryName.toLowerCase().includes(q) ||
+          (entry.location || '').toLowerCase().includes(q) ||
+          entrySlug.includes(slugify(q) || q)
+        );
+      })
+      .sort((a, b) => {
+        const aCustom = hasCustomDirectoryEntrySeo(a);
+        const bCustom = hasCustomDirectoryEntrySeo(b);
+        if (aCustom !== bCustom) return aCustom ? -1 : 1;
+        return a.name.localeCompare(b.name, 'sl');
+      });
+  }, [directoryEntries, directorySearchQuery, directoryFilter]);
+
+  const selectedDirectoryEntry = useMemo(
+    () =>
+      directoryEntries.find((e) => e.id === selectedDirectoryEntryId) ||
+      filteredDirectoryEntries[0] ||
+      directoryEntries[0] ||
+      null,
+    [directoryEntries, filteredDirectoryEntries, selectedDirectoryEntryId]
+  );
+
+  // Auto-select first directory entry when entering directory mode if none selected
+  useEffect(() => {
+    if (editorMode === 'directory' && !selectedDirectoryEntryId && directoryEntries.length > 0) {
+      setSelectedDirectoryEntryId(directoryEntries[0].id);
+    }
+  }, [editorMode, selectedDirectoryEntryId, directoryEntries]);
+
+  // Keep directoryFormState synced with selectedDirectoryEntry
+  useEffect(() => {
+    if (!selectedDirectoryEntry) return;
+    const resolved = resolveDirectoryEntrySeo(selectedDirectoryEntry);
+    setDirectoryFormState({
+      seoH1: selectedDirectoryEntry.seoH1?.trim() || resolved.defaultH1,
+      seoH2: selectedDirectoryEntry.seoH2?.trim() || resolved.defaultH2,
+      seoTitle: selectedDirectoryEntry.seoTitle?.trim() || resolved.defaultMetaTitle,
+      metaDescription:
+        selectedDirectoryEntry.metaDescription?.trim() || resolved.defaultMetaDescription,
+      metaKeywords:
+        selectedDirectoryEntry.metaKeywords?.trim() || resolved.defaultMetaKeywords,
+      ogImage: selectedDirectoryEntry.ogImage?.trim() || selectedDirectoryEntry.logoUrl || '/favicon.png',
+      canonicalUrl: selectedDirectoryEntry.canonicalUrl?.trim() || '',
+      focusKeyword: selectedDirectoryEntry.focusKeyword?.trim() || '',
+      geoAreaServed: selectedDirectoryEntry.geoAreaServed?.trim() || '',
+      priceRange: selectedDirectoryEntry.priceRange?.trim() || '',
+      foundingYear: selectedDirectoryEntry.foundingYear?.trim() || '',
+    });
+    setFeedback(null);
+  }, [selectedDirectoryEntry]);
+
   const handleChange = (field: keyof PageSeoConfig, value: string) => {
     setFormState((prev) => ({
       ...prev,
@@ -326,6 +462,13 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
 
   const handleNewsSourceFieldChange = (field: keyof NewsSourceSeoConfig, value: string) => {
     setNewsSourceFormState((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleDirectoryFieldChange = (field: keyof DirectoryEntrySeoInput, value: string) => {
+    setDirectoryFormState((prev) => ({
       ...prev,
       [field]: value,
     }));
@@ -689,6 +832,169 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
     }
   };
 
+  const handleSaveDirectorySeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthorized) {
+      setFeedback({
+        type: 'error',
+        message: 'Za urejanje SEO nastavitev vnosov v Imeniku morate imeti vlogo superadmin ali admin.',
+      });
+      return;
+    }
+    if (!selectedDirectoryEntry) return;
+
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      const updatedBy = currentUser?.email || currentUser?.name || 'Administrator';
+      const payload: DirectoryEntrySeoInput = {
+        seoH1: (directoryFormState.seoH1 || '').trim(),
+        seoH2: (directoryFormState.seoH2 || '').trim(),
+        seoTitle: (directoryFormState.seoTitle || '').trim(),
+        metaDescription: (directoryFormState.metaDescription || '').trim(),
+        metaKeywords: (directoryFormState.metaKeywords || '').trim(),
+        ogImage: (directoryFormState.ogImage || '').trim(),
+        canonicalUrl: (directoryFormState.canonicalUrl || '').trim(),
+        focusKeyword: (directoryFormState.focusKeyword || '').trim(),
+        geoAreaServed: (directoryFormState.geoAreaServed || '').trim(),
+        priceRange: (directoryFormState.priceRange || '').trim(),
+        foundingYear: (directoryFormState.foundingYear || '').trim(),
+      };
+
+      await updateDirectoryEntrySeo(selectedDirectoryEntry.id, payload, updatedBy);
+
+      const nowIso = new Date().toISOString();
+      setDirectoryEntries((prev) =>
+        prev.map((entry) =>
+          entry.id === selectedDirectoryEntry.id
+            ? {
+                ...entry,
+                ...payload,
+                seoUpdatedAt: nowIso,
+                seoUpdatedBy: updatedBy,
+                updatedAt: nowIso,
+              }
+            : entry
+        )
+      );
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-directory-${selectedDirectoryEntry.id}`,
+        targetTitle: `SEO Imenik: ${selectedDirectoryEntry.name}`,
+        details: `Posodobljene SEO nastavitve za vnos v Imeniku »${selectedDirectoryEntry.name}« (/imenik/${getDirectoryEntrySlug(selectedDirectoryEntry)}).`,
+        metadata: {
+          entryId: selectedDirectoryEntry.id,
+          entryName: selectedDirectoryEntry.name,
+          seoH1: payload.seoH1,
+          seoTitle: payload.seoTitle,
+        },
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `SEO nastavitve za vnos »${selectedDirectoryEntry.name}« so bile uspešno shranjene.`,
+      });
+      setTimeout(() => setFeedback(null), 4500);
+    } catch (err: any) {
+      console.error('Napaka pri shranjevanju SEO za vnos v Imeniku:', err);
+      setFeedback({
+        type: 'error',
+        message: 'Prišlo je do napake pri shranjevanju SEO nastavitev za vnos. Poskusite znova.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleAutoFillDirectorySeo = () => {
+    if (!selectedDirectoryEntry) return;
+    const resolved = resolveDirectoryEntrySeo({
+      ...selectedDirectoryEntry,
+      seoH1: '',
+      seoH2: '',
+      seoTitle: '',
+      metaDescription: '',
+      metaKeywords: '',
+      ogImage: '',
+      canonicalUrl: '',
+    });
+    setDirectoryFormState((prev) => ({
+      ...prev,
+      seoH1: resolved.defaultH1,
+      seoH2: resolved.defaultH2,
+      seoTitle: resolved.defaultMetaTitle.slice(0, 68),
+      metaDescription: resolved.defaultMetaDescription,
+      metaKeywords: resolved.defaultMetaKeywords,
+      ogImage: selectedDirectoryEntry.logoUrl || '/favicon.png',
+      geoAreaServed:
+        prev.geoAreaServed?.trim() || `${selectedDirectoryEntry.location?.trim() || 'Slovenija'}, Slovenija`,
+    }));
+  };
+
+  const handleConfirmResetDirectorySeo = async () => {
+    if (!isAuthorized || !selectedDirectoryEntry) return;
+    setIsSaving(true);
+    try {
+      const updatedBy = currentUser?.email || currentUser?.name || 'Administrator';
+      await resetDirectoryEntrySeo(selectedDirectoryEntry.id, updatedBy);
+
+      const nowIso = new Date().toISOString();
+      setDirectoryEntries((prev) =>
+        prev.map((entry) =>
+          entry.id === selectedDirectoryEntry.id
+            ? {
+                ...entry,
+                seoH1: '',
+                seoH2: '',
+                seoTitle: '',
+                metaDescription: '',
+                metaKeywords: '',
+                ogImage: '',
+                canonicalUrl: '',
+                focusKeyword: '',
+                seoUpdatedAt: nowIso,
+                seoUpdatedBy: updatedBy,
+                updatedAt: nowIso,
+              }
+            : entry
+        )
+      );
+
+      logAdminActivity({
+        adminId: currentUser?.id || currentUserId || 'admin',
+        adminName: currentUser?.name || 'Administrator',
+        adminEmail: currentUser?.email || '',
+        adminRole: currentUser?.role || 'admin',
+        actionType: 'settings_update',
+        category: 'settings',
+        targetId: `seo-directory-${selectedDirectoryEntry.id}`,
+        targetTitle: `Ponastavitev SEO Imenik: ${selectedDirectoryEntry.name}`,
+        details: `Odstranjene prilagoditve SEO za vnos v Imeniku »${selectedDirectoryEntry.name}« (vrnjeno na samodejne privzete vrednosti).`,
+      }).catch(() => {});
+
+      setFeedback({
+        type: 'success',
+        message: `SEO prilagoditve za »${selectedDirectoryEntry.name}« so bile odstranjene. Vnos zdaj uporablja privzete vrednosti.`,
+      });
+      setTimeout(() => setFeedback(null), 4000);
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Napaka pri odstranjevanju SEO prilagoditev za vnos.',
+      });
+    } finally {
+      setIsSaving(false);
+      setConfirmResetDirectoryOpen(false);
+    }
+  };
+
   const getPageIcon = (id: string) => {
     switch (id) {
       case 'main':
@@ -727,7 +1033,17 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         ? weatherFormState
         : editorMode === 'newsSources'
           ? newsSourceFormState
-          : tagFormState;
+          : editorMode === 'directory'
+            ? {
+                h1: directoryFormState.seoH1 || selectedDirectoryEntry?.name || '',
+                h2: directoryFormState.seoH2 || 'Predstavitev podjetja in spletne strani',
+                metaTitle: directoryFormState.seoTitle || selectedDirectoryEntry?.name || '',
+                metaDescription:
+                  directoryFormState.metaDescription || selectedDirectoryEntry?.description || '',
+                ogImage:
+                  directoryFormState.ogImage || selectedDirectoryEntry?.logoUrl || '/favicon.png',
+              }
+            : tagFormState;
   const activePreviewPath =
     editorMode === 'pages'
       ? formState.path || '/'
@@ -735,9 +1051,13 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         ? buildWeatherUrl(selectedWeatherCity.slug)
         : editorMode === 'newsSources'
           ? buildNewsUrl(selectedNewsSource?.slug)
-          : selectedTagSlug
-            ? buildTagUrl(selectedTagSlug)
-            : '/oznaka';
+          : editorMode === 'directory'
+            ? selectedDirectoryEntry
+              ? `/imenik/${encodeURIComponent(getDirectoryEntrySlug(selectedDirectoryEntry))}`
+              : '/imenik'
+            : selectedTagSlug
+              ? buildTagUrl(selectedTagSlug)
+              : '/oznaka';
   const activePreviewLabel =
     editorMode === 'pages'
       ? formState.pageName
@@ -745,13 +1065,19 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         ? `Vreme ${selectedWeatherCity.name}`
         : editorMode === 'newsSources'
           ? `Novice ${selectedNewsSource?.name || ''}`
-          : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
+          : editorMode === 'directory'
+            ? selectedDirectoryEntry?.name || 'Imenik'
+            : `#${tagFormState.tagName || selectedTagSlug || 'oznaka'}`;
 
   const titleLength = (activePreviewState.metaTitle || '').length;
   const descLength = (activePreviewState.metaDescription || '').length;
   const customTagOverridesCount = Object.keys(tagSeoMap || {}).length;
   const customWeatherOverridesCount = Object.keys(weatherSeoMap || {}).length;
   const customNewsSourceOverridesCount = Object.keys(newsSourceSeoMap || {}).length;
+  const customDirectoryOverridesCount = useMemo(
+    () => directoryEntries.filter((entry) => hasCustomDirectoryEntrySeo(entry)).length,
+    [directoryEntries]
+  );
 
   if (pagesLoading || tagsLoading || weatherLoading || newsSourcesLoading) {
     return (
@@ -886,6 +1212,29 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
             }`}
           >
             {customNewsSourceOverridesCount} prilagojenih
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditorMode('directory');
+            setFeedback(null);
+          }}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+            editorMode === 'directory'
+              ? 'bg-primary text-on-primary border-primary shadow-xs'
+              : 'bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          <span>Imenik (objave)</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+              editorMode === 'directory' ? 'bg-white/20 text-on-primary' : 'bg-primary/10 text-primary'
+            }`}
+          >
+            {customDirectoryOverridesCount} prilagojenih
           </span>
         </button>
       </div>
@@ -1044,6 +1393,126 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
               );
             })}
           </div>
+        </div>
+      ) : editorMode === 'directory' ? (
+        /* Imenik Single-Post Selector Bar */
+        <div className="flex flex-col gap-3 p-4 rounded-2xl bg-surface-container-lowest border border-surface-container/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-on-surface">
+                Izberite objavo v Imeniku (/imenik/...) za SEO urejanje
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-outline tabular-nums">
+                {filteredDirectoryEntries.length} / {directoryEntries.length} vnosov
+              </span>
+              <button
+                type="button"
+                onClick={loadDirectoryEntries}
+                disabled={isLoadingDirectoryEntries}
+                className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface-variant flex items-center gap-1.5 cursor-pointer border border-surface-container/60 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingDirectoryEntries ? 'animate-spin' : ''}`} />
+                <span>Osveži</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row md:items-center gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-outline absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                aria-label="Iskanje objave v Imeniku"
+                value={directorySearchQuery}
+                onChange={(e) => setDirectorySearchQuery(e.target.value)}
+                placeholder="Išči podjetje, domeno, kategorijo ali kraj..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-xs sm:text-sm text-on-surface"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'Vsi' },
+                  { id: 'custom', label: `Prilagojen SEO (${customDirectoryOverridesCount})` },
+                  {
+                    id: 'missing',
+                    label: `Brez SEO (${Math.max(0, directoryEntries.length - customDirectoryOverridesCount)})`,
+                  },
+                  { id: 'published', label: 'Objavljeni' },
+                  { id: 'pending', label: 'V čakanju' },
+                ] as const
+              ).map((filterItem) => (
+                <button
+                  key={filterItem.id}
+                  type="button"
+                  onClick={() => setDirectoryFilter(filterItem.id)}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border ${
+                    directoryFilter === filterItem.id
+                      ? 'bg-primary text-on-primary border-primary'
+                      : 'bg-surface-container-low text-on-surface-variant border-surface-container/60 hover:bg-surface-container'
+                  }`}
+                >
+                  {filterItem.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isLoadingDirectoryEntries && directoryEntries.length === 0 ? (
+            <div className="flex items-center gap-2 text-xs text-outline py-3">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span>Nalagam vnose iz Imenika...</span>
+            </div>
+          ) : filteredDirectoryEntries.length === 0 ? (
+            <p className="text-xs text-outline py-2">
+              Ni najdenih vnosov v Imeniku za izbrane pogoje iskanja.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 max-h-60 overflow-y-auto pt-1">
+              {filteredDirectoryEntries.map((entry) => {
+                const isSelected = selectedDirectoryEntry?.id === entry.id;
+                const hasCustomSeo = hasCustomDirectoryEntrySeo(entry);
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() => setSelectedDirectoryEntryId(entry.id)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-primary text-on-primary border-primary shadow-xs'
+                        : hasCustomSeo
+                          ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20'
+                          : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border-surface-container/60'
+                    }`}
+                  >
+                    <Building2 className={`w-3 h-3 shrink-0 ${isSelected ? 'text-on-primary' : 'text-primary'}`} />
+                    <span>{entry.name}</span>
+                    <span className="text-[10px] opacity-70">{entry.categoryName}</span>
+                    {entry.status !== 'published' && (
+                      <span
+                        className={`text-[9px] px-1 py-0.2 rounded font-bold ${
+                          isSelected
+                            ? 'bg-white/20 text-on-primary'
+                            : entry.status === 'pending'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-error/15 text-error'
+                        }`}
+                      >
+                        {entry.status === 'pending' ? 'V čakanju' : 'Zavrnjeno'}
+                      </span>
+                    )}
+                    {hasCustomSeo && !isSelected && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Prilagojen SEO" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : (
         /* Individual Tags Selector Bar */
@@ -1818,6 +2287,318 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
               </button>
             </div>
           </form>
+        ) : editorMode === 'directory' ? (
+          !selectedDirectoryEntry ? (
+            <div className="lg:col-span-7 bg-surface-container-lowest p-8 rounded-2xl border border-surface-container/60 flex flex-col items-center justify-center text-center gap-2 text-outline">
+              <Building2 className="w-8 h-8 text-primary/60" />
+              <p className="text-sm font-semibold text-on-surface">
+                Izberite objavo v Imeniku za urejanje SEO nastavitev
+              </p>
+              <p className="text-xs">
+                Vsakemu podjetju v Imeniku lahko določite unikatne H1, H2, Meta naslov, Meta opis, ključne besede, OG sliko, kanonični URL in GEO podatke.
+              </p>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSaveDirectorySeo}
+              className="lg:col-span-7 flex flex-col gap-5 bg-surface-container-lowest p-5 rounded-2xl border border-surface-container/60 shadow-xs"
+            >
+              <div className="flex items-center justify-between border-b border-surface-container-low pb-3 gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-on-surface text-base">
+                    SEO za Imenik: <span className="text-primary">{selectedDirectoryEntry.name}</span>
+                  </span>
+                  <span className="text-xs font-mono text-outline bg-surface-container px-2 py-0.5 rounded">
+                    /imenik/{getDirectoryEntrySlug(selectedDirectoryEntry)}
+                  </span>
+                  {hasCustomDirectoryEntrySeo(selectedDirectoryEntry) ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      Prilagojen SEO
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-outline">
+                      Samodejni privzeti SEO
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleAutoFillDirectorySeo}
+                    className="text-xs text-primary hover:underline flex items-center gap-1 cursor-pointer font-semibold"
+                    title="Samodejno zapolni privzete SEO vrednosti iz podatkov vnosa"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Samodejno izpolni</span>
+                  </button>
+                  {hasCustomDirectoryEntrySeo(selectedDirectoryEntry) && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetDirectoryOpen(true)}
+                      disabled={isSaving}
+                      className="text-xs text-outline hover:text-error flex items-center gap-1 transition-colors cursor-pointer"
+                      title="Odstrani prilagoditve in povrni samodejni SEO"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Odstrani prilagoditev</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Entry H1 */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="dir-seo-h1" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                    <span>Glavni naslov (H1)</span>
+                    <span className="text-[11px] font-normal text-outline">| &lt;h1&gt; na vrhu strani podjetja</span>
+                  </label>
+                  <span className="text-[11px] text-outline font-mono">{(directoryFormState.seoH1 || '').length} znakov</span>
+                </div>
+                <input
+                  id="dir-seo-h1"
+                  type="text"
+                  maxLength={160}
+                  value={directoryFormState.seoH1 || ''}
+                  onChange={(e) => handleDirectoryFieldChange('seoH1', e.target.value)}
+                  placeholder={selectedDirectoryEntry.name}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                  required
+                />
+              </div>
+
+              {/* Entry H2 */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="dir-seo-h2" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                    <span>Podnaslov (H2)</span>
+                    <span className="text-[11px] font-normal text-outline">| &lt;h2&gt; nad predstavitvijo</span>
+                  </label>
+                  <span className="text-[11px] text-outline font-mono">{(directoryFormState.seoH2 || '').length} znakov</span>
+                </div>
+                <input
+                  id="dir-seo-h2"
+                  type="text"
+                  maxLength={320}
+                  value={directoryFormState.seoH2 || ''}
+                  onChange={(e) => handleDirectoryFieldChange('seoH2', e.target.value)}
+                  placeholder="Predstavitev podjetja in spletne strani"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                />
+              </div>
+
+              {/* Entry Meta Title */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="dir-seo-title" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                    <span>Meta naslov (Title Tag)</span>
+                    <span className="text-[11px] font-normal text-outline">| V zavihku in Googlu</span>
+                  </label>
+                  <span
+                    className={`text-[11px] font-mono ${
+                      titleLength >= 45 && titleLength <= 65
+                        ? 'text-emerald-600 font-bold'
+                        : titleLength > 65
+                          ? 'text-amber-600'
+                          : 'text-outline'
+                    }`}
+                  >
+                    {titleLength} / 60 znakov
+                  </span>
+                </div>
+                <input
+                  id="dir-seo-title"
+                  type="text"
+                  maxLength={160}
+                  value={directoryFormState.seoTitle || ''}
+                  onChange={(e) => handleDirectoryFieldChange('seoTitle', e.target.value)}
+                  placeholder={`${selectedDirectoryEntry.name} | Imenik Portalko`}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                  required
+                />
+              </div>
+
+              {/* Entry Meta Description */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="dir-seo-desc" className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                    <span>Meta opis (Meta Description)</span>
+                    <span className="text-[11px] font-normal text-outline">| Izvleček za iskalnike &amp; AI</span>
+                  </label>
+                  <span
+                    className={`text-[11px] font-mono ${
+                      descLength >= 120 && descLength <= 160
+                        ? 'text-emerald-600 font-bold'
+                        : descLength > 160
+                          ? 'text-error'
+                          : 'text-amber-600'
+                    }`}
+                  >
+                    {descLength} / 160 znakov
+                  </span>
+                </div>
+                <textarea
+                  id="dir-seo-desc"
+                  rows={3}
+                  maxLength={320}
+                  value={directoryFormState.metaDescription || ''}
+                  onChange={(e) => handleDirectoryFieldChange('metaDescription', e.target.value)}
+                  placeholder="Opis podjetja za Google in AI povzetke med 120 in 160 znaki..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm resize-none"
+                  required
+                />
+                <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden mt-0.5">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      descLength >= 120 && descLength <= 160
+                        ? 'bg-emerald-500'
+                        : descLength > 160
+                          ? 'bg-error'
+                          : 'bg-amber-500'
+                    }`}
+                    style={{ width: `${Math.min(100, (descLength / 160) * 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Focus Keyword & Keywords */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-focus" className="text-xs font-bold text-on-surface">
+                    Fokusna ključna beseda / fraza
+                  </label>
+                  <input
+                    id="dir-seo-focus"
+                    type="text"
+                    maxLength={120}
+                    value={directoryFormState.focusKeyword || ''}
+                    onChange={(e) => handleDirectoryFieldChange('focusKeyword', e.target.value)}
+                    placeholder={`npr. ${selectedDirectoryEntry.categoryName.toLowerCase()} ${selectedDirectoryEntry.location || 'Slovenija'}`}
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-keywords" className="text-xs font-bold text-on-surface">
+                    Ključne besede (Keywords)
+                  </label>
+                  <input
+                    id="dir-seo-keywords"
+                    type="text"
+                    maxLength={400}
+                    value={directoryFormState.metaKeywords || ''}
+                    onChange={(e) => handleDirectoryFieldChange('metaKeywords', e.target.value)}
+                    placeholder={`${selectedDirectoryEntry.name}, ${selectedDirectoryEntry.categoryName}, ...`}
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* OG Image & Canonical URL */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-image" className="text-xs font-bold text-on-surface">
+                    Slika za družbena omrežja (OG Image URL)
+                  </label>
+                  <input
+                    id="dir-seo-image"
+                    type="text"
+                    maxLength={500}
+                    value={directoryFormState.ogImage || ''}
+                    onChange={(e) => handleDirectoryFieldChange('ogImage', e.target.value)}
+                    placeholder="/favicon.png ali https://..."
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-canonical" className="text-xs font-bold text-on-surface">
+                    Kanonični URL (neobvezno)
+                  </label>
+                  <input
+                    id="dir-seo-canonical"
+                    type="text"
+                    maxLength={500}
+                    value={directoryFormState.canonicalUrl || ''}
+                    onChange={(e) => handleDirectoryFieldChange('canonicalUrl', e.target.value)}
+                    placeholder={`https://portalko.net/imenik/${getDirectoryEntrySlug(selectedDirectoryEntry)}`}
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* GEO & Schema Extras */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-surface-container-low">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-geo" className="text-xs font-bold text-on-surface">
+                    GEO območje storitev
+                  </label>
+                  <input
+                    id="dir-seo-geo"
+                    type="text"
+                    maxLength={200}
+                    value={directoryFormState.geoAreaServed || ''}
+                    onChange={(e) => handleDirectoryFieldChange('geoAreaServed', e.target.value)}
+                    placeholder="npr. Osrednja Slovenija, EU"
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-xs"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-price" className="text-xs font-bold text-on-surface">
+                    Cenovni razred (Schema)
+                  </label>
+                  <select
+                    id="dir-seo-price"
+                    value={directoryFormState.priceRange || ''}
+                    onChange={(e) => handleDirectoryFieldChange('priceRange', e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-xs"
+                  >
+                    <option value="">Ni določeno</option>
+                    <option value="€">€ (Ugodno)</option>
+                    <option value="€€">€€ (Srednji razred)</option>
+                    <option value="€€€">€€€ (Višji razred)</option>
+                    <option value="€€€€">€€€€ (Premium)</option>
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="dir-seo-founded" className="text-xs font-bold text-on-surface">
+                    Leto ustanovitve
+                  </label>
+                  <input
+                    id="dir-seo-founded"
+                    type="text"
+                    maxLength={20}
+                    value={directoryFormState.foundingYear || ''}
+                    onChange={(e) => handleDirectoryFieldChange('foundingYear', e.target.value)}
+                    placeholder="npr. 2005"
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low border border-surface-container focus:border-primary focus:outline-none text-on-surface text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between border-t border-surface-container-low gap-3 flex-wrap">
+                <span className="text-xs text-outline">
+                  Prilagoditev velja takoj na strani podjetja, v Schema.org JSON-LD in v SSR predogledih.
+                </span>
+                <button
+                  type="submit"
+                  disabled={isSaving || !isAuthorized}
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Shranjujem...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" />
+                      <span>Shrani SEO za {selectedDirectoryEntry.name}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )
         ) : !selectedTagSlug ? (
           <div className="lg:col-span-7 bg-surface-container-lowest p-8 rounded-2xl border border-surface-container/60 flex flex-col items-center justify-center text-center gap-2 text-outline">
             <Hash className="w-8 h-8 text-primary/60" />
@@ -2220,6 +3001,19 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ currentUserId }) => {
         onConfirm={handleConfirmDeleteNewsSourceSeo}
         title={`Odstrani prilagoditev za ${selectedNewsSource?.name || 'RSS vir'}?`}
         message={`Prilagojene SEO nastavitve za stran /novice/${selectedNewsSource?.slug || ''} bodo odstranjene in stran bo ponovno uporabljala globalno predlogo RSS virov.`}
+        confirmLabel="Odstrani prilagoditev"
+        cancelLabel="Prekliči"
+        variant="warning"
+        isLoading={isSaving}
+      />
+
+      {/* Confirmation Modal for Resetting Single Imenik Entry SEO */}
+      <ConfirmationModal
+        isOpen={confirmResetDirectoryOpen}
+        onClose={() => setConfirmResetDirectoryOpen(false)}
+        onConfirm={handleConfirmResetDirectorySeo}
+        title={`Odstrani SEO prilagoditev za ${selectedDirectoryEntry?.name || 'vnos'}?`}
+        message={`Prilagojene SEO nastavitve (H1, H2, Meta naslov, Meta opis, ključne besede, OG slika in kanonični URL) za objavo »${selectedDirectoryEntry?.name || ''}« bodo odstranjene in stran bo ponovno uporabljala samodejne privzete vrednosti.`}
         confirmLabel="Odstrani prilagoditev"
         cancelLabel="Prekliči"
         variant="warning"

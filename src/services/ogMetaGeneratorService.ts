@@ -1037,9 +1037,14 @@ export async function resolveOgMetadataFromLookup(
       const seoDesc = d.metaDescription?.trim()
         ? cleanServerHtmlText(d.metaDescription, 180)
         : plainSummary || `Preverite podjetje ${d.name || ''} v slovenskem spletnem imeniku Portalko.`;
-      const featuredImg = resolveBestOgImageUrl('directory', matched.id, d, origin);
+      const customOgImg = d.ogImage?.trim()
+        ? normalizeHttpOrOriginImageUrl(d.ogImage, origin)
+        : null;
+      const featuredImg = customOgImg || resolveBestOgImageUrl('directory', matched.id, d, origin);
       const resolvedDirSlug = slugify(d.slug || d.name || d.title) || matched.id;
-      const dirCanonical = `${origin}/imenik/${encodeURIComponent(resolvedDirSlug)}`;
+      const dirCanonical = d.canonicalUrl?.trim()
+        ? d.canonicalUrl.trim()
+        : `${origin}/imenik/${encodeURIComponent(resolvedDirSlug)}`;
       const keywordsList = [
         d.focusKeyword?.trim(),
         d.name,
@@ -1047,7 +1052,9 @@ export async function resolveOgMetadataFromLookup(
         loc || 'Slovenija',
         ...(Array.isArray(d.tags) ? d.tags : []),
       ].filter(Boolean) as string[];
-      const dirKeywords = Array.from(new Set(keywordsList)).join(', ');
+      const dirKeywords = d.metaKeywords?.trim()
+        ? cleanServerHtmlText(d.metaKeywords, 320)
+        : Array.from(new Set(keywordsList)).join(', ');
 
       const dirJsonLd: Record<string, any> = {
         '@context': 'https://schema.org',

@@ -15,6 +15,7 @@ import {
   Sparkles,
   BadgeCheck,
   Star,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { DirectoryEditModal } from '../DirectoryEditModal';
@@ -43,9 +44,14 @@ import {
   notifyDirectoryEntryAuthor,
   notifyAllReviewedDirectorySuggesters,
   requestAiDirectorySuggestions,
+  hasCustomDirectoryEntrySeo,
 } from '../../services/directoryService';
 
-export function AdminDirectoryTab() {
+interface AdminDirectoryTabProps {
+  onManageSeo?: (entry: DirectoryEntry) => void;
+}
+
+export function AdminDirectoryTab({ onManageSeo }: AdminDirectoryTabProps = {}) {
   const { currentUser } = useAuth();
   const [categories, setCategories] = useState<DirectoryCategory[]>([]);
   const [entries, setEntries] = useState<DirectoryEntry[]>([]);
@@ -931,6 +937,15 @@ export function AdminDirectoryTab() {
                         <span>Obveščen</span>
                       </span>
                     )}
+                    {hasCustomDirectoryEntrySeo(entry) && (
+                      <span
+                        className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-0.5"
+                        title="Vnos ima prilagojene SEO nastavitve"
+                      >
+                        <Search className="w-2.5 h-2.5" />
+                        <span>SEO</span>
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">{entry.description}</p>
                   {entry.tags && entry.tags.length > 0 && (
@@ -952,6 +967,21 @@ export function AdminDirectoryTab() {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                  {onManageSeo && (
+                    <button
+                      type="button"
+                      onClick={() => onManageSeo(entry)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                        hasCustomDirectoryEntrySeo(entry)
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white'
+                          : 'bg-surface-container-low text-on-surface hover:bg-primary/10 hover:text-primary'
+                      }`}
+                      title="Uredi SEO nastavitve za to objavo v Imeniku"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      <span>SEO</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setEditingEntry(entry)}

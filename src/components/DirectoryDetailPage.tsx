@@ -30,6 +30,7 @@ import {
   DirectoryEntry,
   DirectoryReview,
   getDirectoryEntrySlug,
+  resolveDirectoryEntrySeo,
   subscribeToDirectoryReviews,
   addDirectoryReview,
   deleteDirectoryReview,
@@ -139,44 +140,18 @@ export function DirectoryDetailPage({
 
   const slug = useMemo(() => getDirectoryEntrySlug(entry), [entry]);
 
-  const canonicalUrl = useMemo(() => {
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net';
-    return `${origin}/imenik/${encodeURIComponent(slug)}`;
-  }, [slug]);
+  const resolvedSeo = useMemo(() => resolveDirectoryEntrySeo(entry), [entry]);
 
-  const seoTitle = useMemo(() => {
-    if (entry.seoTitle && entry.seoTitle.trim()) {
-      return entry.seoTitle.trim();
-    }
-    const loc = entry.location?.trim() || 'Slovenija';
-    return `${entry.name} (${loc}) – ${entry.categoryName} | Imenik Portalko`;
-  }, [entry.seoTitle, entry.name, entry.location, entry.categoryName]);
+  const canonicalUrl = resolvedSeo.canonicalUrl;
+  const seoTitle = resolvedSeo.metaTitle;
+  const seoDescription = resolvedSeo.metaDescription;
+  const seoKeywords = resolvedSeo.metaKeywords;
+  const resolvedOgImage = resolvedSeo.ogImage;
 
   const plainRichSummary = useMemo(() => {
     const richPlain = getPlainTextSnippet(entry.richContent || '');
     return richPlain || entry.description;
   }, [entry.richContent, entry.description]);
-
-  const seoDescription = useMemo(() => {
-    if (entry.metaDescription && entry.metaDescription.trim()) {
-      return entry.metaDescription.trim();
-    }
-    const loc = entry.location?.trim() || 'Slovenija';
-    const base = `${entry.name} (${entry.domain}) – ${entry.categoryName}, ${loc}. ${plainRichSummary}`;
-    return base.length > 158 ? `${base.slice(0, 155).trim()}...` : base;
-  }, [entry.metaDescription, entry.name, entry.domain, entry.categoryName, entry.location, plainRichSummary]);
-
-  const seoKeywords = useMemo(() => {
-    const parts = [
-      entry.focusKeyword?.trim(),
-      entry.name,
-      entry.categoryName,
-      entry.location?.trim() || 'Slovenija',
-      ...(entry.tags || []),
-    ].filter(Boolean) as string[];
-    return Array.from(new Set(parts)).join(', ');
-  }, [entry.focusKeyword, entry.name, entry.categoryName, entry.location, entry.tags]);
 
   const cleanRichHtml = useMemo(() => {
     if (!entry.richContent || !entry.richContent.trim()) return '';
@@ -223,10 +198,7 @@ export function DirectoryDetailPage({
     const prevTitle = document.title;
     document.title = seoTitle;
 
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net';
-    const resolvedImage =
-      entry.logoUrl?.trim() || `${origin}/favicon.png`;
+    const resolvedImage = resolvedOgImage;
     const placename = entry.location?.trim()
       ? `${entry.location.trim()}, Slovenija`
       : 'Slovenija';
@@ -279,6 +251,7 @@ export function DirectoryDetailPage({
           url: entry.url,
           description: entry.metaDescription?.trim() || plainRichSummary,
           image:
+            entry.ogImage?.trim() ||
             entry.logoUrl ||
             `https://www.google.com/s2/favicons?domain=${encodeURIComponent(entry.domain)}&sz=128`,
           ...(entry.phone?.trim() ? { telephone: entry.phone.trim() } : {}),
@@ -322,13 +295,13 @@ export function DirectoryDetailPage({
               '@type': 'ListItem',
               position: 1,
               name: 'Imenik',
-              item: `${origin}/imenik`,
+              item: `${typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net'}/imenik`,
             },
             {
               '@type': 'ListItem',
               position: 2,
               name: entry.categoryName,
-              item: `${origin}/imenik?kategorija=${encodeURIComponent(entry.categoryId)}`,
+              item: `${typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net'}/imenik?kategorija=${encodeURIComponent(entry.categoryId)}`,
             },
             {
               '@type': 'ListItem',
@@ -371,7 +344,7 @@ export function DirectoryDetailPage({
       }
       document.getElementById(scriptId)?.remove();
     };
-  }, [entry, canonicalUrl, seoTitle, seoDescription, seoKeywords, plainRichSummary, geoFaqs, averageRating, reviewCount]);
+  }, [entry, canonicalUrl, seoTitle, seoDescription, seoKeywords, resolvedOgImage, plainRichSummary, geoFaqs, averageRating, reviewCount]);
 
   return (
     <article
@@ -457,10 +430,10 @@ export function DirectoryDetailPage({
             {/* Single-Line Company Name */}
             <h1
               itemProp="name"
-              title={entry.name}
+              title={resolvedSeo.h1}
               className="font-headline-md text-[clamp(1.05rem,1.9vw,1.325rem)] font-extrabold text-on-surface tracking-tight leading-tight sm:whitespace-nowrap sm:truncate"
             >
-              {entry.name}
+              {resolvedSeo.h1}
             </h1>
 
             {/* Domain, Location & Rating */}
@@ -527,7 +500,7 @@ export function DirectoryDetailPage({
         {/* Structured Editorial Description (Rich HTML with H1/H2/H3 or clean summary) */}
         <div className="flex flex-col gap-2.5 pt-4 border-t border-surface-container-low">
           <h2 className="text-xs font-bold tracking-wide text-outline">
-            Predstavitev podjetja in spletne strani
+            {resolvedSeo.h2}
           </h2>
           {cleanRichHtml ? (
             <div
@@ -892,7 +865,7 @@ export function DirectoryDetailPage({
           title={seoTitle}
           url={canonicalUrl}
           description={seoDescription}
-          imageUrl={entry.logoUrl}
+          imageUrl={entry.ogImage?.trim() || entry.logoUrl}
           category={entry.categoryName}
           location={entry.location}
         />

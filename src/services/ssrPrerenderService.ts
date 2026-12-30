@@ -503,6 +503,8 @@ export async function resolvePrerenderedPublicPage(
     if (matched) {
       const d = matched.data || {};
       const name = cleanServerHtmlText(d.name || d.title || meta.title, 140);
+      const displayH1 = cleanServerHtmlText(d.seoH1 || name, 160);
+      const displayH2 = cleanServerHtmlText(d.seoH2 || '', 300);
       const loc = cleanServerHtmlText(d.location || '', 60);
       const bodyRaw = String(d.richContent || d.description || '').trim();
       const bodyHtmlContent =
@@ -510,12 +512,16 @@ export async function resolvePrerenderedPublicPage(
       const tags = Array.isArray(d.tags)
         ? d.tags.map((t: unknown) => String(t).replace(/^#/, '').trim()).filter(Boolean)
         : [];
-      const featuredImg = resolveBestOgImageUrl('directory', matched.id, d, origin);
+      const customOgImg = d.ogImage?.trim()
+        ? normalizeHttpOrOriginImageUrl(d.ogImage, origin)
+        : null;
+      const featuredImg = customOgImg || resolveBestOgImageUrl('directory', matched.id, d, origin);
 
       const articleHtml = `<article class="bg-surface-container-lowest rounded-2xl border border-surface-container p-6 sm:p-8 flex flex-col gap-5">
         <header class="flex flex-col gap-3 border-b border-surface-container-low pb-5">
           <div class="text-xs font-bold uppercase tracking-wider text-primary">${escapeText(d.categoryName || 'Imenik')}</div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-on-surface leading-tight">${escapeText(name)}</h1>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-on-surface leading-tight">${escapeText(displayH1)}</h1>
+          ${displayH2 ? `<h2 class="text-base font-medium text-on-surface-variant leading-snug">${escapeText(displayH2)}</h2>` : ''}
           ${
             d.url
               ? `<p class="text-sm"><a href="${escapeHtmlAttr(String(d.url))}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary font-semibold hover:underline">${escapeText(String(d.domain || d.url))}</a></p>`

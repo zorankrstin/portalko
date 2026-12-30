@@ -10,8 +10,9 @@ import {
   orderBy,
   getDocs,
   getDoc,
+  deleteField,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { getCleanHtml, getPlainTextSnippet } from '../utils/textUtils';
 import type { Role } from '../types';
 
@@ -51,12 +52,19 @@ export interface DirectoryEntry {
   logoUrl?: string;
   tags?: string[];
   seoTitle?: string;
+  seoH1?: string;
+  seoH2?: string;
   metaDescription?: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
   focusKeyword?: string;
   geoAreaServed?: string;
   priceRange?: string;
   foundingYear?: string;
   faqItems?: DirectoryFaqItem[];
+  seoUpdatedAt?: string;
+  seoUpdatedBy?: string;
   status: DirectoryEntryStatus;
   isSuggestion: boolean;
   authorId: string;
@@ -707,6 +715,196 @@ export async function updateDirectoryEntryMetadata(
     ...(cleanTags ? { tags: cleanTags } : {}),
     updatedAt: new Date().toISOString(),
   });
+}
+
+export interface DirectoryEntrySeoInput {
+  seoH1?: string;
+  seoH2?: string;
+  seoTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  ogImage?: string;
+  canonicalUrl?: string;
+  focusKeyword?: string;
+  geoAreaServed?: string;
+  priceRange?: string;
+  foundingYear?: string;
+}
+
+export interface ResolvedDirectoryEntrySeo {
+  h1: string;
+  h2: string;
+  metaTitle: string;
+  metaDescription: string;
+  metaKeywords: string;
+  ogImage: string;
+  canonicalUrl: string;
+  focusKeyword: string;
+  geoAreaServed: string;
+  priceRange: string;
+  foundingYear: string;
+  defaultH1: string;
+  defaultH2: string;
+  defaultMetaTitle: string;
+  defaultMetaDescription: string;
+  defaultMetaKeywords: string;
+  defaultOgImage: string;
+  defaultCanonicalUrl: string;
+  hasCustomSeo: boolean;
+}
+
+export function hasCustomDirectoryEntrySeo(
+  entry?: Partial<DirectoryEntry> | null
+): boolean {
+  if (!entry) return false;
+  return Boolean(
+    entry.seoH1?.trim() ||
+      entry.seoH2?.trim() ||
+      entry.seoTitle?.trim() ||
+      entry.metaDescription?.trim() ||
+      entry.metaKeywords?.trim() ||
+      entry.ogImage?.trim() ||
+      entry.canonicalUrl?.trim() ||
+      entry.focusKeyword?.trim()
+  );
+}
+
+export function resolveDirectoryEntrySeo(
+  entry: DirectoryEntry,
+  origin?: string
+): ResolvedDirectoryEntrySeo {
+  const resolvedOrigin =
+    origin || (typeof window !== 'undefined' ? window.location.origin : 'https://portalko.net');
+  const slug = getDirectoryEntrySlug(entry);
+  const loc = entry.location?.trim() || 'Slovenija';
+  const plainSummary = getPlainTextSnippet(entry.richContent || '') || entry.description || '';
+
+  const defaultH1 = entry.name || 'Imenik';
+  const defaultH2 = 'Predstavitev podjetja in spletne strani';
+  const defaultMetaTitle = `${entry.name} (${loc}) – ${entry.categoryName} | Imenik Portalko`;
+  const rawDesc = `${entry.name} (${entry.domain}) – ${entry.categoryName}, ${loc}. ${plainSummary}`;
+  const defaultMetaDescription =
+    rawDesc.length > 158 ? `${rawDesc.slice(0, 155).trim()}...` : rawDesc;
+  const defaultKeywordParts = [
+    entry.focusKeyword?.trim(),
+    entry.name,
+    entry.categoryName,
+    loc,
+    ...(entry.tags || []),
+  ].filter(Boolean) as string[];
+  const defaultMetaKeywords = Array.from(new Set(defaultKeywordParts)).join(', ');
+  const defaultOgImage = entry.logoUrl?.trim() || `${resolvedOrigin}/favicon.png`;
+  const defaultCanonicalUrl = `${resolvedOrigin}/imenik/${encodeURIComponent(slug)}`;
+
+  return {
+    h1: entry.seoH1?.trim() || defaultH1,
+    h2: entry.seoH2?.trim() || defaultH2,
+    metaTitle: entry.seoTitle?.trim() || defaultMetaTitle,
+    metaDescription: entry.metaDescription?.trim() || defaultMetaDescription,
+    metaKeywords: entry.metaKeywords?.trim() || defaultMetaKeywords,
+    ogImage: entry.ogImage?.trim() || defaultOgImage,
+    canonicalUrl: entry.canonicalUrl?.trim() || defaultCanonicalUrl,
+    focusKeyword: entry.focusKeyword?.trim() || '',
+    geoAreaServed: entry.geoAreaServed?.trim() || '',
+    priceRange: entry.priceRange?.trim() || '',
+    foundingYear: entry.foundingYear?.trim() || '',
+    defaultH1,
+    defaultH2,
+    defaultMetaTitle,
+    defaultMetaDescription,
+    defaultMetaKeywords,
+    defaultOgImage,
+    defaultCanonicalUrl,
+    hasCustomSeo: hasCustomDirectoryEntrySeo(entry),
+  };
+}
+
+export async function fetchAllDirectoryEntriesOnce(): Promise<DirectoryEntry[]> {
+  try {
+    const q = query(collection(db, DIRECTORY_ENTRIES_COLLECTION), orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    if (snap.empty) return SEED_DIRECTORY_ENTRIES;
+    return snap.docs.map((d) => ({
+      ...(d.data() as DirectoryEntry),
+      id: d.id,
+    }));
+  } catch (error) {
+    console.warn('Could not fetch directory entries once:', error);
+    return SEED_DIRECTORY_ENTRIES;
+  }
+}
+
+export async function updateDirectoryEntrySeo(
+  id: string,
+  seo: DirectoryEntrySeoInput,
+  updatedBy?: string
+): Promise<void> {
+  const now = new Date().toISOString();
+  const payload: Record<string, unknown> = {
+    seoH1: (seo.seoH1 || '').trim().slice(0, 160),
+    seoH2: (seo.seoH2 || '').trim().slice(0, 320),
+    seoTitle: (seo.seoTitle || '').trim().slice(0, 160),
+    metaDescription: (seo.metaDescription || '').trim().slice(0, 320),
+    metaKeywords: (seo.metaKeywords || '').trim().slice(0, 400),
+    ogImage: (seo.ogImage || '').trim().slice(0, 500),
+    canonicalUrl: (seo.canonicalUrl || '').trim().slice(0, 500),
+    focusKeyword: (seo.focusKeyword || '').trim().slice(0, 120),
+    geoAreaServed: (seo.geoAreaServed || '').trim().slice(0, 200),
+    priceRange: (seo.priceRange || '').trim().slice(0, 20),
+    foundingYear: (seo.foundingYear || '').trim().slice(0, 20),
+    seoUpdatedAt: now,
+    seoUpdatedBy: updatedBy || 'Administrator',
+    updatedAt: now,
+  };
+
+  try {
+    await upsertDirectoryDoc(id, payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${DIRECTORY_ENTRIES_COLLECTION}/${id}`);
+    throw error;
+  }
+}
+
+export async function resetDirectoryEntrySeo(
+  id: string,
+  updatedBy?: string
+): Promise<void> {
+  const now = new Date().toISOString();
+  const docRef = doc(db, DIRECTORY_ENTRIES_COLLECTION, id);
+  try {
+    await updateDoc(docRef, {
+      seoH1: deleteField(),
+      seoH2: deleteField(),
+      seoTitle: deleteField(),
+      metaDescription: deleteField(),
+      metaKeywords: deleteField(),
+      ogImage: deleteField(),
+      canonicalUrl: deleteField(),
+      focusKeyword: deleteField(),
+      seoUpdatedAt: now,
+      seoUpdatedBy: updatedBy || 'Administrator',
+      updatedAt: now,
+    });
+  } catch {
+    try {
+      await upsertDirectoryDoc(id, {
+        seoH1: '',
+        seoH2: '',
+        seoTitle: '',
+        metaDescription: '',
+        metaKeywords: '',
+        ogImage: '',
+        canonicalUrl: '',
+        focusKeyword: '',
+        seoUpdatedAt: now,
+        seoUpdatedBy: updatedBy || 'Administrator',
+        updatedAt: now,
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `${DIRECTORY_ENTRIES_COLLECTION}/${id}`);
+      throw error;
+    }
+  }
 }
 
 export async function requestAiDirectorySuggestions(input: {
