@@ -2339,16 +2339,6 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://portalko.net/mali-oglasi/osebna-vozila/audi-a4-avant-30-tdi-advanced-s-tronic</loc>
-    <lastmod>2026-12-29</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://images.avto.net/photo/23166555/1037021.jpg</image:loc>
-      <image:title>Audi A4 Avant 30 TDI Advanced S tronic</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://portalko.net/mali-oglasi/hise-prodaja/hisa-murska-sobota</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>daily</changefreq>
@@ -2359,23 +2349,19 @@
     </image:image>
   </url>
   <url>
-    <loc>https://portalko.net/mali-oglasi/osebna-vozila/bmw-serija-1-116d-sportline-full-led-navi-pdc-alu-1-lastnik-top-2022</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://portalko.net/mali-oglasi/ogrevanje-klima/oglas-dom-in-vrt-ostalo-loncena-pec</loc>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://images.avto.net/photo/23121221/1038576.jpg</image:loc>
-      <image:title>BMW serija 1: 116d Sportline FULL LED NAVI PDC ALU 1.LASTNIK-TOP (2022)</image:title>
-    </image:image>
   </url>
   <url>
-    <loc>https://portalko.net/mali-oglasi/osebna-vozila/mercedes-benz-cla-2022</loc>
-    <lastmod>2026-12-28</lastmod>
+    <loc>https://portalko.net/mali-oglasi/osebna-vozila/mercedes-benz-cla-shooting-brake-180-amgline-modificiran-avt-led-acc-kamera-burma-2023</loc>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
     <image:image>
-      <image:loc>https://images.avto.net/photo/23058894/1056279.jpg</image:loc>
-      <image:title>Mercedes-Benz CLA (2022)</image:title>
+      <image:loc>https://images.avto.net/photo/22697984/1055116.jpg</image:loc>
+      <image:title>Mercedes-Benz CLA Shooting Brake 180 AMGLine modificiran Avt.LED.ACC.KAMERA.BURMA (2023)</image:title>
     </image:image>
   </url>
   <url>
@@ -2715,18 +2701,6 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://portalko.net/oznaka/audi</loc>
-    <lastmod>2026-12-29</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://portalko.net/oznaka/audi-a4-avant</loc>
-    <lastmod>2026-12-29</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
     <loc>https://portalko.net/oznaka/nepremicnine</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
@@ -2763,26 +2737,38 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://portalko.net/oznaka/bmw</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://portalko.net/oznaka/oglas</loc>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://portalko.net/oznaka/bmw-116d</loc>
-    <lastmod>2026-12-29</lastmod>
+    <loc>https://portalko.net/oznaka/dom</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://portalko.net/oznaka/vrt</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://portalko.net/oznaka/ostalo</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://portalko.net/oznaka/loncena</loc>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://portalko.net/oznaka/mercedes-benz</loc>
-    <lastmod>2026-12-28</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://portalko.net/oznaka/mercedes-benz-cla</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>

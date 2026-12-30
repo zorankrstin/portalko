@@ -10,7 +10,7 @@ import { AdPost } from "./AdPost";
 import { DealPost } from "./DealPost";
 import { EventPost } from "./EventPost";
 import { PostModeMedia } from "./PostModeMedia";
-import { getExternalSourceUrl } from "../../utils/postModeUtils";
+import { getExternalSourceUrl, inferPostEntryType } from "../../utils/postModeUtils";
 import type { EditablePostItem } from "./EditPostModal";
 
 const EditPostModal = lazy(() => import("./EditPostModal").then(m => ({ default: m.EditPostModal })));
@@ -494,272 +494,230 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
       : (imgSrc ? 1 : 0);
   const attachmentsCount = Array.isArray(post.attachments) ? post.attachments.length : 0;
 
-  return (
-    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col gap-2.5 relative group/article ${
-      isActivelyPromoted ? 'bg-amber-50/40' : 'bg-white'
-    }`}>
-      {post.status === 'osnutek' && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-1.5 text-xs text-amber-800 flex items-center gap-2 font-semibold">
-          <span>Osnutek – ta objava še ni javno objavljena</span>
-        </div>
-      )}
-      {post.status === 'rejected' && (
-        <div className="bg-error/10 border border-error/20 rounded-xl p-2.5 text-xs text-error flex items-center gap-2">
-          <Ban className="w-4 h-4 shrink-0" />
-          <span>Ta objava je bila zavrnjena {post.rejectionReason && `(Razlog: ${post.rejectionReason})`}</span>
-        </div>
-      )}
+  const entryMode = inferPostEntryType({
+    postEntryType: post.postEntryType,
+    embedCode: post.embedCode,
+    isExternalEmbed: post.isExternalEmbed,
+    externalUrl: post.externalUrl || sourceEmbedUrl,
+    dealLink: post.dealLink,
+    sourceDomain: post.sourceDomain || resolvedEmbedMeta?.domain,
+    sourceName: post.sourceName || resolvedEmbedMeta?.siteName,
+  });
 
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <a
-            href={authorUrl}
-            data-author-name={post.authorName}
-            data-author-id={post.authorId}
-            data-author-avatar={effectiveAuthorAvatar || ''}
-            data-author-role={post.authorRole}
-            data-post-id={post.id}
-            data-post-type={post.category === 'deal' || post.category === 'ugodnosti' ? 'deal' : post.category === 'event' ? 'event' : 'blog'}
-            data-post-title={post.title}
-            data-post-image={post.imageUrl || (post.images && post.images[0])}
-            data-post-category={post.categoryName || post.category}
-            data-post-price={post.price || post.discount}
-            data-post-location={post.location}
-            className="group/author shrink-0 focus:outline-none"
-            title={`Ogled profila avtorja: ${post.authorName}`}
-          >
-            <UserAvatar
-              src={effectiveAuthorAvatar}
-              name={post.authorName}
-              userId={post.authorId}
-              role={post.authorRole}
-              size="md"
-              className="w-11 h-11 ring-2 ring-primary/10 group-hover/author:ring-primary/40 transition-all"
+  const isEmbedMode = entryMode === 'embed' && Boolean(post.embedCode?.trim());
+  const previewThumb = imgSrc || (!hasImgError ? realStoredImages[0] : undefined);
+
+  return (
+    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/50 flex items-start gap-3 relative group/article ${
+      isActivelyPromoted ? 'bg-amber-50/35' : 'bg-white'
+    }`}>
+      <a
+        href={authorUrl}
+        data-author-name={post.authorName}
+        data-author-id={post.authorId}
+        data-author-avatar={effectiveAuthorAvatar || ''}
+        data-author-role={post.authorRole}
+        data-post-id={post.id}
+        data-post-type={post.category === 'deal' || post.category === 'ugodnosti' ? 'deal' : post.category === 'event' ? 'event' : 'blog'}
+        data-post-title={post.title}
+        data-post-image={post.imageUrl || (post.images && post.images[0])}
+        data-post-category={post.categoryName || post.category}
+        data-post-price={post.price || post.discount}
+        data-post-location={post.location}
+        className="w-10 h-10 rounded-full shrink-0 hover:opacity-85 transition-opacity mt-0.5 focus:outline-none overflow-hidden"
+        title={`Ogled profila avtorja: ${post.authorName}`}
+      >
+        <UserAvatar
+          src={effectiveAuthorAvatar}
+          name={post.authorName}
+          userId={post.authorId}
+          role={post.authorRole}
+          size="md"
+          className="w-10 h-10"
+        />
+      </a>
+
+      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        {post.status === 'osnutek' && (
+          <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-1 text-xs text-amber-800 flex items-center gap-2 font-semibold">
+            <span>Osnutek – ta objava še ni javno objavljena</span>
+          </div>
+        )}
+        {post.status === 'rejected' && (
+          <div className="bg-error/10 border border-error/20 rounded-xl p-2 text-xs text-error flex items-center gap-2">
+            <Ban className="w-3.5 h-3.5 shrink-0" />
+            <span>Ta objava je bila zavrnjena {post.rejectionReason && `(Razlog: ${post.rejectionReason})`}</span>
+          </div>
+        )}
+
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-x-1.5 gap-y-0.5 flex-wrap text-[13px] leading-tight min-w-0">
+            <a
+              href={authorUrl}
+              data-author-name={post.authorName}
+              data-author-id={post.authorId}
+              data-author-avatar={effectiveAuthorAvatar || ''}
+              data-author-role={post.authorRole}
+              data-post-id={post.id}
+              data-post-type={post.category === 'deal' || post.category === 'ugodnosti' ? 'deal' : post.category === 'event' ? 'event' : 'blog'}
+              data-post-title={post.title}
+              data-post-image={post.imageUrl || (post.images && post.images[0])}
+              data-post-category={post.categoryName || post.category}
+              data-post-price={post.price || post.discount}
+              data-post-location={post.location}
+              className="font-bold text-on-surface hover:underline truncate"
+              title={`Ogled profila avtorja: ${post.authorName}`}
+            >
+              <UserDisplayName name={post.authorName} role={post.authorRole} userId={post.authorId} users={users} />
+            </a>
+            <span className="text-outline-variant" aria-hidden="true">·</span>
+            <span className="text-on-surface-variant whitespace-nowrap">{formatSlovenianDate(post.createdAt) || 'Nedavno'}</span>
+            {(post.categoryName || post.category) && (
+              <>
+                <span className="text-outline-variant" aria-hidden="true">·</span>
+                <span className="text-on-surface-variant whitespace-nowrap">{post.categoryName || post.category}</span>
+              </>
+            )}
+            {post.location && post.location !== 'Slovenija' && (
+              <>
+                <span className="text-outline-variant" aria-hidden="true">·</span>
+                <span className="text-on-surface-variant inline-flex items-center gap-0.5 whitespace-nowrap">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  {post.location}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {isActivelyPromoted && (
+              <div className="mr-0.5">
+                <PromotedBadge type={badgeType} size="sm" />
+              </div>
+            )}
+            {canEdit && (
+              <div className="flex items-center gap-1 mr-0.5">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(true)}
+                  className="p-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+                  title="Uredi objavo"
+                  aria-label="Uredi objavo"
+                >
+                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={isDeleting}
+                  className="p-1 rounded-full hover:bg-error/15 text-outline hover:text-error transition-colors cursor-pointer disabled:opacity-50"
+                  title="Izbriši objavo"
+                  aria-label="Izbriši objavo"
+                >
+                  {isDeleting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-error" aria-hidden="true" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            )}
+            <BookmarkButton id={post.id} data={bookmarkData} />
+            <ReportButton
+              targetId={post.id}
+              targetType={post.category === 'deal' ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'post'}
+              targetTitle={post.title}
+              targetAuthor={post.authorName}
             />
-          </a>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <a
-                href={authorUrl}
-                data-author-name={post.authorName}
-                data-author-id={post.authorId}
-                data-author-avatar={effectiveAuthorAvatar || ''}
-                data-author-role={post.authorRole}
-                data-post-id={post.id}
-                data-post-type={post.category === 'deal' || post.category === 'ugodnosti' ? 'deal' : post.category === 'event' ? 'event' : 'blog'}
-                data-post-title={post.title}
-                data-post-image={post.imageUrl || (post.images && post.images[0])}
-                data-post-category={post.categoryName || post.category}
-                data-post-price={post.price || post.discount}
-                data-post-location={post.location}
-                className="font-headline-sm text-sm font-bold text-on-surface hover:text-primary hover:underline transition-colors truncate"
-                title={`Ogled profila avtorja: ${post.authorName}`}
-              >
-                <UserDisplayName name={post.authorName} role={post.authorRole} userId={post.authorId} users={users} />
-              </a>
-              <span className="text-[10px] px-2 py-0.5 rounded-md bg-surface-container-high/80 text-on-surface-variant font-semibold">
-                {roleLabels[post.authorRole] || 'Član'}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-on-surface-variant mt-0.5">
-              <span>{formatSlovenianDate(post.createdAt) || 'Nedavno'}</span>
-              {(post.categoryName || post.category) && (
-                <>
-                  <span className="text-outline-variant" aria-hidden="true">·</span>
-                  <span className="text-primary font-medium">{post.categoryName || post.category}</span>
-                </>
-              )}
-              {post.location && post.location !== 'Slovenija' && (
-                <>
-                  <span className="text-outline-variant" aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-0.5">
-                    <MapPin className="w-3 h-3" />
-                    {post.location}
-                  </span>
-                </>
-              )}
-              {(post.isExternalEmbed || post.externalUrl || sourceEmbedUrl) && (
-                <>
-                  <span className="text-outline-variant" aria-hidden="true">·</span>
-                  <EmbedSourceBadge
-                    externalUrl={sourceEmbedUrl || post.externalUrl}
-                    sourceName={post.sourceName || resolvedEmbedMeta?.siteName}
-                    sourceDomain={post.sourceDomain || resolvedEmbedMeta?.domain}
-                    sourceFavicon={post.sourceFavicon || resolvedEmbedMeta?.faviconUrl}
-                    size="sm"
-                  />
-                </>
-              )}
-            </div>
           </div>
         </div>
-        
-        <div className="flex items-center gap-1 shrink-0">
-          {isActivelyPromoted && (
-            <div className="mr-1">
-              <PromotedBadge type={badgeType} size="sm" />
-            </div>
-          )}
-          {canEdit && (
-            <div className="flex items-center gap-1 mr-0.5">
-              <button
-                type="button"
-                onClick={() => setIsEditModalOpen(true)}
-                className="px-2 py-1 rounded-lg text-xs font-semibold bg-surface-container-low hover:bg-surface-container text-on-surface flex items-center gap-1 transition-colors cursor-pointer"
-                title="Uredi objavo"
-                aria-label="Uredi objavo"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                <span className="hidden sm:inline">Uredi</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="p-1 rounded-lg text-xs font-semibold bg-surface-container-low hover:bg-error/15 text-outline hover:text-error flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                title="Izbriši objavo"
-                aria-label="Izbriši objavo"
-              >
-                {isDeleting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-error" aria-hidden="true" />
-                ) : (
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          )}
-          <BookmarkButton id={post.id} data={bookmarkData} />
-          <ShareMenu 
-            id={post.id} 
-            type={post.category === 'deal' ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'blog'}
-            title={post.title} 
-            description={post.content}
-            url={`${window.location.origin}${postUrl}`}
-            imageUrl={(post as any).image || post.imageUrl || (post.images && post.images[0]) || extractedEmbedImage || (imgSrc && !hasImgError ? imgSrc : undefined)}
-            category={post.categoryName || post.category}
-            author={post.authorName}
-            price={(post as any).price}
-            location={(post as any).location || (post as any).region}
-            discount={(post as any).discount}
-            date={(post as any).date}
-            showCount={false}
-            initialSharesCount={post.sharesCount || 0}
-          />
-          <ReportButton 
-            targetId={post.id}
-            targetType={post.category === 'deal' ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'post'}
-            targetTitle={post.title}
-            targetAuthor={post.authorName}
-          />
-        </div>
-      </div>
 
-      <div className="flex flex-col gap-1.5">
-        <a
-          href={externalTargetUrl || postUrl}
-          target={externalTargetUrl ? "_blank" : undefined}
-          rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-          onClick={externalTargetUrl ? undefined : handleOpenDetail}
-          className="block group/title cursor-pointer"
-          title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran objave"}
-        >
-          <h2 className="text-[17px] sm:text-[18px] text-on-surface font-semibold leading-snug tracking-[-0.012em] group-hover/title:text-primary transition-colors">
-            {post.title}
-          </h2>
-          {post.subtitle && post.subtitle.trim() && (
-            <p className="text-[14px] font-medium text-on-surface-variant leading-snug mt-0.5">
-              {post.subtitle.trim()}
-            </p>
-          )}
-        </a>
-        {plainSnippet && (
-          <p className="text-[14px] text-on-surface-variant line-clamp-3 leading-relaxed">
-            {plainSnippet}
-          </p>
-        )}
-      </div>
-
-      {(imgSrc || post.isExternalEmbed || post.externalUrl || post.embedCode) && (
-        <PostModeMedia
-          entryType={post.postEntryType}
-          postType={post.category === 'deal' ? 'deal' : 'blog'}
-          title={post.title}
-          description={plainSnippet}
-          imageUrl={imgSrc}
-          fallbackImages={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
-          embedCode={post.embedCode}
-          embedOrientation={post.embedOrientation}
-          externalUrl={post.externalUrl || sourceEmbedUrl}
-          dealLink={post.dealLink}
-          sourceDomain={post.sourceDomain || resolvedEmbedMeta?.domain}
-          sourceName={post.sourceName || resolvedEmbedMeta?.siteName}
-          sourceFavicon={post.sourceFavicon || resolvedEmbedMeta?.faviconUrl}
-          isExternalEmbed={post.isExternalEmbed}
-          onImageClick={externalTargetUrl ? undefined : () => handleOpenDetail()}
-        />
-      )}
-
-      {normalizedTags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-0.5">
-          {normalizedTags.slice(0, 5).map((tag, idx) => (
+        {isEmbedMode ? (
+          <div className="flex flex-col gap-2">
             <a
-              key={`${tag}-${idx}`}
-              href={buildTagUrl(tag)}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (onTagClick) {
-                  onTagClick(tag);
-                } else {
-                  navigateApp(buildTagUrl(tag));
-                }
-              }}
-              className="text-xs font-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/5 hover:bg-primary px-2.5 py-0.5 rounded-lg border border-primary/15 transition-colors cursor-pointer"
-              title={`Prikaži vse objave z oznako #${tag}`}
+              href={externalTargetUrl || postUrl}
+              target={externalTargetUrl ? "_blank" : undefined}
+              rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+              onClick={externalTargetUrl ? undefined : handleOpenDetail}
+              className="group/rss block"
+              title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran objave"}
             >
-              #{tag}
+              <h3 className="text-[15px] font-semibold text-on-surface leading-snug group-hover/rss:text-primary transition-colors line-clamp-2">
+                {post.title}
+              </h3>
+              {plainSnippet && (
+                <p className="text-[13px] text-on-surface-variant line-clamp-2 leading-snug mt-0.5">
+                  {plainSnippet}
+                </p>
+              )}
             </a>
-          ))}
-        </div>
-      )}
-
-      {post.price && (
-        <div className="inline-flex items-center gap-2 bg-secondary/10 px-3 py-1 rounded-lg text-secondary font-bold text-sm self-start">
-          <span>Posebna ponudba:</span>
-          <span>{post.price}</span>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-container-low pt-3 mt-0.5">
-        <div className="flex flex-wrap items-center gap-4 text-xs font-label-md">
-          <LikeButton
-            id={post.id}
-            targetType={post.category === 'deal' ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'blog'}
-            initialLikesCount={post.likesCount || 0}
-            initialLikedBy={post.likedBy}
-            variant="card-action"
-            itemTitle={post.title}
-            authorId={post.authorId}
-          />
-
-          <a 
+            <PostModeMedia
+              entryType={post.postEntryType}
+              postType={post.category === 'deal' ? 'deal' : 'blog'}
+              title={post.title}
+              description={plainSnippet}
+              imageUrl={imgSrc}
+              fallbackImages={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
+              embedCode={post.embedCode}
+              embedOrientation={post.embedOrientation}
+              externalUrl={post.externalUrl || sourceEmbedUrl}
+              dealLink={post.dealLink}
+              sourceDomain={post.sourceDomain || resolvedEmbedMeta?.domain}
+              sourceName={post.sourceName || resolvedEmbedMeta?.siteName}
+              sourceFavicon={post.sourceFavicon || resolvedEmbedMeta?.faviconUrl}
+              isExternalEmbed={post.isExternalEmbed}
+            />
+          </div>
+        ) : (
+          <a
             href={externalTargetUrl || postUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
             onClick={externalTargetUrl ? undefined : handleOpenDetail}
-            className="flex items-center gap-1.5 text-outline hover:text-on-surface text-label-md font-label-md transition-colors cursor-pointer"
+            className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
+            title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran objave"}
           >
-            <MessageCircle className="w-4 h-4" />
-            <span>{post.commentsCount || 0} komentarjev</span>
+            {previewThumb && (
+              <div className="w-full sm:w-40 sm:shrink-0 bg-surface-container-low overflow-hidden flex items-center justify-center sm:self-stretch">
+                <ResilientEmbedImage
+                  src={previewThumb}
+                  fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
+                  alt={post.title}
+                  className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-contain"
+                  loading="lazy"
+                  showLoadingShimmer={false}
+                  isMetadataLoading={false}
+                  onAllImagesFailed={() => setHasImgError(true)}
+                  placeholderProps={{
+                    postType: post.category === 'deal' ? 'deal' : 'blog',
+                    title: post.title,
+                    sourceDomain: post.sourceDomain || resolvedEmbedMeta?.domain,
+                    sourceName: post.sourceName || resolvedEmbedMeta?.siteName,
+                    sourceFavicon: post.sourceFavicon || resolvedEmbedMeta?.faviconUrl,
+                    externalUrl: post.externalUrl || sourceEmbedUrl,
+                    variant: 'card',
+                  }}
+                />
+              </div>
+            )}
+            <div className="flex-1 min-w-0 p-3 flex flex-col justify-between gap-1.5">
+              <h3 className="text-[15px] font-semibold text-on-surface leading-snug group-hover/rss:text-primary transition-colors line-clamp-2">
+                {post.title}
+              </h3>
+              {(plainSnippet || post.subtitle?.trim()) && (
+                <p className="text-[13px] text-on-surface-variant line-clamp-2 leading-snug">
+                  {plainSnippet || post.subtitle?.trim()}
+                </p>
+              )}
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary mt-0.5">
+                <span>{externalTargetUrl ? 'Preberi na viru' : 'Preberi članek'}</span>
+                {externalTargetUrl ? <ExternalLink className="w-3 h-3" aria-hidden="true" /> : <ArrowRight className="w-3 h-3" aria-hidden="true" />}
+              </span>
+            </div>
           </a>
+        )}
 
-          {(post.viewsCount || 0) > 0 && (
-            <span className="hidden sm:flex items-center gap-1 text-outline">
-              <Eye className="w-4 h-4" />
-              <span>{formatViewsCount(post.viewsCount || 0)}</span>
-            </span>
-          )}
-
+        <div className="flex items-center gap-3 pt-0.5 flex-wrap">
           <ShareMenu
             id={post.id}
             type={post.category === 'deal' ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'blog'}
@@ -773,37 +731,41 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
             location={(post as any).location || (post as any).region}
             discount={(post as any).discount}
             date={(post as any).date}
-            showLabel={true}
             showCount={true}
             initialSharesCount={post.sharesCount || 0}
-            buttonClassName="flex items-center gap-1.5 text-outline hover:text-primary text-label-md font-label-md transition-colors cursor-pointer group"
+            buttonClassName="px-2 py-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[12px]"
           />
+          {normalizedTags.slice(0, 3).map((tag, idx) => (
+            <a
+              key={`${tag}-${idx}`}
+              href={buildTagUrl(tag)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (onTagClick) {
+                  onTagClick(tag);
+                } else {
+                  navigateApp(buildTagUrl(tag));
+                }
+              }}
+              className="text-[12px] text-primary hover:underline whitespace-nowrap"
+              title={`Prikaži vse objave z oznako #${tag}`}
+            >
+              #{tag}
+            </a>
+          ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <a
-            href={externalTargetUrl || postUrl}
-            target={externalTargetUrl ? "_blank" : undefined}
-            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? undefined : handleOpenDetail}
-            className="px-3.5 py-1.5 rounded-xl bg-primary/8 hover:bg-primary text-primary hover:text-on-primary font-label-md text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer border border-primary/20 shadow-2xs"
-            title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Preberi celoten članek"}
-          >
-            <span>{externalTargetUrl ? "Odpri vir" : "Preberi članek"}</span>
-            {externalTargetUrl ? <ExternalLink className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
-          </a>
-        </div>
+        {isEditModalOpen && (
+          <Suspense fallback={null}>
+            <EditPostModal
+              isOpen={isEditModalOpen}
+              onClose={() => setIsEditModalOpen(false)}
+              item={editableItem}
+            />
+          </Suspense>
+        )}
       </div>
-
-      {isEditModalOpen && (
-        <Suspense fallback={null}>
-          <EditPostModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            item={editableItem}
-          />
-        </Suspense>
-      )}
     </article>
   );
 };

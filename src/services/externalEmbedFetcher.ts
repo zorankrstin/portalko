@@ -1,6 +1,14 @@
 import dns from "node:dns/promises";
 import net from "node:net";
 
+export type ExternalEmbedFallbackReason =
+  | "cloudflare"
+  | "bot_protection"
+  | "timeout"
+  | "unreachable"
+  | "http_error"
+  | "rate_limited";
+
 export interface ExternalEmbedMetadata {
   url: string;
   originalUrl: string;
@@ -21,13 +29,18 @@ export interface ExternalEmbedMetadata {
   fetchedAt: string;
   partial?: boolean;
   warning?: string;
+  fallbackReason?: ExternalEmbedFallbackReason;
 }
 
 const MAX_HTML_BYTES = 1_500_000;
-const FETCH_TIMEOUT_MS = 4_500;
+const MAX_REDIRECTS = 6;
+const FETCH_TIMEOUT_MS = 6_500;
 const MICROLINK_TIMEOUT_MS = 6_500;
+const WAYBACK_TIMEOUT_MS = 6_000;
 const EMBED_CACHE_TTL_MS = 15 * 60 * 1000;
+const MICROLINK_COOLDOWN_MS = 10 * 60 * 1000;
 const embedServerCache = new Map<string, { meta: ExternalEmbedMetadata; expiresAt: number }>();
+let microlinkCooldownUntil = 0;
 
 function decodeHtmlEntities(raw: string): string {
   if (!raw) return "";
@@ -228,7 +241,16 @@ function extractContentImagesFromHtml(html: string, baseUrl: string): string[] {
       attrsStr.match(/\bdata-lazy-src\s*=\s*(?:"([^"]*)"|'([^']*)')/i) ||
       attrsStr.match(/\bdata-original\s*=\s*(?:"([^"]*)"|'([^']*)')/i) ||
       attrsStr.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i);
-    const rawSrc = decodeHtmlEntities(srcMatch?.[1] || srcMatch?.[2] || srcMatch?.[3] || "").trim();
+    let rawSrc = decodeHtmlEntities(srcMatch?.[1] || srcMatch?.[2] || srcMatch?.[3] || "").trim();
+
+    if (!rawSrc) {
+      const srcsetMatch = attrsStr.match(/\b(?:data-srcset|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      const srcsetVal = srcsetMatch?.[1] || srcsetMatch?.[2] || "";
+      if (srcsetVal) {
+        const candidates = srcsetVal.split(",").map((c) => c.trim().split(/\s+/)[0]).filter(Boolean);
+        rawSrc = decodeHtmlEntities(candidates[candidates.length - 1] || "").trim();
+      }
+    }
     if (!rawSrc) continue;
 
     const abs = resolveAbsoluteUrl(rawSrc, baseUrl);
@@ -248,6 +270,27 @@ function extractContentImagesFromHtml(html: string, baseUrl: string): string[] {
   }
 
   return results;
+}
+
+function decodeHtmlBuffer(bytes: Uint8Array, contentType: string): string {
+  const headerCharsetMatch = contentType.match(/charset\s*=\s*["']?([a-z0-9_-]+)/i);
+  const latinPreview = Buffer.from(bytes.subarray(0, 2048)).toString("latin1");
+  const metaCharsetMatch =
+    latinPreview.match(/<meta\b[^>]*charset\s*=\s*["']?([a-z0-9_-]+)/i) ||
+    latinPreview.match(/<meta\b[^>]*content\s*=\s*["'][^"']*charset\s*=\s*([a-z0-9_-]+)/i);
+  const rawCharset = (headerCharsetMatch?.[1] || metaCharsetMatch?.[1] || "utf-8").toLowerCase().trim();
+
+  const normalizedCharset =
+    rawCharset === "win-1250" || rawCharset === "cp1250" ? "windows-1250" :
+    rawCharset === "iso8859-2" || rawCharset === "latin2" ? "iso-8859-2" :
+    rawCharset === "iso8859-1" || rawCharset === "latin1" ? "windows-1252" :
+    rawCharset;
+
+  try {
+    return new TextDecoder(normalizedCharset).decode(bytes);
+  } catch {
+    return Buffer.from(bytes).toString("utf8");
+  }
 }
 
 function formatPriceString(rawPrice: string | number | undefined, currency?: string): string | undefined {
@@ -446,15 +489,38 @@ function cleanTitleSiteSuffix(rawTitle: string, siteName: string, domain: string
   return stripped.length >= 4 ? stripped : title;
 }
 
-function isCloudflareOrBotChallengeHtml(html: string): boolean {
-  if (!html) return false;
-  return (
+function detectChallengeType(html: string): "cloudflare" | "bot_protection" | null {
+  if (!html) return null;
+  if (
     /just a moment\.\.\./i.test(html) ||
     /attention required!\s*\|\s*cloudflare/i.test(html) ||
     /\/cdn-cgi\/challenge-platform\//i.test(html) ||
     /window\._cf_chl_opt/i.test(html) ||
     /enable javascript and cookies to continue/i.test(html)
-  );
+  ) {
+    return "cloudflare";
+  }
+  if (
+    /radware bot manager/i.test(html) ||
+    /window\.SSJSInternal\b/i.test(html) ||
+    /cdn\.perfdrive\.com/i.test(html) ||
+    /validate\.perfdrive\.com/i.test(html) ||
+    /shieldsquare/i.test(html) ||
+    /captcha-delivery\.com/i.test(html) ||
+    /datadome/i.test(html) ||
+    /_incapsula_resource/i.test(html) ||
+    /perimeterx/i.test(html) ||
+    /sucuri website firewall/i.test(html) ||
+    /pardon our interruption/i.test(html) ||
+    /please verify you are a human/i.test(html)
+  ) {
+    return "bot_protection";
+  }
+  return null;
+}
+
+function isCloudflareOrBotChallengeHtml(html: string): boolean {
+  return detectChallengeType(html) !== null;
 }
 
 function isChallengeTitleOrText(title?: string, desc?: string): boolean {
@@ -462,13 +528,27 @@ function isChallengeTitleOrText(title?: string, desc?: string): boolean {
   return (
     /just a moment\.\.\./i.test(combined) ||
     /attention required!\s*\|\s*cloudflare/i.test(combined) ||
+    /radware bot manager/i.test(combined) ||
+    /bot manager captcha/i.test(combined) ||
+    /shieldsquare/i.test(combined) ||
+    /datadome/i.test(combined) ||
+    /pardon our interruption/i.test(combined) ||
+    /access denied/i.test(combined) ||
     /sorry,\s*you have been blocked/i.test(combined) ||
     /security service to protect itself/i.test(combined) ||
-    /checking your browser before accessing/i.test(combined)
+    /checking your browser before accessing/i.test(combined) ||
+    /verify you are human/i.test(combined) ||
+    /please verify you are a human/i.test(combined)
   );
 }
 
 async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedMetadata> {
+  if (Date.now() < microlinkCooldownUntil) {
+    const err: any = new Error("Zunanji bralnik predogledov je začasno omejen (rate limit).");
+    err.fallbackReason = "rate_limited";
+    throw err;
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), MICROLINK_TIMEOUT_MS);
 
@@ -481,8 +561,21 @@ async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedM
     });
 
     const payload: any = await res.json().catch(() => null);
+    if (res.status === 429 || payload?.code === "ERATE") {
+      microlinkCooldownUntil = Date.now() + MICROLINK_COOLDOWN_MS;
+      const err: any = new Error("Zunanji bralnik predogledov je dosegel dnevno omejitev.");
+      err.fallbackReason = "rate_limited";
+      throw err;
+    }
     if (!res.ok || payload?.status !== "success" || !payload?.data) {
-      throw new Error("Ciljna spletna stran blokira samodejni dostop (zaščita Cloudflare).");
+      const code = String(payload?.code || "").toUpperCase();
+      const err: any = new Error(
+        code === "EUNREACHABLE"
+          ? "Ciljna spletna stran ne odgovarja zunanjim strežnikom."
+          : "Ciljna spletna stran blokira samodejni dostop."
+      );
+      err.fallbackReason = code === "EUNREACHABLE" ? "unreachable" : "bot_protection";
+      throw err;
     }
 
     const d = payload.data;
@@ -490,7 +583,9 @@ async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedM
     const rawDesc = stripTags(String(d.description || "")).slice(0, 1200);
 
     if (isChallengeTitleOrText(rawTitle, rawDesc)) {
-      throw new Error("Ciljna spletna stran zahteva ročno potrditev (Cloudflare) in ne dovoli samodejnega branja.");
+      const err: any = new Error("Ciljna spletna stran zahteva ročno potrditev (zaščita pred boti).");
+      err.fallbackReason = /cloudflare/i.test(`${rawTitle} ${rawDesc}`) ? "cloudflare" : "bot_protection";
+      throw err;
     }
 
     const resolvedUrl = resolveAbsoluteUrl(d.url, targetUrl.toString()) || targetUrl.toString();
@@ -502,7 +597,7 @@ async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedM
       }
     })();
 
-    const siteName = (decodeHtmlEntities(String(d.publisher || "")) || canonicalDomain).trim();
+    const siteName = (decodeHtmlEntities(String(d.publisher || "")) || KNOWN_PORTAL_BRANDS[canonicalDomain] || canonicalDomain).trim();
     // Clean patterns like "Jaguar F-Pace ... - prodam :: Avtonet :: www.Avto.net"
     let title = cleanTitleSiteSuffix(rawTitle, siteName, canonicalDomain);
     title = title.replace(/\s*::\s*Avtonet\s*::\s*www\.Avto\.net$/i, "").trim() || title;
@@ -541,7 +636,9 @@ async function fetchViaMicrolinkFallback(targetUrl: URL): Promise<ExternalEmbedM
     };
   } catch (err: any) {
     if (err?.name === "AbortError") {
-      throw new Error("Časovna omejitev pri pridobivanju zaščitene spletne strani je potekla.");
+      const timeoutErr: any = new Error("Časovna omejitev pri pridobivanju spletne strani je potekla.");
+      timeoutErr.fallbackReason = "timeout";
+      throw timeoutErr;
     }
     throw err;
   } finally {
@@ -553,10 +650,18 @@ const KNOWN_PORTAL_BRANDS: Record<string, string> = {
   "nepremicnine.net": "Nepremičnine.net",
   "bolha.com": "Bolha.com",
   "avto.net": "Avto.net",
+  "oglasi.svet24.si": "Oglasi Svet24",
+  "svet24.si": "Svet24",
+  "oglasi.si": "Oglasi.si",
+  "doberavto.si": "DoberAvto.si",
+  "avtoglasi.si": "Avtoglasi.si",
   "mojedelo.com": "MojeDelo.com",
   "salomon.si": "Salomon.si",
   "mimovrste.com": "Mimovrste.com",
   "bigbang.si": "Big Bang",
+  "ceneje.si": "Ceneje.si",
+  "eventim.si": "Eventim.si",
+  "mojekarte.si": "MojeKarte.si",
   "ekosklad.si": "Eko sklad",
   "njuskalo.hr": "Njuškalo.hr",
   "willhaben.at": "Willhaben.at",
@@ -606,34 +711,125 @@ const SLOVENIAN_SLUG_TOWNS: Array<[RegExp, string]> = [
   [/\btrebnje\b/i, "Trebnje"],
 ];
 
-function capitalizeSegmentWords(rawSegment: string): string {
-  const cleaned = decodeURIComponent(rawSegment)
-    .replace(/\.[a-z0-9]{2,5}$/i, "")
+const BOILERPLATE_PATH_SEGMENTS = new Set([
+  "oglas",
+  "oglasi",
+  "ad",
+  "ads",
+  "item",
+  "items",
+  "izdelek",
+  "izdelki",
+  "product",
+  "products",
+  "detail",
+  "details",
+  "podrobnosti",
+  "view",
+  "show",
+  "listing",
+  "category",
+  "kategorija",
+  "search",
+  "iskanje",
+  "prodaja",
+  "oddaja",
+  "nakup",
+  "ponudba",
+  "akcija",
+  "akcije",
+  "ostalo",
+  "razno",
+  "html",
+  "php",
+  "aspx",
+  "index",
+]);
+
+const LOWERCASE_SL_WORDS = new Set([
+  "in", "v", "na", "z", "s", "za", "po", "pri", "od", "do", "iz", "ob", "ali", "ter", "pa", "ki", "je",
+]);
+
+function isLikelyAdIdSegment(rawSegment: string): boolean {
+  const seg = rawSegment.trim();
+  if (!seg) return true;
+  if (/^\d+$/.test(seg)) return true;
+  // Patterns like "20.V83HS", "10.ABC12", "oglas-1234567"
+  if (/^\d+\.[a-z0-9]{3,12}$/i.test(seg)) return true;
+  if (/^(?:oglas|ad|id)[-_]?\d+$/i.test(seg)) return true;
+  // Pure hex or mixed digits+uppercase short IDs without hyphens (e.g. "A8K3F92")
+  if (!seg.includes("-") && !seg.includes("_") && /^[a-z0-9]{5,16}$/i.test(seg) && /\d/.test(seg) && /[a-z]/i.test(seg) && seg === seg.toUpperCase()) {
+    return true;
+  }
+  return false;
+}
+
+function formatSlugSegment(rawSegment: string): string {
+  const decoded = (() => {
+    try {
+      return decodeURIComponent(rawSegment);
+    } catch {
+      return rawSegment;
+    }
+  })();
+
+  const cleaned = decoded
+    .replace(/\.(html?|php|aspx?|jsp)$/i, "")
     .replace(/[_-]+\d{4,}$/, "")
     .replace(/^oglasi[-_]/i, "")
     .replace(/[-_]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
   if (!cleaned || /^\d+$/.test(cleaned)) return "";
   return cleaned
     .split(" ")
-    .map((w) => (w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+    .map((w, idx) => {
+      const lower = w.toLowerCase();
+      if (idx > 0 && LOWERCASE_SL_WORDS.has(lower)) return lower;
+      return w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1) : "";
+    })
     .join(" ");
 }
 
-function buildProtectedUrlFallbackMetadata(targetUrl: URL, warningReason?: string): ExternalEmbedMetadata {
+function buildFallbackWarning(canonicalDomain: string, reason: ExternalEmbedFallbackReason): string {
+  if (reason === "timeout" || reason === "unreachable") {
+    return `Strežnik ${canonicalDomain} ne odgovarja na samodejne poizvedbe zunanjih strežnikov (časovna omejitev ali geografska blokada), zato fotografije in celotnega opisa ni bilo mogoče prebrati. Naslov in povezava sta pripravljena iz URL-ja – pred objavo dopolnite opis, ceno in fotografijo.`;
+  }
+  if (reason === "bot_protection") {
+    return `Stran ${canonicalDomain} uporablja zaščito pred boti (npr. Radware/CAPTCHA), zato slik in celotnega opisa ni mogoče samodejno prebrati. Povezava in osnovni podatki so priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`;
+  }
+  if (reason === "cloudflare") {
+    return `Stran ${canonicalDomain} uporablja zaščito Cloudflare, zato slik in celotnega opisa ni mogoče samodejno prebrati. Povezava in osnovni podatki so priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`;
+  }
+  return `Podrobnosti s strani ${canonicalDomain} ni bilo mogoče samodejno prebrati. Povezava in osnovni podatki iz URL-ja so priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`;
+}
+
+function buildProtectedUrlFallbackMetadata(
+  targetUrl: URL,
+  reason: ExternalEmbedFallbackReason = "unreachable",
+  warningReason?: string
+): ExternalEmbedMetadata {
   const canonicalDomain = targetUrl.hostname.replace(/^www\./i, "").toLowerCase();
   const siteName = KNOWN_PORTAL_BRANDS[canonicalDomain] || canonicalDomain;
-  const segments = targetUrl.pathname
+  const rawSegments = targetUrl.pathname
     .split("/")
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const readableParts = segments
-    .map((seg) => capitalizeSegmentWords(seg))
-    .filter((s) => s.length >= 2 && !/^(html|php|aspx|index)$/i.test(s));
+  const nonIdSegments = rawSegments.filter((seg) => !isLikelyAdIdSegment(seg));
+  const meaningfulSegments = nonIdSegments.filter(
+    (seg) => !BOILERPLATE_PATH_SEGMENTS.has(seg.toLowerCase().replace(/\.(html?|php|aspx?|jsp)$/i, ""))
+  );
 
-  const fullSlugText = segments.join(" ").replace(/[-_]+/g, " ");
+  // Pick the last meaningful segment as the ad title (e.g. "loncena-pec" -> "Loncena pec")
+  const readableParts = meaningfulSegments
+    .map((seg) => formatSlugSegment(seg))
+    .filter((s) => s.length >= 2);
+
+  const primaryTitle = readableParts.length > 0 ? readableParts[readableParts.length - 1] : `Oglas na ${siteName}`;
+
+  const fullSlugText = nonIdSegments.join(" ").replace(/[-_]+/g, " ");
   let location: string | undefined;
   for (const [pattern, townName] of SLOVENIAN_SLUG_TOWNS) {
     if (pattern.test(fullSlugText)) {
@@ -642,16 +838,20 @@ function buildProtectedUrlFallbackMetadata(targetUrl: URL, warningReason?: strin
     }
   }
 
-  const title =
-    readableParts.length > 0
-      ? readableParts.join(" · ")
-      : `Oglas na ${siteName}`;
-
+  // Build tags prioritizing the ad title words first, then category words
   const tagSet = new Set<string>();
-  for (const part of readableParts) {
+  const prioritizedParts = [...readableParts].reverse();
+  for (const part of prioritizedParts) {
     for (const token of part.split(/\s+/)) {
       const cleanToken = token.toLowerCase().replace(/[^a-zčšž0-9]/gi, "");
-      if (cleanToken.length >= 3 && cleanToken.length <= 24 && !/^\d+$/.test(cleanToken) && tagSet.size < 5) {
+      if (
+        cleanToken.length >= 3 &&
+        cleanToken.length <= 24 &&
+        !/^\d+$/.test(cleanToken) &&
+        !LOWERCASE_SL_WORDS.has(cleanToken) &&
+        !BOILERPLATE_PATH_SEGMENTS.has(cleanToken) &&
+        tagSet.size < 6
+      ) {
         tagSet.add(cleanToken);
       }
     }
@@ -663,16 +863,15 @@ function buildProtectedUrlFallbackMetadata(targetUrl: URL, warningReason?: strin
     domain: canonicalDomain,
     siteName,
     faviconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(canonicalDomain)}&sz=64`,
-    title,
+    title: primaryTitle,
     description: "",
     images: [],
     location,
     tags: tagSet.size > 0 ? Array.from(tagSet) : undefined,
     fetchedAt: new Date().toISOString(),
     partial: true,
-    warning:
-      warningReason ||
-      `Stran ${canonicalDomain} uporablja zaščito Cloudflare, zato slik in celotnega opisa ni mogoče samodejno prebrati. Povezava in osnovni podatki so kljub temu priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`,
+    fallbackReason: reason,
+    warning: warningReason || buildFallbackWarning(canonicalDomain, reason),
   };
 }
 
@@ -686,7 +885,7 @@ function unwrapWaybackUrl(maybeArchivedUrl: string): string {
 
 async function fetchViaWaybackFallback(targetUrl: URL): Promise<ExternalEmbedMetadata | null> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4_500);
+  const timeout = setTimeout(() => controller.abort(), WAYBACK_TIMEOUT_MS);
   try {
     const availRes = await fetch(
       `https://archive.org/wayback/available?url=${encodeURIComponent(targetUrl.toString())}`,
@@ -884,6 +1083,76 @@ function extractMetadataFromHtml(
   };
 }
 
+async function fetchHtmlWithCookies(
+  initialUrl: string,
+  signal: AbortSignal
+): Promise<{ response: Response; finalUrl: string }> {
+  let currentUrl = initialUrl;
+  const cookieJar = new Map<string, string>();
+
+  const buildCookieHeader = () =>
+    Array.from(cookieJar.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join("; ");
+
+  const recordCookies = (headers: Headers) => {
+    const anyHeaders = headers as any;
+    const setCookies: string[] =
+      typeof anyHeaders.getSetCookie === "function"
+        ? anyHeaders.getSetCookie()
+        : headers.get("set-cookie")
+        ? [headers.get("set-cookie") as string]
+        : [];
+    for (const sc of setCookies) {
+      const pair = sc.split(";")[0]?.trim();
+      const eqIdx = pair?.indexOf("=") ?? -1;
+      if (pair && eqIdx > 0) {
+        cookieJar.set(pair.slice(0, eqIdx).trim(), pair.slice(eqIdx + 1).trim());
+      }
+    }
+  };
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const headers: Record<string, string> = {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+      "Accept-Language": "sl-SI,sl;q=0.9,en-US;q=0.8,en;q=0.7",
+      "Upgrade-Insecure-Requests": "1",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Site": hop === 0 ? "none" : "same-origin",
+      "Sec-Fetch-User": "?1",
+    };
+    const cookieHeader = buildCookieHeader();
+    if (cookieHeader) headers.Cookie = cookieHeader;
+
+    const response = await fetch(currentUrl, {
+      method: "GET",
+      redirect: "manual",
+      signal,
+      headers,
+    });
+
+    recordCookies(response.headers);
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location || hop === MAX_REDIRECTS) {
+        return { response, finalUrl: currentUrl };
+      }
+      const nextUrl = new URL(location, currentUrl).toString();
+      const verifiedNext = await assertSafePublicUrl(nextUrl);
+      currentUrl = verifiedNext.toString();
+      continue;
+    }
+
+    return { response, finalUrl: currentUrl };
+  }
+
+  throw new Error("Preveč preusmeritev na ciljni spletni strani.");
+}
+
 export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<ExternalEmbedMetadata> {
   const initialUrl = await assertSafePublicUrl(rawUrl);
   const cacheKey = initialUrl.toString();
@@ -899,27 +1168,14 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
   let finalUrlStr = initialUrl.toString();
   let html = "";
   let shouldFallbackToMicrolink = false;
-  let directFailureStatus: number | null = null;
+  let failureReason: ExternalEmbedFallbackReason = "unreachable";
 
   try {
-    const response = await fetch(finalUrlStr, {
-      method: "GET",
-      redirect: "follow",
-      signal: controller.signal,
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "sl-SI,sl;q=0.9,en-US;q=0.8,en;q=0.7",
-      },
-    });
-
-    if (response.url) {
-      const verifiedFinal = await assertSafePublicUrl(response.url);
-      finalUrlStr = verifiedFinal.toString();
-    }
+    const { response, finalUrl } = await fetchHtmlWithCookies(finalUrlStr, controller.signal);
+    finalUrlStr = finalUrl;
 
     const cfMitigated = (response.headers.get("cf-mitigated") || "").toLowerCase();
+    const serverHeader = (response.headers.get("server") || "").toLowerCase();
     if (
       response.status === 401 ||
       response.status === 403 ||
@@ -929,7 +1185,15 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
       cfMitigated === "challenge"
     ) {
       shouldFallbackToMicrolink = true;
-      directFailureStatus = response.status;
+      if (cfMitigated === "challenge" || serverHeader.includes("cloudflare")) {
+        failureReason = "cloudflare";
+      } else if (response.status === 429) {
+        failureReason = "rate_limited";
+      } else if (response.status === 403 || response.status === 401 || response.status === 406) {
+        failureReason = "bot_protection";
+      } else {
+        failureReason = "http_error";
+      }
     } else if (!response.ok) {
       throw new Error(`Ciljna spletna stran je vrnila napako (${response.status}).`);
     } else {
@@ -939,6 +1203,7 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
       }
 
       const reader = response.body?.getReader();
+      let rawBytes: Uint8Array;
       if (reader) {
         const chunks: Uint8Array[] = [];
         let total = 0;
@@ -954,14 +1219,17 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
             }
           }
         }
-        html = Buffer.concat(chunks).toString("utf8");
+        rawBytes = Buffer.concat(chunks);
       } else {
-        html = (await response.text()).slice(0, MAX_HTML_BYTES);
+        rawBytes = new Uint8Array((await response.arrayBuffer()).slice(0, MAX_HTML_BYTES));
       }
 
-      if (isCloudflareOrBotChallengeHtml(html)) {
+      html = decodeHtmlBuffer(rawBytes, contentType);
+
+      const challengeKind = detectChallengeType(html);
+      if (challengeKind) {
         shouldFallbackToMicrolink = true;
-        directFailureStatus = response.status;
+        failureReason = challengeKind;
       }
     }
   } catch (err: any) {
@@ -979,6 +1247,7 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
       throw err;
     }
     shouldFallbackToMicrolink = true;
+    failureReason = err?.name === "AbortError" ? "timeout" : "unreachable";
   } finally {
     clearTimeout(timeout);
   }
@@ -1000,10 +1269,15 @@ export async function fetchExternalEmbedMetadata(rawUrl: string): Promise<Extern
         partial: false,
       };
     } else {
-      result = buildProtectedUrlFallbackMetadata(parsedTarget);
+      result = buildProtectedUrlFallbackMetadata(parsedTarget, failureReason);
     }
   } else {
-    result = extractMetadataFromHtml(html, finalUrlStr, initialUrl.toString());
+    const extracted = extractMetadataFromHtml(html, finalUrlStr, initialUrl.toString());
+    if (isChallengeTitleOrText(extracted.title, extracted.description)) {
+      result = buildProtectedUrlFallbackMetadata(new URL(finalUrlStr), "bot_protection");
+    } else {
+      result = extracted;
+    }
   }
 
   // Cache bounded entries (shorter TTL for partial Cloudflare fallbacks)

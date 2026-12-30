@@ -70,7 +70,8 @@ import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { slugify, buildPostUrl, buildTagUrl, navigateApp } from '../utils/urlUtils';
 import { parseTags } from '../utils/tagUtils';
 import { getPlainTextSnippet } from '../utils/textUtils';
-import { getExternalSourceUrl } from '../utils/postModeUtils';
+import { getExternalSourceUrl, inferPostEntryType } from '../utils/postModeUtils';
+import { PostModeMedia } from './posts/PostModeMedia';
 import { useCategories } from '../hooks/useCategories';
 import { SLOVENIA_REGIONS, POPULAR_SLOVENIA_TOWNS } from '../services/categoryService';
 import { PromotedBadge } from './common/PromotedBadge';
@@ -2372,44 +2373,56 @@ function DealFeedCard({
     }
   };
 
+  const entryMode = inferPostEntryType({
+    postEntryType: (deal as any).postEntryType,
+    embedCode: deal.embedCode,
+    isExternalEmbed: effectiveIsExternalEmbed,
+    externalUrl: effectiveExternalUrl,
+    sourceDomain: effectiveSourceDomain,
+    sourceName: effectiveSourceName,
+  });
+  const isEmbedMode = entryMode === 'embed' && Boolean(deal.embedCode?.trim());
+  const displayCategory = deal.categoryName || deal.category || 'Akcija';
+  const displayLocation = deal.location || deal.region || '';
+  const shouldShowMediaSlot = Boolean(dealImg || effectiveIsExternalEmbed || deal.embedCode);
+  const dealTargetUrl = externalTargetUrl || dealUrl;
+
   return (
     <div className={getFeedCardAnimationClass(idx, pageSize)}>
       <article
-        className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col gap-3 min-w-0 group ${
-          isPromoted
-            ? 'bg-amber-50/35'
-            : 'bg-white'
+        className={`px-3 sm:px-4 py-3.5 hover:bg-surface-container-low/50 transition-colors flex items-start gap-3 min-w-0 ${
+          isPromoted ? 'bg-amber-50/35' : 'bg-white'
         }`}
       >
-        {/* 1. ROW: Profile image, user/partner name (+ subtle meta) on top-left; actions on top-right */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <a
-              href={`/avtor/${slugify(deal.partner)}`}
-              data-author-name={deal.partner}
-              data-author-id={deal.partnerId || (deal as any).authorId}
-              data-author-avatar={deal.partnerAvatar || ''}
-              data-author-role={deal.partnerRole || 'partner'}
-              data-post-id={deal.id}
-              data-post-type="deal"
-              data-post-title={cleanTitle}
-              data-post-image={dealImg}
-              data-post-category={deal.categoryName || deal.category}
-              data-post-price={effectiveNewPrice || deal.discount || deal.oldPrice}
-              data-post-location={deal.region}
-              className="shrink-0 group/avatar focus:outline-none"
-              title={`Ogled profila partnerja: ${deal.partner}`}
-            >
-              <UserAvatar
-                src={deal.partnerAvatar}
-                name={deal.partner}
-                userId={deal.partnerId || (deal as any).authorId}
-                role={deal.partnerRole}
-                size="md"
-                className="w-10 h-10 sm:w-11 sm:h-11 ring-2 ring-primary/10 group-hover/avatar:ring-primary/40 shadow-xs transition-all"
-              />
-            </a>
-            <div className="min-w-0 flex-1">
+        <a
+          href={`/avtor/${slugify(deal.partner)}`}
+          data-author-name={deal.partner}
+          data-author-id={deal.partnerId || (deal as any).authorId}
+          data-author-avatar={deal.partnerAvatar || ''}
+          data-author-role={deal.partnerRole || 'partner'}
+          data-post-id={deal.id}
+          data-post-type="deal"
+          data-post-title={cleanTitle}
+          data-post-image={dealImg}
+          data-post-category={displayCategory}
+          data-post-price={effectiveNewPrice || deal.discount || deal.oldPrice}
+          data-post-location={deal.region}
+          className="w-10 h-10 rounded-full overflow-hidden shrink-0 hover:opacity-85 transition-opacity mt-0.5 block"
+          title={`Ogled profila partnerja: ${deal.partner}`}
+        >
+          <UserAvatar
+            src={deal.partnerAvatar}
+            name={deal.partner}
+            userId={deal.partnerId || (deal as any).authorId}
+            role={deal.partnerRole}
+            size="md"
+            className="w-10 h-10"
+          />
+        </a>
+
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-x-1.5 gap-y-0.5 flex-wrap text-[13px] leading-tight min-w-0">
               <a
                 href={`/avtor/${slugify(deal.partner)}`}
                 data-author-name={deal.partner}
@@ -2420,93 +2433,66 @@ function DealFeedCard({
                 data-post-type="deal"
                 data-post-title={cleanTitle}
                 data-post-image={dealImg}
-                data-post-category={deal.categoryName || deal.category}
+                data-post-category={displayCategory}
                 data-post-price={effectiveNewPrice || deal.discount || deal.oldPrice}
                 data-post-location={deal.region}
-                className="font-label-md text-xs font-bold text-on-surface hover:text-primary hover:underline break-words leading-snug transition-colors block"
+                className="font-bold text-on-surface hover:underline truncate"
                 title={`Ogled profila partnerja: ${deal.partner}`}
               >
                 <UserDisplayName name={deal.partner} role={deal.partnerRole} />
               </a>
-              <div className="flex flex-wrap items-center gap-1.5 font-body-sm text-xs text-outline mt-0.5">
-                {(deal.categoryName || deal.category) && (
-                  <span className="text-primary font-semibold">{deal.categoryName || deal.category}</span>
-                )}
-                {deal.location || deal.region ? (
-                  <>
-                    {(deal.categoryName || deal.category) && <span>•</span>}
-                    <span
-                      className="inline-flex items-center gap-0.5"
-                      title={deal.location ? `${deal.location} (${deal.region})` : deal.region}
-                    >
-                      <MapPin className="w-3 h-3 text-primary shrink-0" />
-                      <span>{deal.location || deal.region}</span>
-                    </span>
-                  </>
-                ) : null}
-                {(effectiveIsExternalEmbed || effectiveExternalUrl) && (
-                  <>
-                    <span>•</span>
-                    <ExternalSourceInline
-                      isExternalEmbed={effectiveIsExternalEmbed}
-                      externalUrl={effectiveExternalUrl || effectiveLink}
-                      sourceName={effectiveSourceName}
-                      sourceDomain={effectiveSourceDomain}
-                      sourceFavicon={effectiveSourceFavicon}
-                    />
-                  </>
-                )}
-              </div>
+              {deal.date && (
+                <>
+                  <span className="text-outline-variant" aria-hidden="true">·</span>
+                  <span className="text-on-surface-variant whitespace-nowrap">{deal.date}</span>
+                </>
+              )}
+              <span className="text-outline-variant" aria-hidden="true">·</span>
+              <span className="text-on-surface-variant whitespace-nowrap">{displayCategory}</span>
+              {displayLocation && (
+                <>
+                  <span className="text-outline-variant" aria-hidden="true">·</span>
+                  <span
+                    className="text-on-surface-variant inline-flex items-center gap-0.5 whitespace-nowrap"
+                    title={deal.location ? `${deal.location} (${deal.region})` : deal.region}
+                  >
+                    <MapPin className="w-3 h-3 text-outline shrink-0" />
+                    <span>{displayLocation}</span>
+                  </span>
+                </>
+              )}
             </div>
-          </div>
 
-          <div className="flex flex-col-reverse sm:flex-row items-end sm:items-center gap-1 shrink-0">
-            {isPromoted && (
-              <div className="sm:mr-1">
-                <PromotedBadge type={promoBadgeType} size="sm" />
-              </div>
-            )}
             <div className="flex items-center gap-1 shrink-0">
+              {isPromoted && <PromotedBadge type={promoBadgeType} size="sm" />}
               <BookmarkButton
-              id={deal.id}
-              data={{
-                type: 'deal',
-                category: 'deals',
-                title: cleanTitle,
-                price: effectiveNewPrice || deal.discount,
-                discount: deal.discount,
-                oldPrice: deal.oldPrice,
-                newPrice: effectiveNewPrice,
-                expirationDate: deal.expirationDate,
-                author: deal.partner,
-                authorName: deal.partner,
-                partner: deal.partner,
-                authorId: deal.partnerId || (deal as any).authorId,
-                authorRole: deal.partnerRole,
-                authorAvatar: deal.partnerAvatar || '',
-                date: deal.date,
-                description: cleanDescription,
-                image: dealImg,
-                code: deal.code,
-                link: effectiveLink,
-                votesCount: currentVotes,
-                categoryName: deal.categoryName,
-                region: deal.region,
-                verifiedText: deal.verifiedText,
-              }}
-            />
-            <ShareMenu
-              id={deal.id}
-              type="deal"
-              title={cleanTitle}
-              description={cleanDescription}
-              imageUrl={dealImg}
-              category={deal.categoryName || deal.category}
-              author={deal.partner}
-              discount={deal.discount}
-              price={effectiveNewPrice || deal.discount || deal.oldPrice}
-              location={deal.location || deal.region}
-            />
+                id={deal.id}
+                data={{
+                  type: 'deal',
+                  category: 'deals',
+                  title: cleanTitle,
+                  price: effectiveNewPrice || deal.discount,
+                  discount: deal.discount,
+                  oldPrice: deal.oldPrice,
+                  newPrice: effectiveNewPrice,
+                  expirationDate: deal.expirationDate,
+                  author: deal.partner,
+                  authorName: deal.partner,
+                  partner: deal.partner,
+                  authorId: deal.partnerId || (deal as any).authorId,
+                  authorRole: deal.partnerRole,
+                  authorAvatar: deal.partnerAvatar || '',
+                  date: deal.date,
+                  description: cleanDescription,
+                  image: dealImg,
+                  code: deal.code,
+                  link: effectiveLink,
+                  votesCount: currentVotes,
+                  categoryName: deal.categoryName,
+                  region: deal.region,
+                  verifiedText: deal.verifiedText,
+                }}
+              />
               <ReportButton
                 targetId={deal.id}
                 targetType="deal"
@@ -2516,176 +2502,158 @@ function DealFeedCard({
               />
             </div>
           </div>
-        </div>
 
-        {/* 2. ROW: Featured photo (left) alongside H2 title, post text & tags (right) */}
-        <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4">
-          <a
-            href={externalTargetUrl || dealUrl}
-            target={externalTargetUrl ? "_blank" : undefined}
-            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? undefined : handleOpenDeal}
-            className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer"
-            title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
-          >
-            <ResilientEmbedImage
-              src={dealImg}
-              fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
-              alt={cleanTitle}
-              className="block max-w-full max-h-[220px] sm:max-h-[180px] w-auto h-auto object-contain rounded-lg transition-transform duration-300 group-hover:scale-[1.015]"
-              placeholderClassName="w-40 min-h-[120px] rounded-lg"
-              loading="lazy"
-              showLoadingShimmer={true}
-              isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
-              placeholderProps={{
-                postType: 'deal',
-                title: cleanTitle,
-                sourceDomain: effectiveSourceDomain,
-                sourceName: effectiveSourceName,
-                sourceFavicon: effectiveSourceFavicon,
-                externalUrl: effectiveExternalUrl,
-                variant: 'card',
-              }}
-            />
-          </a>
-          <div className="flex flex-col gap-2.5 flex-1 min-w-0">
+          {isEmbedMode ? (
+            <div className="flex flex-col gap-2">
+              <a
+                href={dealTargetUrl}
+                target={externalTargetUrl ? "_blank" : undefined}
+                rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+                onClick={externalTargetUrl ? undefined : handleOpenDeal}
+                className="block group/rss"
+                title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
+              >
+                <h3 className="text-[15px] font-semibold text-on-surface leading-snug group-hover/rss:text-primary transition-colors line-clamp-2">
+                  {cleanTitle}
+                </h3>
+                {cleanDescription && (
+                  <p className="text-[13px] text-on-surface-variant line-clamp-2 leading-snug mt-0.5">
+                    {cleanDescription}
+                  </p>
+                )}
+              </a>
+              <PostModeMedia
+                entryType={entryMode}
+                postType="deal"
+                title={cleanTitle}
+                description={cleanDescription}
+                embedCode={deal.embedCode}
+                externalUrl={effectiveExternalUrl || effectiveLink}
+                sourceName={effectiveSourceName}
+                sourceDomain={effectiveSourceDomain}
+                sourceFavicon={effectiveSourceFavicon}
+                imageUrl={dealImg || undefined}
+                fallbackImages={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
+                isExternalEmbed={effectiveIsExternalEmbed}
+                dealLink={effectiveLink}
+                onImageClick={externalTargetUrl ? undefined : () => handleOpenDeal()}
+              />
+            </div>
+          ) : (
             <a
-              href={externalTargetUrl || dealUrl}
+              href={dealTargetUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
               onClick={externalTargetUrl ? undefined : handleOpenDeal}
-              className="block group/title cursor-pointer"
-              title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
+              className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
+              title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
             >
-              <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight group-hover/title:text-primary transition-colors">
-                {cleanTitle}
-              </h2>
-            </a>
-            <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-3">
-              {cleanDescription}
-            </p>
-            {parseTags((deal as any).tags).length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {parseTags((deal as any).tags).slice(0, 6).map((tag, tagIdx) => (
-                  <a
-                    key={`${tag}-${tagIdx}`}
-                    href={buildTagUrl(tag)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (onTagClick) {
-                        onTagClick(tag);
-                      } else {
-                        navigateApp(buildTagUrl(tag));
-                      }
+              {shouldShowMediaSlot && (
+                <div className="w-full sm:w-40 sm:shrink-0 bg-surface-container-low overflow-hidden flex items-center justify-center sm:self-stretch">
+                  <ResilientEmbedImage
+                    src={dealImg}
+                    fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
+                    alt={cleanTitle}
+                    className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-contain"
+                    loading="lazy"
+                    showLoadingShimmer={true}
+                    isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
+                    placeholderProps={{
+                      postType: 'deal',
+                      title: cleanTitle,
+                      sourceDomain: effectiveSourceDomain,
+                      sourceName: effectiveSourceName,
+                      sourceFavicon: effectiveSourceFavicon,
+                      externalUrl: effectiveExternalUrl,
+                      variant: 'card',
                     }}
-                    className="font-label-md text-label-md font-medium text-primary/90 hover:text-on-primary bg-primary/8 hover:bg-primary px-2 py-0.5 rounded-md border border-primary/15 transition-colors cursor-pointer"
-                    title={`Prikaži vse objave z oznako #${tag}`}
-                  >
-                    #{tag}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* FOOTER: Price highlight, validity meta, CTA & promo code */}
-        <div className="space-y-2.5 pt-3 border-t border-surface-container-low">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {(effectiveNewPrice || deal.oldPrice) ? (
-              <div className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-surface-container-low/80 border border-surface-container/60 w-fit flex-wrap">
-                {effectiveNewPrice && (
-                  <div className="flex items-baseline gap-1">
-                    <span className="font-label-md text-label-md uppercase font-bold text-outline">Akcija:</span>
-                    <span className="font-headline-sm text-headline-sm font-black text-secondary">
-                      {effectiveNewPrice}
-                    </span>
-                  </div>
-                )}
-                {deal.oldPrice && (
-                  <div className="flex items-baseline gap-1">
-                    <span className="font-label-md text-label-md text-outline">Redna:</span>
-                    <span className="font-body-sm text-body-sm line-through text-outline font-medium">
-                      {deal.oldPrice}
-                    </span>
-                  </div>
-                )}
-              </div>
-            ) : <div />}
-
-            {deal.date && (
-              <div className="flex items-center gap-2 sm:gap-3 flex-wrap text-outline font-label-md text-xs">
-                <span className="flex items-center gap-1 text-error font-medium">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{deal.date}</span>
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <LikeButton
-                id={deal.id}
-                targetType="deal"
-                initialLikesCount={deal.votes || 0}
-                variant="pill"
-                iconType="thumbs-up"
-                itemTitle={cleanTitle}
-                authorId={deal.authorId}
-                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border border-surface-container/60 bg-surface-container-low hover:bg-surface-container text-on-surface"
-              />
-              <a
-                href={effectiveLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-xs font-semibold hover:bg-primary-container transition-colors inline-flex items-center gap-1.5 shadow-xs"
-              >
-                <span>{deal.dealType === 'flyer' ? 'Prelistaj letak' : 'Uveljavi popust'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-              <ShareMenu
-                id={deal.id}
-                type="deal"
-                title={cleanTitle}
-                description={cleanDescription}
-                imageUrl={dealImg}
-                category={deal.categoryName || deal.category}
-                author={deal.partner}
-                discount={deal.discount}
-                price={effectiveNewPrice || deal.discount || deal.oldPrice}
-                location={deal.location || deal.region}
-                showLabel={true}
-                buttonClassName="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container"
-              />
-            </div>
-
-            {deal.code && deal.code.trim() ? (
-              <div className="flex items-center gap-1.5 bg-surface-container-low px-2.5 py-1.5 rounded-xl border border-surface-container/60 max-w-full">
-                <span className="font-label-caps text-[10px] text-outline uppercase font-bold">
-                  Koda:
-                </span>
-                <span className="font-mono font-bold text-primary px-2 py-0.5 bg-surface-container-lowest rounded select-all text-xs border border-surface-container">
-                  {deal.code.trim()}
-                </span>
-                <button
-                  onClick={() => onCopyCode(deal.code!.trim(), deal.id)}
-                  className="p-1 text-outline hover:text-primary transition-colors cursor-pointer"
-                  title="Kopiraj kodo"
-                  type="button"
-                >
-                  {isCopied ? (
-                    <Check className="w-3.5 h-3.5 text-secondary" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
+                  />
+                </div>
+              )}
+              <div className="flex-1 min-w-0 p-3 flex flex-col justify-between gap-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-[15px] font-semibold text-on-surface leading-snug group-hover/rss:text-primary transition-colors line-clamp-2">
+                    {cleanTitle}
+                  </h3>
+                  {(effectiveNewPrice || deal.discount) && (
+                    <div className="flex items-baseline gap-1.5 whitespace-nowrap shrink-0">
+                      <span className="text-[14px] font-bold text-primary">
+                        {effectiveNewPrice || deal.discount}
+                      </span>
+                      {deal.oldPrice && effectiveNewPrice && (
+                        <span className="text-[12px] line-through text-outline">
+                          {deal.oldPrice}
+                        </span>
+                      )}
+                    </div>
                   )}
-                </button>
-                {isCopied && (
-                  <span className="text-[10px] font-bold text-secondary">Kopirano!</span>
+                </div>
+                {cleanDescription && (
+                  <p className="text-[13px] text-on-surface-variant line-clamp-2 leading-snug">
+                    {cleanDescription}
+                  </p>
                 )}
+                <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary mt-0.5">
+                  {externalTargetUrl ? (
+                    <>
+                      <span>Preberi na viru</span>
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <span>{deal.dealType === 'flyer' ? 'Prelistaj letak' : 'Uveljavi popust'}</span>
+                  )}
+                </span>
               </div>
-            ) : null}
+            </a>
+          )}
+
+          <div className="flex items-center gap-3 pt-0.5 flex-wrap">
+            <ShareMenu
+              id={deal.id}
+              type="deal"
+              title={cleanTitle}
+              description={cleanDescription}
+              url={externalTargetUrl || `${window.location.origin}${dealUrl}`}
+              imageUrl={dealImg}
+              category={displayCategory}
+              author={deal.partner}
+              discount={deal.discount}
+              price={effectiveNewPrice || deal.discount || deal.oldPrice}
+              location={displayLocation}
+              showCount={true}
+              buttonClassName="px-2 py-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[12px]"
+            />
+            {deal.code && deal.code.trim() && (
+              <button
+                type="button"
+                onClick={() => onCopyCode(deal.code!.trim(), deal.id)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-outline-variant/80 text-[12px] text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors cursor-pointer"
+                title="Kopiraj promocijsko kodo"
+              >
+                <span className="font-mono font-semibold text-primary">{deal.code.trim()}</span>
+                {isCopied ? <Check className="w-3 h-3 text-secondary" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
+                {isCopied && <span className="text-[11px] font-medium text-secondary">Kopirano</span>}
+              </button>
+            )}
+            {parseTags((deal as any).tags).slice(0, 4).map((tag, tagIdx) => (
+              <a
+                key={`${tag}-${tagIdx}`}
+                href={buildTagUrl(tag)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (onTagClick) {
+                    onTagClick(tag);
+                  } else {
+                    navigateApp(buildTagUrl(tag));
+                  }
+                }}
+                className="text-[12px] text-primary hover:underline whitespace-nowrap cursor-pointer"
+                title={`Prikaži vse objave z oznako #${tag}`}
+              >
+                #{tag}
+              </a>
+            ))}
           </div>
         </div>
       </article>

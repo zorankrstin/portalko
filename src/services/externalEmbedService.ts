@@ -20,6 +20,7 @@ export interface ExternalEmbedMetadata {
   fetchedAt: string;
   partial?: boolean;
   warning?: string;
+  fallbackReason?: "cloudflare" | "bot_protection" | "timeout" | "unreachable" | "http_error" | "rate_limited";
 }
 
 export function normalizeExternalUrl(raw: string): string {
@@ -417,8 +418,15 @@ async function fetchViaClientMicrolinkFallback(parsed: URL): Promise<ExternalEmb
     if (
       /just a moment\.\.\./i.test(challengeCheck) ||
       /attention required!\s*\|\s*cloudflare/i.test(challengeCheck) ||
+      /radware bot manager/i.test(challengeCheck) ||
+      /bot manager captcha/i.test(challengeCheck) ||
+      /shieldsquare/i.test(challengeCheck) ||
+      /datadome/i.test(challengeCheck) ||
+      /pardon our interruption/i.test(challengeCheck) ||
+      /access denied/i.test(challengeCheck) ||
       /sorry,\s*you have been blocked/i.test(challengeCheck) ||
-      /checking your browser before accessing/i.test(challengeCheck)
+      /checking your browser before accessing/i.test(challengeCheck) ||
+      /please verify you are a human/i.test(challengeCheck)
     ) {
       return null;
     }
@@ -472,28 +480,65 @@ const CLIENT_KNOWN_PORTAL_BRANDS: Record<string, string> = {
   "nepremicnine.net": "Nepremičnine.net",
   "bolha.com": "Bolha.com",
   "avto.net": "Avto.net",
+  "oglasi.svet24.si": "Oglasi Svet24",
+  "svet24.si": "Svet24",
+  "oglasi.si": "Oglasi.si",
+  "doberavto.si": "DoberAvto.si",
+  "avtoglasi.si": "Avtoglasi.si",
   "mojedelo.com": "MojeDelo.com",
   "salomon.si": "Salomon.si",
   "mimovrste.com": "Mimovrste.com",
   "bigbang.si": "Big Bang",
+  "ceneje.si": "Ceneje.si",
+  "eventim.si": "Eventim.si",
+  "mojekarte.si": "MojeKarte.si",
   "ekosklad.si": "Eko sklad",
   "njuskalo.hr": "Njuškalo.hr",
   "willhaben.at": "Willhaben.at",
 };
 
+const CLIENT_BOILERPLATE_SEGMENTS = new Set([
+  "oglas", "oglasi", "ad", "ads", "item", "items", "izdelek", "izdelki",
+  "product", "products", "detail", "details", "podrobnosti", "view", "show",
+  "listing", "category", "kategorija", "search", "iskanje", "prodaja",
+  "oddaja", "nakup", "ponudba", "akcija", "akcije", "ostalo", "razno",
+  "html", "php", "aspx", "index",
+]);
+
+const CLIENT_LOWERCASE_SL_WORDS = new Set([
+  "in", "v", "na", "z", "s", "za", "po", "pri", "od", "do", "iz", "ob", "ali", "ter", "pa", "ki", "je",
+]);
+
+function isClientAdIdSegment(rawSegment: string): boolean {
+  const seg = rawSegment.trim();
+  if (!seg) return true;
+  if (/^\d+$/.test(seg)) return true;
+  if (/^\d+\.[a-z0-9]{3,12}$/i.test(seg)) return true;
+  if (/^(?:oglas|ad|id)[-_]?\d+$/i.test(seg)) return true;
+  if (!seg.includes("-") && !seg.includes("_") && /^[a-z0-9]{5,16}$/i.test(seg) && /\d/.test(seg) && /[a-z]/i.test(seg) && seg === seg.toUpperCase()) {
+    return true;
+  }
+  return false;
+}
+
 function buildClientProtectedUrlFallbackMetadata(parsed: URL, reason?: string): ExternalEmbedMetadata {
   const canonicalDomain = parsed.hostname.replace(/^www\./i, "").toLowerCase();
   const siteName = CLIENT_KNOWN_PORTAL_BRANDS[canonicalDomain] || canonicalDomain;
-  const segments = parsed.pathname
+  const rawSegments = parsed.pathname
     .split("/")
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const readableParts = segments
+  const nonIdSegments = rawSegments.filter((seg) => !isClientAdIdSegment(seg));
+  const meaningfulSegments = nonIdSegments.filter(
+    (seg) => !CLIENT_BOILERPLATE_SEGMENTS.has(seg.toLowerCase().replace(/\.(html?|php|aspx?|jsp)$/i, ""))
+  );
+
+  const readableParts = meaningfulSegments
     .map((seg) => {
       try {
         const cleaned = decodeURIComponent(seg)
-          .replace(/\.[a-z0-9]{2,5}$/i, "")
+          .replace(/\.(html?|php|aspx?|jsp)$/i, "")
           .replace(/[_-]+\d{4,}$/, "")
           .replace(/^oglasi[-_]/i, "")
           .replace(/[-_]+/g, " ")
@@ -502,21 +547,32 @@ function buildClientProtectedUrlFallbackMetadata(parsed: URL, reason?: string): 
         if (!cleaned || /^\d+$/.test(cleaned)) return "";
         return cleaned
           .split(" ")
-          .map((w) => (w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1) : ""))
+          .map((w, idx) => {
+            const lower = w.toLowerCase();
+            if (idx > 0 && CLIENT_LOWERCASE_SL_WORDS.has(lower)) return lower;
+            return w.length > 0 ? w.charAt(0).toUpperCase() + w.slice(1) : "";
+          })
           .join(" ");
       } catch {
         return "";
       }
     })
-    .filter((s) => s.length >= 2 && !/^(html|php|aspx|index)$/i.test(s));
+    .filter((s) => s.length >= 2);
 
-  const title = readableParts.length > 0 ? readableParts.join(" · ") : `Oglas na ${siteName}`;
+  const title = readableParts.length > 0 ? readableParts[readableParts.length - 1] : `Oglas na ${siteName}`;
 
   const tagSet = new Set<string>();
-  for (const part of readableParts) {
+  for (const part of [...readableParts].reverse()) {
     for (const token of part.split(/\s+/)) {
       const cleanToken = token.toLowerCase().replace(/[^a-zčšž0-9]/gi, "");
-      if (cleanToken.length >= 3 && cleanToken.length <= 24 && !/^\d+$/.test(cleanToken) && tagSet.size < 5) {
+      if (
+        cleanToken.length >= 3 &&
+        cleanToken.length <= 24 &&
+        !/^\d+$/.test(cleanToken) &&
+        !CLIENT_LOWERCASE_SL_WORDS.has(cleanToken) &&
+        !CLIENT_BOILERPLATE_SEGMENTS.has(cleanToken) &&
+        tagSet.size < 6
+      ) {
         tagSet.add(cleanToken);
       }
     }
@@ -534,9 +590,10 @@ function buildClientProtectedUrlFallbackMetadata(parsed: URL, reason?: string): 
     tags: tagSet.size > 0 ? Array.from(tagSet) : undefined,
     fetchedAt: new Date().toISOString(),
     partial: true,
+    fallbackReason: "unreachable",
     warning:
       reason ||
-      `Stran ${canonicalDomain} uporablja zaščito Cloudflare, zato slik in celotnega opisa ni mogoče samodejno prebrati. Povezava in osnovni podatki so kljub temu priloženi – pred objavo po potrebi dopolnite opis, ceno in fotografijo ročno.`,
+      `Strežnik ${canonicalDomain} ne odgovarja na samodejne poizvedbe (zaščita ali geografska blokada), zato fotografije in celotnega opisa ni bilo mogoče prebrati. Naslov in povezava sta pripravljena iz URL-ja – pred objavo dopolnite opis, ceno in fotografijo.`,
   };
 }
 
