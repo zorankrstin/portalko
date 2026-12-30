@@ -55,12 +55,13 @@ import { CategorySection, SLOVENIA_REGIONS, getAllSloveniaCities, getTertiaryCat
 import { estimatePayloadUtf8Bytes, formatBytesSlovenian } from '../utils/imageUtils';
 import { isDummyAvatar } from '../utils/avatarUtils';
 import { getTodayYmd } from '../utils/eventFilterUtils';
-import { EventScheduleSlot } from '../types';
+import { EventScheduleSlot, PostEntryType } from '../types';
 import { parseSocialEmbed } from '../utils/embedUtils';
 import { canUserPostContentType, canUserPostBlogOrDeals, ROLES_BLOG_AND_DEALS, ROLES_CLASSIFIEDS } from '../utils/permissionUtils';
 import { isUserVerified } from '../utils/userVerificationUtils';
 import { ExternalEmbedFetcherBox } from './common/ExternalEmbedFetcherBox';
 import { UserAvatar } from './common/UserAvatar';
+import { POST_ENTRY_TYPES, detectPostEntryType } from '../utils/postModeUtils';
 import {
   extractDomainFromUrl,
   fetchExternalEmbedUrl,
@@ -110,14 +111,25 @@ interface ComposeModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialType?: PostType;
+  initialMode?: PostEntryType;
+  initialInputValue?: string;
   onPostCreated?: () => void;
 }
 
-export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCreated }: ComposeModalProps) {
+export function ComposeModal({
+  isOpen,
+  onClose,
+  initialType = 'post',
+  initialMode,
+  initialInputValue = '',
+  onPostCreated,
+}: ComposeModalProps) {
   const { currentUser } = useAuth();
   const editorRef = useRef<any>(null);
   const objectUrlsRef = useRef<Set<string>>(new Set());
   const [postType, setPostType] = useState<PostType>(initialType);
+  const [postEntryType, setPostEntryType] = useState<PostEntryType>(initialMode || 'original');
+  const [useRichEditor, setUseRichEditor] = useState(false);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [content, setContent] = useState('');
@@ -150,7 +162,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
   const [uploadProgressState, setUploadProgressState] = useState<UploadProgressState | null>(null);
   const [embedCode, setEmbedCode] = useState('');
   const [embedOrientation, setEmbedOrientation] = useState<'auto' | 'vertical' | 'horizontal'>('auto');
-  const [showEmbedLivePreview, setShowEmbedLivePreview] = useState(false);
+  const [showEmbedLivePreview, setShowEmbedLivePreview] = useState(true);
   const [isExternalEmbed, setIsExternalEmbed] = useState(false);
   const [externalUrl, setExternalUrl] = useState('');
   const [sourceName, setSourceName] = useState('');
@@ -378,9 +390,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
       setUrlImageInput('');
       setUploadProgressMsg('');
       setUploadProgressState(null);
-      setEmbedCode('');
       setIsExternalEmbed(false);
-      setExternalUrl('');
       setSourceName('');
       setSourceDomain('');
       setSourceFavicon('');
@@ -392,10 +402,31 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
       setIsSubmitting(false);
       setSubmittingMode(null);
       setSavedDraftId(null);
+
+      const trimmedInitial = (initialInputValue || '').trim();
+      const resolvedMode: PostEntryType =
+        initialMode || (trimmedInitial ? detectPostEntryType(trimmedInitial) : 'original');
+      setPostEntryType(resolvedMode);
+      setUseRichEditor(false);
+      setShowEmbedLivePreview(true);
+
+      if (resolvedMode === 'url' && trimmedInitial) {
+        setExternalUrl(trimmedInitial);
+        setEmbedCode('');
+      } else if (resolvedMode === 'embed' && trimmedInitial) {
+        setEmbedCode(trimmedInitial);
+        setExternalUrl('');
+      } else {
+        setEmbedCode('');
+        setExternalUrl('');
+        if (trimmedInitial) {
+          setContent(trimmedInitial);
+        }
+      }
     } else {
       revokeAllObjectUrls();
     }
-  }, [isOpen, initialType]);
+  }, [isOpen, initialType, initialMode, initialInputValue]);
 
   const handleExternalEmbedFetched = (meta: ExternalEmbedMetadata) => {
     setIsExternalEmbed(true);
@@ -759,21 +790,37 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
 
     const isDraftSave = targetStatus === 'osnutek' && postType === 'post';
 
+    const autoDerivedTitle =
+      title.trim() ||
+      (postEntryType === 'url' ? (sourceName || sourceDomain || '') : '') ||
+      (postEntryType === 'embed' ? (parsedEmbedPreview?.previewTitle || '') : '') ||
+      content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 72);
+
     if (isDraftSave) {
-      if (!title.trim() && !content.trim()) {
-        setErrorMsg('Vnesite vsaj naslov ali nekaj vsebine za shranjevanje osnutka.');
+      if (!title.trim() && !content.trim() && !externalUrl.trim() && !embedCode.trim()) {
+        setErrorMsg('Vnesite vsaj naslov, povezavo ali nekaj vsebine za shranjevanje osnutka.');
         return;
       }
     } else {
-      if (!title.trim()) {
-        setErrorMsg('Prosimo, vnesite naslov objave.');
+      if (postEntryType === 'url' && !externalUrl.trim()) {
+        setErrorMsg('Prilepite spletno povezavo (URL) in kliknite »Pridobi«.');
         return;
       }
-      if (!content.trim() && postType === 'post') {
+      if (postEntryType === 'embed' && !embedCode.trim()) {
+        setErrorMsg('Prilepite povezavo do objave/videa ali iframe kodo za vdelavo.');
+        return;
+      }
+      if (!autoDerivedTitle) {
+        setErrorMsg('Prosimo, vnesite naslov objave ali kratko besedilo.');
+        return;
+      }
+      if (postEntryType === 'original' && !content.trim() && postType === 'post') {
         setErrorMsg('Prosimo, vnesite vsebino objave.');
         return;
       }
     }
+
+    const effectiveTitle = title.trim() || autoDerivedTitle || (isDraftSave ? 'Neimenovan osnutek' : 'Nova objava');
 
     setIsSubmitting(true);
     setSubmittingMode(isDraftSave ? 'osnutek' : 'published');
@@ -1040,7 +1087,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
       const finalAttachments = uploadedAttachments.length > 0 ? uploadedAttachments : undefined;
 
       if (postType === 'post' || postType === 'deal') {
-        const cleanPostTitle = title.replace(/^\[Ugodnost\]\s*/i, '').trim() || (isDraftSave ? 'Neimenovan osnutek' : '');
+        const cleanPostTitle = effectiveTitle.replace(/^\[Ugodnost\]\s*/i, '').trim() || (isDraftSave ? 'Neimenovan osnutek' : '');
         if (isDraftSave && !title.trim()) {
           setTitle(cleanPostTitle);
         }
@@ -1048,6 +1095,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           title: cleanPostTitle,
           subtitle: subtitle.trim() || undefined,
           content: cleanContent || cleanPostTitle,
+          postEntryType,
           category: postType === 'deal' ? 'deal' : categorySlug,
           categoryName: postType === 'deal' 
             ? (categoryName && categoryName !== 'Ugodnosti' && categoryName !== 'Ugodnost' && categoryName !== 'Splošno' ? categoryName : (subcategoryName || '')) 
@@ -1131,9 +1179,10 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
         console.groupEnd();
       } else if (postType === 'ad') {
         await createAdInFirestore({
-          title: title.trim(),
+          title: effectiveTitle,
           subtitle: subtitle.trim() || undefined,
-          description: cleanContent || title.trim(),
+          description: cleanContent || effectiveTitle,
+          postEntryType,
           category: categorySlug,
           categoryName,
           subcategory: subcategorySlug || undefined,
@@ -1201,9 +1250,10 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
         const effectiveLocation = finalLocation || slotLocation || 'Slovenija';
 
         await createEventInFirestore({
-          title: title.trim(),
+          title: effectiveTitle,
           subtitle: subtitle.trim() || undefined,
-          description: cleanContent || title.trim(),
+          description: cleanContent || effectiveTitle,
+          postEntryType,
           location: effectiveLocation,
           region: regionName,
           eventDate: primaryDate,
@@ -1304,13 +1354,12 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
       onClick={onClose}
     >
       <div 
-        className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full shadow-2xl p-space-lg flex flex-col gap-space-md max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-2xl max-w-2xl w-full border border-outline-variant shadow-xl p-5 sm:p-6 flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
-          <h2 id="compose-modal-title" className="font-headline-sm text-lg font-bold text-on-surface flex items-center gap-2">
-            <span>Nova objava</span>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-primary/10 text-primary">Kategorizirano</span>
+        <div className="flex items-center justify-between border-b border-outline-variant/70 pb-3">
+          <h2 id="compose-modal-title" className="text-[18px] font-bold text-on-surface tracking-tight">
+            Nova objava
           </h2>
           <button 
             type="button"
@@ -1427,35 +1476,67 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
             </div>
           </div>
 
-          {/* Section / Post Type selector */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="compose-post-type" className="font-label-caps text-xs text-outline uppercase tracking-wider">Vrsta objave</label>
-              {!canPostCurrentType && !isGuestOrUnauth && (
-                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" aria-hidden="true" /> Zahteva status Preverjen uporabnik
-                </span>
-              )}
+          {/* Section / Post Type selector + 3-mode entry switcher */}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="compose-post-type" className="text-[11px] font-semibold text-outline uppercase tracking-wider">Kategorija objave</label>
+                {!canPostCurrentType && !isGuestOrUnauth && (
+                  <span className="text-[11px] font-semibold text-amber-700 flex items-center gap-1">
+                    <Lock className="w-3 h-3" aria-hidden="true" /> Zahteva status Preverjen uporabnik
+                  </span>
+                )}
+              </div>
+              <select 
+                id="compose-post-type"
+                value={postType}
+                onChange={(e) => setPostType(e.target.value as PostType)}
+                className="bg-surface-container-low text-on-surface text-sm font-medium px-3.5 py-2.5 rounded-xl border border-outline-variant focus:outline-none focus:border-primary cursor-pointer"
+              >
+                <option value="ad">Mali oglas — vsi registrirani člani</option>
+                <option value="event">Dogodek — vsi registrirani člani</option>
+                <option value="post" disabled={!isGuestOrUnauth && !canUserPostContentType(effectiveAuthorRole, 'post', currentUser)}>
+                  Blog / Članek {!canUserPostContentType(effectiveAuthorRole, 'post', currentUser) && !isGuestOrUnauth ? '(Preverjeni & Skrbniki)' : '— Preverjeni & Skrbniki'}
+                </option>
+                <option value="deal" disabled={!isGuestOrUnauth && !canUserPostContentType(effectiveAuthorRole, 'deal', currentUser)}>
+                  Akcija / Ugodnost {!canUserPostContentType(effectiveAuthorRole, 'deal', currentUser) && !isGuestOrUnauth ? '(Preverjeni & Skrbniki)' : '— Preverjeni & Skrbniki'}
+                </option>
+              </select>
             </div>
-            <select 
-              id="compose-post-type"
-              value={postType}
-              onChange={(e) => setPostType(e.target.value as PostType)}
-              className="bg-surface-container-low text-on-surface font-label-md text-sm px-3 py-2.5 rounded-lg border border-transparent focus:outline-none focus:border-primary cursor-pointer"
-            >
-              <option value="ad">🛍️ Mali oglas (Mali oglasi) — Vsi člani</option>
-              <option value="event">📅 Dogodek (Dogodki & Prireditve) — Vsi člani</option>
-              <option value="post" disabled={!canUserPostContentType(userRole, 'post')}>
-                📝 Blog / Članek {!canUserPostContentType(userRole, 'post') ? '🔒 (Preverjeni & Skrbniki)' : '— Preverjeni & Skrbniki'}
-              </option>
-              <option value="deal" disabled={!canUserPostContentType(userRole, 'deal')}>
-                🏷️ Ugodnost / Popust {!canUserPostContentType(userRole, 'deal') ? '🔒 (Preverjeni & Skrbniki)' : '— Preverjeni & Skrbniki'}
-              </option>
-            </select>
+
+            {/* 3-Mode Post Entry Switcher */}
+            <div role="tablist" aria-label="Način vnosa objave" className="grid grid-cols-3 gap-1 p-1 rounded-full bg-surface-container border border-outline-variant/60">
+              {POST_ENTRY_TYPES.map((mode) => {
+                const isActive = postEntryType === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setPostEntryType(mode.id);
+                      setErrorMsg('');
+                    }}
+                    className={`px-2.5 py-2 rounded-full text-[12px] sm:text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap truncate ${
+                      isActive
+                        ? 'bg-white text-on-surface shadow-xs'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {mode.shortLabel === 'Original'
+                      ? 'Originalna'
+                      : mode.shortLabel === 'Povezava'
+                      ? 'URL povezava'
+                      : 'Embed (Social)'}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Fetch external post/embed box for Mali oglasi & Akcije */}
-          {(postType === 'ad' || postType === 'deal') && (
+          {/* URL Shared Post Box (available in all 4 categories when in URL mode) */}
+          {postEntryType === 'url' && (
             <ExternalEmbedFetcherBox
               modeLabel={postType}
               externalUrl={externalUrl}
@@ -1463,9 +1544,64 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               sourceDomain={sourceDomain}
               sourceFavicon={sourceFavicon}
               isExternalEmbed={isExternalEmbed}
+              autoFetchInitialUrl={Boolean(initialInputValue && postEntryType === 'url')}
               onFetched={handleExternalEmbedFetched}
               onClearExternal={handleClearExternalEmbed}
             />
+          )}
+
+          {/* Social Embed Fast Entry (placed at top when in Embed mode) */}
+          {postEntryType === 'embed' && (
+            <div className="p-3.5 rounded-2xl bg-surface-container-low/70 border border-outline-variant flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label htmlFor="compose-embed-top" className="text-[13px] font-bold text-on-surface flex items-center gap-1.5">
+                  <Share2 className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <span>Prilepite povezavo ali iframe kodo</span>
+                </label>
+                <span className="text-[11px] text-outline">YouTube · X · Instagram · TikTok · Facebook</span>
+              </div>
+              <textarea
+                id="compose-embed-top"
+                value={embedCode}
+                onChange={(e) => setEmbedCode(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=... ali https://x.com/... ali <iframe>…"
+                className="w-full bg-white px-3.5 py-2.5 rounded-xl font-mono text-[12px] text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/25 border border-outline-variant focus:border-primary"
+                rows={2}
+              />
+              {parsedEmbedPreview && (
+                <div className="rounded-xl bg-white border border-outline-variant p-2.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <span className="font-semibold text-primary">
+                      Zaznano: {parsedEmbedPreview.platformName}
+                    </span>
+                    <div className="inline-flex rounded-full p-0.5 bg-surface-container border border-outline-variant/60 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setEmbedOrientation('vertical')}
+                        className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer ${
+                          parsedEmbedPreview.isVertical ? 'bg-white text-on-surface shadow-xs' : 'text-on-surface-variant'
+                        }`}
+                      >
+                        9:16
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmbedOrientation('horizontal')}
+                        className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer ${
+                          !parsedEmbedPreview.isVertical ? 'bg-white text-on-surface shadow-xs' : 'text-on-surface-variant'
+                        }`}
+                      >
+                        16:9
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    className="max-h-72 overflow-y-auto no-scrollbar rounded-lg"
+                    dangerouslySetInnerHTML={{ __html: parsedEmbedPreview.embedHtml }}
+                  />
+                </div>
+              )}
+            </div>
           )}
 
           {/* Title input */}
@@ -1475,8 +1611,14 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               aria-label="Naslov objave"
               value={title}
               onChange={e => setTitle(e.target.value)}
-              placeholder="Naslov objave..."
-              className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl font-headline-sm text-base text-on-surface placeholder:text-outline focus:outline-none focus:border-primary border border-transparent transition-colors" 
+              placeholder={
+                postEntryType === 'url'
+                  ? 'Naslov (samodejno iz povezave ali uredite)...'
+                  : postEntryType === 'embed'
+                  ? 'Naslov objave (izbirno pri embed objavi)...'
+                  : 'Naslov objave...'
+              }
+              className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl font-headline-sm text-base text-on-surface placeholder:text-outline focus:outline-none focus:bg-white focus:border-primary border border-outline-variant/80 transition-colors" 
             />
           </div>
 
@@ -2186,13 +2328,54 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
           )}
 
           <div className="flex flex-col gap-1.5">
-            <RichTextEditor
-              ref={editorRef}
-              placeholder="Podrobnejši opis objave..."
-              onChange={setContent}
-              uploadFolder={postType === 'ad' ? 'ads/inline' : postType === 'event' ? 'events/inline' : 'posts/inline'}
-              authorId={authorId}
-            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-on-surface-variant">
+                {postEntryType === 'original' ? 'Besedilo objave' : 'Vaš komentar ali opis (izbirno)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setUseRichEditor((prev) => !prev)}
+                className="text-[11px] font-semibold text-primary hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {useRichEditor ? 'Enostaven vnos' : 'Napredni urejevalnik'}
+              </button>
+            </div>
+            {useRichEditor ? (
+              <RichTextEditor
+                ref={editorRef}
+                placeholder="Podrobnejši opis objave..."
+                onChange={setContent}
+                uploadFolder={postType === 'ad' ? 'ads/inline' : postType === 'event' ? 'events/inline' : 'posts/inline'}
+                authorId={authorId}
+              />
+            ) : (
+              <textarea
+                value={content.replace(/<[^>]+>/g, '')}
+                onChange={(e) => setContent(e.target.value)}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text').trim();
+                  if (postEntryType === 'original' && !content.trim()) {
+                    const detected = detectPostEntryType(pasted);
+                    if (detected === 'embed') {
+                      e.preventDefault();
+                      setEmbedCode(pasted);
+                      setPostEntryType('embed');
+                    } else if (detected === 'url') {
+                      e.preventDefault();
+                      setExternalUrl(pasted);
+                      setPostEntryType('url');
+                    }
+                  }
+                }}
+                rows={postEntryType === 'original' ? 4 : 2}
+                placeholder={
+                  postEntryType === 'original'
+                    ? 'Napišite svojo objavo… (če prilepite URL ali social povezavo, se način samodejno preklopi)'
+                    : 'Dodajte svoj kratek komentar ali priporočilo…'
+                }
+                className="w-full bg-surface-container-low px-4 py-3 rounded-xl text-[15px] leading-relaxed text-on-surface placeholder:text-outline focus:outline-none focus:bg-white focus:border-primary border border-outline-variant/80 transition-colors resize-y"
+              />
+            )}
           </div>
 
           <div className="flex flex-col gap-2 p-3.5 rounded-xl bg-surface-container-low/60 border border-surface-container">
@@ -2521,6 +2704,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
             )}
           </div>
 
+          {postEntryType !== 'embed' && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="compose-embed-code" className="text-xs font-semibold text-outline flex items-center justify-between">
               <span className="flex items-center gap-1.5">
@@ -2617,6 +2801,7 @@ export function ComposeModal({ isOpen, onClose, initialType = 'post', onPostCrea
               </div>
             )}
           </div>
+          )}
 
           {/* Sticky real-time Firebase Storage progress indicator above submit actions */}
           {uploadProgressState && (

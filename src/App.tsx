@@ -963,13 +963,13 @@ export default function App() {
         </div>
       )}
       
-      <div className="flex-1 max-w-7xl 2xl:max-w-[1400px] w-full mx-auto px-4 lg:px-6 xl:px-margin-desktop py-space-md" id="main-content-container">
+      <div className="flex-1 max-w-[1340px] w-full mx-auto px-0 sm:px-3 lg:px-5" id="main-content-container">
         <div 
           className={`grid grid-cols-1 ${
             currentView === 'admin' 
-              ? 'lg:grid-cols-[176px_minmax(0,1fr)] xl:grid-cols-[188px_minmax(0,1fr)]' 
-              : 'lg:grid-cols-[176px_minmax(0,1fr)_336px] xl:grid-cols-[188px_minmax(0,1fr)_340px]'
-          } gap-space-lg items-start`}
+              ? 'lg:grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)] lg:gap-6' 
+              : 'lg:grid-cols-[208px_minmax(0,1fr)_316px] xl:grid-cols-[224px_minmax(0,1fr)_336px] lg:gap-5 xl:gap-6'
+          } items-start`}
         >
           <LeftSidebar currentView={activeNavView} onViewChange={handleViewChange} />
 
@@ -978,29 +978,37 @@ export default function App() {
             id="main-content-area"
             aria-label="Glavna vsebina"
             tabIndex={-1}
-            className="flex flex-col gap-space-md min-w-0 w-full focus:outline-none"
+            className={`flex flex-col min-w-0 w-full focus:outline-none ${
+              currentView === 'admin'
+                ? 'gap-4 py-4 px-3 sm:px-0'
+                : 'lg:border-x lg:border-outline-variant/80 min-h-[calc(100vh-4rem)] bg-white'
+            }`}
           >
-            <Breadcrumbs 
-              currentView={currentView}
-              previousView={previousView}
-              selectedPostTarget={selectedPostTarget}
-              postTitle={postDetailTitle}
-              categoryName={postDetailMeta.categoryName}
-              subcategoryName={postDetailMeta.subcategoryName}
-              postUrl={postDetailMeta.cleanUrl}
-              selectedAuthorProfile={selectedAuthorProfile}
-              selectedTag={selectedTag}
-              selectedNewsSourceSlug={selectedNewsSourceSlug}
-              searchQuery={searchQuery}
-              onViewChange={handleViewChange}
-              onHomeClick={handleHomeClick}
-              onBack={handleBreadcrumbsBack}
-              onClearSearch={() => handleSearchChange('')}
-            />
+            <div className={currentView === 'admin' ? '' : 'px-3 sm:px-4 pt-3 empty:hidden'}>
+              <Breadcrumbs 
+                currentView={currentView}
+                previousView={previousView}
+                selectedPostTarget={selectedPostTarget}
+                postTitle={postDetailTitle}
+                categoryName={postDetailMeta.categoryName}
+                subcategoryName={postDetailMeta.subcategoryName}
+                postUrl={postDetailMeta.cleanUrl}
+                selectedAuthorProfile={selectedAuthorProfile}
+                selectedTag={selectedTag}
+                selectedNewsSourceSlug={selectedNewsSourceSlug}
+                searchQuery={searchQuery}
+                onViewChange={handleViewChange}
+                onHomeClick={handleHomeClick}
+                onBack={handleBreadcrumbsBack}
+                onClearSearch={() => handleSearchChange('')}
+              />
+            </div>
 
             {/* Promocijska pasica v glavnem vsebniku */}
             {currentView !== 'admin' && (
-              <PromotionBannerZone position="main_container" />
+              <div className="px-3 sm:px-4 empty:hidden">
+                <PromotionBannerZone position="main_container" />
+              </div>
             )}
 
             {currentView === 'main' && (
@@ -1217,8 +1225,8 @@ export default function App() {
         </div>
       </div>
 
-      <footer aria-label="Noga strani" className="w-full border-t border-surface-container/60 bg-surface-container-lowest/80 mt-6">
-        <div className="max-w-7xl 2xl:max-w-[1400px] w-full mx-auto px-4 lg:px-6 xl:px-margin-desktop py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer aria-label="Noga strani" className="w-full border-t border-outline-variant/80 bg-white mt-0">
+        <div className="max-w-[1340px] w-full mx-auto px-4 lg:px-5 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col items-center sm:items-start gap-1.5 text-center sm:text-left">
             <div className="text-outline font-label-md text-xs flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
               <a className="hover:text-primary transition-colors" href="/pogoji-uporabe">Pogoji uporabe</a>

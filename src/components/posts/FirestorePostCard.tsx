@@ -9,6 +9,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { AdPost } from "./AdPost";
 import { DealPost } from "./DealPost";
 import { EventPost } from "./EventPost";
+import { PostModeMedia } from "./PostModeMedia";
 import type { EditablePostItem } from "./EditPostModal";
 
 const EditPostModal = lazy(() => import("./EditPostModal").then(m => ({ default: m.EditPostModal })));
@@ -477,11 +478,11 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
   const attachmentsCount = Array.isArray(post.attachments) ? post.attachments.length : 0;
 
   return (
-    <article className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 shadow-sm border transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg flex flex-col gap-3.5 relative overflow-hidden group/article ${
-      isActivelyPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-primary/25'
+    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col gap-2.5 relative group/article ${
+      isActivelyPromoted ? 'bg-amber-50/40' : 'bg-white'
     }`}>
       {post.status === 'osnutek' && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2 font-semibold">
+        <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-1.5 text-xs text-amber-800 flex items-center gap-2 font-semibold">
           <span>Osnutek – ta objava še ni javno objavljena</span>
         </div>
       )}
@@ -543,17 +544,17 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
                 {roleLabels[post.authorRole] || 'Član'}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline mt-0.5">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-on-surface-variant mt-0.5">
               <span>{formatSlovenianDate(post.createdAt) || 'Nedavno'}</span>
               {(post.categoryName || post.category) && (
                 <>
-                  <span>•</span>
-                  <span className="text-primary font-semibold">{post.categoryName || post.category}</span>
+                  <span className="text-outline-variant" aria-hidden="true">·</span>
+                  <span className="text-primary font-medium">{post.categoryName || post.category}</span>
                 </>
               )}
               {post.location && post.location !== 'Slovenija' && (
                 <>
-                  <span>•</span>
+                  <span className="text-outline-variant" aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-0.5">
                     <MapPin className="w-3 h-3" />
                     {post.location}
@@ -562,7 +563,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
               )}
               {(post.isExternalEmbed || post.externalUrl || sourceEmbedUrl) && (
                 <>
-                  <span>•</span>
+                  <span className="text-outline-variant" aria-hidden="true">·</span>
                   <EmbedSourceBadge
                     externalUrl={sourceEmbedUrl || post.externalUrl}
                     sourceName={post.sourceName || resolvedEmbedMeta?.siteName}
@@ -582,10 +583,6 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
               <PromotedBadge type={badgeType} size="sm" />
             </div>
           )}
-          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-fixed/70 text-on-primary-fixed text-[11px] font-bold tracking-wide">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Blog</span>
-          </span>
           {canEdit && (
             <div className="flex items-center gap-1 mr-0.5">
               <button
@@ -640,75 +637,47 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 pt-0.5">
+      <div className="flex flex-col gap-1.5">
         <a
           href={postUrl}
           onClick={handleOpenDetail}
           className="block group/title cursor-pointer"
-          title="Odpri samostojno stran članka"
+          title="Odpri samostojno stran objave"
         >
-          <h2 className="font-headline-md text-[21px] sm:text-[24px] text-on-surface font-extrabold leading-[1.26] tracking-[-0.018em] group-hover/title:text-primary transition-colors">
+          <h2 className="text-[17px] sm:text-[18px] text-on-surface font-semibold leading-snug tracking-[-0.012em] group-hover/title:text-primary transition-colors">
             {post.title}
           </h2>
           {post.subtitle && post.subtitle.trim() && (
-            <p className="text-sm sm:text-[15px] font-semibold text-primary/85 leading-snug mt-1.5">
+            <p className="text-[14px] font-medium text-on-surface-variant leading-snug mt-0.5">
               {post.subtitle.trim()}
             </p>
           )}
         </a>
         {plainSnippet && (
-          <p className="font-body-md text-[14.5px] sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.62]">
+          <p className="text-[14px] text-on-surface-variant line-clamp-3 leading-relaxed">
             {plainSnippet}
           </p>
         )}
       </div>
 
       {(imgSrc || post.isExternalEmbed || post.externalUrl || post.embedCode) && (
-        <a
-          href={postUrl}
-          onClick={handleOpenDetail}
-          className="relative rounded-xl overflow-hidden aspect-[16/9] max-h-80 w-full bg-surface-container block cursor-pointer group/img ring-1 ring-black/5"
-          title="Odpri samostojno stran članka"
-        >
-          <ResilientEmbedImage
-            alt={post.title}
-            className="w-full h-full object-cover group-hover/img:scale-[1.03] transition-transform duration-500"
-            src={imgSrc}
-            fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
-            loading="lazy"
-            showLoadingShimmer={true}
-            isMetadataLoading={isExternalMetaLoading && !hasDbImage}
-            onAllImagesFailed={() => setHasImgError(true)}
-            placeholderProps={{
-              postType: 'blog',
-              title: post.title,
-              sourceDomain: post.sourceDomain || resolvedEmbedMeta?.domain,
-              sourceName: post.sourceName || resolvedEmbedMeta?.siteName,
-              sourceFavicon: post.sourceFavicon || resolvedEmbedMeta?.faviconUrl,
-              externalUrl: post.externalUrl || sourceEmbedUrl,
-              variant: 'card',
-            }}
-          />
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 via-black/15 to-transparent pointer-events-none" />
-          <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
-            <span className="bg-black/70 backdrop-blur-sm text-white px-2.5 py-1 rounded-lg font-label-md text-[11px] font-medium flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-secondary-fixed" />
-              <span>{readMinutes} min branja</span>
-            </span>
-            {galleryCount > 1 && (
-              <span className="bg-black/70 backdrop-blur-sm text-white px-2.5 py-1 rounded-lg font-label-md text-[11px] font-medium flex items-center gap-1">
-                <Camera className="w-3.5 h-3.5 text-primary-fixed" />
-                <span>{galleryCount} fotografij</span>
-              </span>
-            )}
-            {attachmentsCount > 0 && (
-              <span className="bg-black/70 backdrop-blur-sm text-white px-2.5 py-1 rounded-lg font-label-md text-[11px] font-medium flex items-center gap-1">
-                <Paperclip className="w-3.5 h-3.5 text-primary-fixed" />
-                <span>{attachmentsCount} {attachmentsCount === 1 ? 'priloga' : 'prilog'}</span>
-              </span>
-            )}
-          </div>
-        </a>
+        <PostModeMedia
+          entryType={post.postEntryType}
+          postType={post.category === 'deal' ? 'deal' : 'blog'}
+          title={post.title}
+          description={plainSnippet}
+          imageUrl={imgSrc}
+          fallbackImages={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
+          embedCode={post.embedCode}
+          embedOrientation={post.embedOrientation}
+          externalUrl={post.externalUrl || sourceEmbedUrl}
+          dealLink={post.dealLink}
+          sourceDomain={post.sourceDomain || resolvedEmbedMeta?.domain}
+          sourceName={post.sourceName || resolvedEmbedMeta?.siteName}
+          sourceFavicon={post.sourceFavicon || resolvedEmbedMeta?.faviconUrl}
+          isExternalEmbed={post.isExternalEmbed}
+          onImageClick={() => handleOpenDetail()}
+        />
       )}
 
       {normalizedTags.length > 0 && (

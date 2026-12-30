@@ -610,6 +610,7 @@ function createSharedSubscription<T>(
 export interface FirestorePost {
   id: string;
   type?: 'post' | 'blog' | 'deal' | 'news' | string;
+  postEntryType?: 'original' | 'url' | 'embed';
   title: string;
   subtitle?: string;
   content: string;
@@ -674,6 +675,7 @@ export interface FirestorePost {
 
 export interface FirestoreAd {
   id: string;
+  postEntryType?: 'original' | 'url' | 'embed';
   title: string;
   subtitle?: string;
   description: string;
@@ -725,6 +727,7 @@ export interface FirestoreAd {
 
 export interface FirestoreEvent {
   id: string;
+  postEntryType?: 'original' | 'url' | 'embed';
   title: string;
   subtitle?: string;
   description: string;

@@ -318,21 +318,21 @@ export const AdPost: React.FC<AdPostProps> = ({
   };
 
   return (
-    <article className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col sm:flex-row ${
-      isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/50 hover:border-surface-container-high'
+    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col sm:flex-row gap-3 ${
+      isPromoted ? 'bg-amber-50/40' : 'bg-white'
     }`}>
       {shouldShowMediaSlot && (
         <a 
           href={postUrl}
           onClick={handleOpenDetail}
-          className="sm:w-60 h-48 sm:h-auto bg-surface-container shrink-0 relative block cursor-pointer group overflow-hidden"
+          className="sm:w-52 h-44 sm:h-auto sm:max-h-44 rounded-xl border border-outline-variant/60 bg-surface-container-low shrink-0 relative block cursor-pointer group overflow-hidden"
           title="Odpri samostojno stran tega malega oglasa"
         >
           <ResilientEmbedImage
             src={imgSrc}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
             alt={title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-contain bg-surface-container-low"
             showLoadingShimmer={true}
             isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
             onAllImagesFailed={() => setHasError(true)}

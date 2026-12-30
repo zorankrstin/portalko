@@ -5,6 +5,7 @@ import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
 import { BookOpen, MoreHorizontal, Camera, Heart, MessageCircle, Eye, ArrowRight } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
+import { PostModeMedia } from "./PostModeMedia";
 import { PromotionBadgeType } from "../../types";
 import { getPlainTextSnippet } from "../../utils/textUtils";
 import { handleImageFallbackError, getActiveFallbackImage } from "../../services/portalSettingsService";
@@ -285,8 +286,8 @@ export const BlogPost: React.FC<BlogPostProps> = ({
   };
 
   return (
-    <article className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 shadow-sm border transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg flex flex-col gap-3.5 group/article ${
-      isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-primary/25'
+    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col gap-2.5 group/article ${
+      isPromoted ? 'bg-amber-50/40' : 'bg-white'
     }`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -400,57 +401,42 @@ export const BlogPost: React.FC<BlogPostProps> = ({
         </div>
       </div>
       
-      <div className="flex flex-col gap-2 pt-0.5">
+      <div className="flex flex-col gap-1.5">
         <a 
           href={postUrl}
           onClick={handleOpenDetail}
           className="block group/title cursor-pointer"
           title="Odpri samostojno stran članka"
         >
-          <h2 className="font-headline-md text-[21px] sm:text-[24px] font-extrabold text-on-surface leading-[1.26] tracking-[-0.018em] group-hover/title:text-primary transition-colors">
+          <h2 className="text-[17px] sm:text-[18px] font-semibold text-on-surface leading-snug tracking-[-0.012em] group-hover/title:text-primary transition-colors">
             {title}
           </h2>
           {subtitle && subtitle.trim() && (
-            <p className="text-sm sm:text-[15px] font-semibold text-primary/85 leading-snug mt-1.5">
+            <p className="text-[14px] font-medium text-on-surface-variant leading-snug mt-0.5">
               {subtitle.trim()}
             </p>
           )}
         </a>
-        <p className="font-body-md text-[14.5px] sm:text-[15px] text-on-surface-variant/90 line-clamp-3 leading-[1.62]">
+        <p className="text-[14px] text-on-surface-variant line-clamp-3 leading-relaxed">
           {getPlainTextSnippet(finalDesc)}
         </p>
       </div>
       
       {(imgSrc || isExternalEmbed || externalUrl || embedCode) && (
-        <a
-          href={postUrl}
-          onClick={handleOpenDetail}
-          className="relative rounded-xl overflow-hidden aspect-[16/9] max-h-80 w-full bg-surface-container block cursor-pointer group/img ring-1 ring-black/5"
-          title="Odpri samostojno stran članka"
-        >
-          <ResilientEmbedImage
-            className="w-full h-full object-cover group-hover/img:scale-[1.03] transition-transform duration-500"
-            src={imgSrc}
-            fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
-            alt={title}
-            showLoadingShimmer={true}
-            isMetadataLoading={isExternalMetaLoading && !hasDbImage}
-            onAllImagesFailed={() => setHasError(true)}
-            placeholderProps={{
-              postType: 'blog',
-              title,
-              sourceDomain: resolvedEmbedMeta?.domain,
-              sourceName: resolvedEmbedMeta?.siteName,
-              sourceFavicon: resolvedEmbedMeta?.faviconUrl,
-              externalUrl: externalUrl || sourceEmbedUrl,
-              variant: 'card',
-            }}
-          />
-          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 via-black/15 to-transparent pointer-events-none" />
-          <div className="absolute bottom-3 left-3 z-20 bg-black/70 backdrop-blur-sm text-white px-2.5 py-1 rounded-lg font-label-md text-[11px] font-medium flex items-center gap-1.5">
-            <Camera className="w-3.5 h-3.5 text-secondary-fixed" /> {readTime} {photoCount ? `• ${photoCount}` : ''}
-          </div>
-        </a>
+        <PostModeMedia
+          postType="blog"
+          title={title}
+          description={getPlainTextSnippet(finalDesc)}
+          imageUrl={imgSrc}
+          fallbackImages={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
+          embedCode={embedCode}
+          externalUrl={externalUrl || sourceEmbedUrl}
+          sourceDomain={resolvedEmbedMeta?.domain}
+          sourceName={resolvedEmbedMeta?.siteName}
+          sourceFavicon={resolvedEmbedMeta?.faviconUrl}
+          isExternalEmbed={isExternalEmbed}
+          onImageClick={() => handleOpenDetail()}
+        />
       )}
       
       {normalizedTags.length > 0 && (

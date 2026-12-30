@@ -86,6 +86,8 @@ import { usePageSeo } from '../services/seoSettingsService';
 import { ExternalEmbedFetcherBox } from './common/ExternalEmbedFetcherBox';
 import { ExternalSourceInline } from './common/ExternalSourceEmbedCard';
 import { ResilientEmbedImage } from './common/EmbedThumbnailPlaceholder';
+import { QuickComposeBar } from './common/QuickComposeBar';
+import { ComposeModal } from './ComposeModal';
 import {
   extractDomainFromUrl,
   fetchExternalEmbedUrl,
@@ -131,7 +133,8 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [showAuthWarning, setShowAuthWarning] = useState<null | 'guest' | 'registered'>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const canUserPostDeals = canUserPostContentType(currentUser?.role, 'deal');
+  const [isUnifiedComposeOpen, setIsUnifiedComposeOpen] = useState(false);
+  const canUserPostDeals = canUserPostContentType(currentUser?.role, 'deal', currentUser);
 
   const handleOpenSubmitDeal = () => {
     if (!currentUser || currentUser.role === 'guest') {
@@ -142,7 +145,7 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
       setShowAuthWarning('registered');
       return;
     }
-    setIsSubmitModalOpen(true);
+    setIsUnifiedComposeOpen(true);
   };
 
   const [modalForm, setModalForm] = useState({
@@ -1117,31 +1120,39 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
   };
 
   return (
-    <div className="flex flex-col gap-space-md">
+    <div className="flex flex-col">
       
-      {/* 1. STANDARD HEADER (MATCHING DOGODKI & MALI OGLASI) */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-3 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-secondary/5 rounded-full blur-2xl pointer-events-none"></div>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1 flex-1 min-w-[240px]">
-            <h1 className="font-headline-lg text-2xl font-bold text-on-surface flex items-center gap-2.5">
-              <Percent className="w-[1em] h-[1em] text-secondary shrink-0" />
-              <span>{currentSeo?.h1 || 'Akcije, popusti in ugodnosti v Sloveniji'}</span>
-            </h1>
-            <h2 className="font-body-md text-xs sm:text-sm text-on-surface-variant">
-              {currentSeo?.h2 || 'Preverjene akcije, promocijske kode, ugodnosti in popusti v slovenskih trgovinah ter na spletu'}
-            </h2>
-          </div>
-          <button 
-            onClick={handleOpenSubmitDeal}
-            id="btn-submit-deal"
-            className="flex-shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-          >
-            <PlusCircle className="w-4 h-4" aria-hidden="true" />
-            <span>Dodaj akcijo</span>
-          </button>
+      {/* 1. STANDARD X-LIKE HEADER */}
+      <div className="px-3 sm:px-4 py-3.5 bg-white border-b border-outline-variant/80 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5 flex-1 min-w-[220px]">
+          <h1 className="text-[20px] font-bold text-on-surface tracking-tight flex items-center gap-2">
+            <Percent className="w-5 h-5 text-secondary shrink-0" />
+            <span>{currentSeo?.h1 || 'Akcije in ugodnosti'}</span>
+          </h1>
+          <h2 className="text-[13px] text-on-surface-variant">
+            {currentSeo?.h2 || 'Popusti, kuponi in ugodnosti — ročno, s povezavo (URL) ali videom'}
+          </h2>
         </div>
+        <button 
+          onClick={handleOpenSubmitDeal}
+          id="btn-submit-deal"
+          className="flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-secondary hover:bg-secondary/90 text-white text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+        >
+          <PlusCircle className="w-4 h-4" aria-hidden="true" />
+          <span>Dodaj akcijo</span>
+        </button>
       </div>
+
+      {/* X-style 3-mode quick composer for Akcije */}
+      <QuickComposeBar defaultType="deal" placeholder="Delite akcijo, prilepite povezavo trgovine ali video…" />
+
+      {isUnifiedComposeOpen && (
+        <ComposeModal
+          isOpen={isUnifiedComposeOpen}
+          onClose={() => setIsUnifiedComposeOpen(false)}
+          initialType="deal"
+        />
+      )}
 
       {/* 2. DEDICATED CATEGORY BADGES AND DROPDOWN FILTER MODULE */}
       <DealsCategoryLocationFilter
@@ -1206,9 +1217,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
         </div>
 
         {/* List of Deals with Full Uncropped Photos (+ Cross-feed promoted posts on top) */}
-        <div className="flex flex-col gap-space-md">
+        <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
         {visibleFeedItems.length === 0 ? (
-          <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50 flex flex-col items-center gap-2">
+          <div className="py-10 px-4 text-center text-outline flex flex-col items-center gap-2">
             <Percent className="w-8 h-8 text-outline/50" />
             <p className="font-headline-sm text-base font-bold text-on-surface">Ni najdenih ugodnosti</p>
             <p className="font-body-sm text-xs text-outline max-w-sm">
@@ -2350,10 +2361,10 @@ function DealFeedCard({
   return (
     <div className={getFeedCardAnimationClass(idx, pageSize)}>
       <article
-        className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col gap-3.5 min-w-0 group ${
+        className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col gap-3 min-w-0 group ${
           isPromoted
-            ? 'border-amber-500/40 ring-1 ring-amber-500/20'
-            : 'border-surface-container/60 hover:border-surface-container-high'
+            ? 'bg-amber-50/35'
+            : 'bg-white'
         }`}
       >
         {/* 1. ROW: Profile image, user/partner name (+ subtle meta) on top-left; actions on top-right */}

@@ -16,6 +16,7 @@ import { resolveEventDisplayDate, formatSlovenianDate } from '../utils/dateUtils
 import { slugify } from '../utils/urlUtils';
 import { usePageSeo } from '../services/seoSettingsService';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
+import { QuickComposeBar } from './common/QuickComposeBar';
 
 interface BlogFeedProps {
   onViewChange: (view: 'main') => void;
@@ -355,29 +356,29 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
   };
 
   return (
-    <div className="flex flex-col gap-space-md animate-feed-item">
+    <div className="flex flex-col animate-feed-item">
       {/* Header section */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-3 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1 flex-1 min-w-[280px]">
-            <h1 className="font-headline-lg text-2xl font-bold text-on-surface flex items-center gap-2.5">
-              <BookOpen className="w-[1em] h-[1em] text-primary shrink-0" />
-              <span>{currentSeo?.h1 || 'Blog & Zgodbe slovenske skupnosti'}</span>
-            </h1>
-            <h2 className="font-body-md text-xs sm:text-sm text-on-surface-variant">
-              {currentSeo?.h2 || 'Poglobljeni zapisi, potopisi, praktični vodniki za dom ter izkušnje slovenskih ustvarjalcev in strokovnjakov'}
-            </h2>
-          </div>
-          <button 
-            onClick={() => setIsComposeOpen(true)}
-            className="flex-shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Napiši blog članek</span>
-          </button>
+      <div className="px-3 sm:px-4 py-3.5 bg-white border-b border-outline-variant/80 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5 flex-1 min-w-[220px]">
+          <h1 className="text-[20px] font-bold text-on-surface tracking-tight flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-primary shrink-0" />
+            <span>{currentSeo?.h1 || 'Blog'}</span>
+          </h1>
+          <h2 className="text-[13px] text-on-surface-variant">
+            {currentSeo?.h2 || 'Zapisi, vodniki, deljene povezave in videi skupnosti'}
+          </h2>
         </div>
+        <button 
+          onClick={() => setIsComposeOpen(true)}
+          className="flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-primary hover:bg-primary-container text-white text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+        >
+          <PlusCircle className="w-4 h-4" />
+          <span>Napiši blog</span>
+        </button>
       </div>
+
+      {/* X-style 3-mode quick composer for Blog */}
+      <QuickComposeBar defaultType="post" placeholder="Napišite blog, prilepite URL članka ali video…" />
 
       {/* DEDICATED CATEGORY BADGES AND COMPACT DROPDOWN FILTERS MODULE */}
       <BlogCategoryLocationFilter
@@ -542,7 +543,7 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
       </div>
 
       {/* Cards List: 10 cards initially, 10 more on each load */}
-      <div className="flex flex-col gap-space-md">
+      <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
         {visibleItems.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50 animate-feed-item">
             Ni najdenih blog člankov za izbrane kriterije.

@@ -354,8 +354,8 @@ export const DealPost: React.FC<DealPostProps> = ({
 
   return (
     <article 
-      className={`bg-surface-container-lowest rounded-2xl overflow-hidden border shadow-sm transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col sm:flex-row group ${
-        isPromoted ? 'border-amber-500/40 ring-1 ring-amber-500/20' : 'border-surface-container/60 hover:border-surface-container-high'
+      className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col sm:flex-row gap-3 group ${
+        isPromoted ? 'bg-amber-50/40' : 'bg-white'
       }`}
     >
       {/* PHOTO CONTAINER */}
@@ -363,14 +363,14 @@ export const DealPost: React.FC<DealPostProps> = ({
         <a 
           href={postUrl}
           onClick={handleOpenDetail}
-          className="sm:w-60 h-48 sm:h-auto bg-surface-container shrink-0 relative overflow-hidden block cursor-pointer"
+          className="sm:w-52 h-44 sm:h-auto sm:max-h-44 rounded-xl border border-outline-variant/60 bg-surface-container-low shrink-0 relative overflow-hidden block cursor-pointer"
           title="Odpri samostojno stran te ugodnosti"
         >
           <ResilientEmbedImage
             src={imgSrc}
             fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
             alt={cleanTitle}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-contain bg-surface-container-low"
             loading="lazy"
             showLoadingShimmer={true}
             isMetadataLoading={isExternalMetaLoading && !hasDbImage}

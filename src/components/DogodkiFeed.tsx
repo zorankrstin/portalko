@@ -26,6 +26,7 @@ import { slugify } from '../utils/urlUtils';
 import { resolveUserUploadedAvatar } from '../utils/avatarUtils';
 import { usePageSeo } from '../services/seoSettingsService';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
+import { QuickComposeBar } from './common/QuickComposeBar';
 
 interface DogodkiFeedProps {
   onViewChange: (view: 'main') => void;
@@ -379,39 +380,39 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
   };
 
   return (
-    <div className="flex flex-col gap-space-md">
+    <div className="flex flex-col">
       {/* Header */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-3 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1 flex-1 min-w-[280px]">
-            <h1 className="font-headline-lg text-2xl font-bold text-on-surface flex items-center gap-2.5">
-              <PartyPopper className="w-[1em] h-[1em] text-tertiary-container shrink-0" />
-              <span>{currentSeo?.h1 || 'Dogodki in prireditve v Sloveniji'}</span>
-            </h1>
-            <h2 className="font-body-md text-xs sm:text-sm text-on-surface-variant">
-              {currentSeo?.h2 || 'Koledar prireditev, koncerti, festivali, športni in kulturni dogodki po vsej Sloveniji'}
-            </h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsCalendarExpanded(prev => !prev)}
-              className="px-3 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-            >
-              <Calendar className="w-4 h-4 text-tertiary-container" />
-              <span>{selectedDates.length > 0 ? `Koledar (${selectedDates.length})` : isCalendarExpanded ? 'Skrij koledar' : 'Koledar'}</span>
-            </button>
-            <button 
-              onClick={() => setIsComposeOpen(true)}
-              className="flex-shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-tertiary-container hover:bg-tertiary-container/90 text-on-tertiary-container font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-            >
-              <PlusCircle className="w-4 h-4" aria-hidden="true" />
-              <span>Dodaj dogodek</span>
-            </button>
-          </div>
+      <div className="px-3 sm:px-4 py-3.5 bg-white border-b border-outline-variant/80 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5 flex-1 min-w-[220px]">
+          <h1 className="text-[20px] font-bold text-on-surface tracking-tight flex items-center gap-2">
+            <PartyPopper className="w-5 h-5 text-tertiary-container shrink-0" />
+            <span>{currentSeo?.h1 || 'Dogodki'}</span>
+          </h1>
+          <h2 className="text-[13px] text-on-surface-variant">
+            {currentSeo?.h2 || 'Koncerti, festivali in prireditve — ročno, s povezavo ali videom'}
+          </h2>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsCalendarExpanded(prev => !prev)}
+            className="px-3 py-2 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface text-[13px] font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Calendar className="w-4 h-4 text-tertiary-container" />
+            <span>{selectedDates.length > 0 ? `Koledar (${selectedDates.length})` : isCalendarExpanded ? 'Skrij' : 'Koledar'}</span>
+          </button>
+          <button 
+            onClick={() => setIsComposeOpen(true)}
+            className="flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-tertiary-container hover:bg-tertiary-container/90 text-white text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
+            <span>Dodaj dogodek</span>
+          </button>
         </div>
       </div>
+
+      {/* X-style 3-mode quick composer for Dogodki */}
+      <QuickComposeBar defaultType="event" placeholder="Objavite dogodek, prilepite povezavo ali napovednik…" />
 
       {/* Prominent Interactive Events Calendar & Reminder Scheduler */}
       <InteractiveEventsCalendar
@@ -464,7 +465,7 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
       />
 
       {/* Events List */}
-      <div className="flex flex-col gap-space-md">
+      <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
         {visibleEvents.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center border border-surface-container/50 flex flex-col items-center justify-center gap-3">
             <Calendar className="w-10 h-10 text-outline/50" />

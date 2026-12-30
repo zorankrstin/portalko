@@ -10,7 +10,7 @@ export function BottomNav({ currentView, onViewChange }: BottomNavProps) {
   return (
     <nav 
       aria-label="Mobilna navigacija"
-      className="lg:hidden fixed bottom-0 left-0 right-0 w-full max-w-full bg-white/95 backdrop-blur-md border-t border-surface-container/60 shadow-lg z-50 overflow-x-hidden touch-manipulation"
+      className="lg:hidden fixed bottom-0 left-0 right-0 w-full max-w-full bg-white/95 backdrop-blur-md border-t border-outline-variant/80 z-50 overflow-x-hidden touch-manipulation"
     >
       <div className="w-full max-w-3xl mx-auto flex items-center justify-between px-0.5 sm:px-2 pt-1 pb-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
         <a 

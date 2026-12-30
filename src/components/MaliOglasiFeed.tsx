@@ -28,6 +28,7 @@ import { usePageSeo } from '../services/seoSettingsService';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { ExternalLink } from 'lucide-react';
 import { ExternalSourceInline } from './common/ExternalSourceEmbedCard';
+import { QuickComposeBar } from './common/QuickComposeBar';
 import { ResilientEmbedImage } from './common/EmbedThumbnailPlaceholder';
 import { getActiveFallbackImage } from '../services/portalSettingsService';
 import {
@@ -90,10 +91,8 @@ function MaliOglasiFeedAdCard({
 
   return (
     <article
-      className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border shadow-sm transition-all duration-200 hover:shadow-md flex flex-col gap-3.5 min-w-0 ${
-        isPromoted
-          ? 'border-amber-500/40 ring-1 ring-amber-500/20'
-          : 'border-surface-container/60 hover:border-surface-container-high'
+      className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/45 flex flex-col gap-3 min-w-0 ${
+        isPromoted ? 'bg-amber-50/40' : 'bg-white'
       }`}
     >
       {/* 1. ROW: Profile image, user name (+ subtle meta) on top-left; actions on top-right */}
@@ -679,29 +678,29 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
   };
 
   return (
-    <div className="flex flex-col gap-space-md">
+    <div className="flex flex-col">
       {/* Header */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-3 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1 flex-1 min-w-[280px]">
-            <h1 className="font-headline-lg text-2xl font-bold text-on-surface flex items-center gap-2.5">
-              <ShoppingBag className="w-[1em] h-[1em] text-primary shrink-0" />
-              <span>{currentSeo?.h1 || 'Mali oglasi v Sloveniji'}</span>
-            </h1>
-            <h2 className="font-body-md text-xs sm:text-sm text-on-surface-variant">
-              {currentSeo?.h2 || 'Brezplačni mali oglasi v Sloveniji – poiščite ali objavite rabljene in nove predmete, nepremičnine, vozila ter opremo'}
-            </h2>
-          </div>
-          <button 
-            onClick={() => setIsComposeOpen(true)}
-            className="flex-shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Objavi oglas</span>
-          </button>
+      <div className="px-3 sm:px-4 py-3.5 bg-white border-b border-outline-variant/80 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5 flex-1 min-w-[220px]">
+          <h1 className="text-[20px] font-bold text-on-surface tracking-tight flex items-center gap-2">
+            <ShoppingBag className="w-5 h-5 text-primary shrink-0" />
+            <span>{currentSeo?.h1 || 'Mali oglasi'}</span>
+          </h1>
+          <h2 className="text-[13px] text-on-surface-variant">
+            {currentSeo?.h2 || 'Objavite oglas ročno, s povezavo (URL) ali prek videa'}
+          </h2>
         </div>
+        <button 
+          onClick={() => setIsComposeOpen(true)}
+          className="flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full bg-primary hover:bg-primary-container text-white text-[13px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+        >
+          <PlusCircle className="w-4 h-4" />
+          <span>Objavi oglas</span>
+        </button>
       </div>
+
+      {/* X-style 3-mode quick composer for Mali oglasi */}
+      <QuickComposeBar defaultType="ad" placeholder="Objavite mali oglas, prilepite povezavo oglasa ali video…" />
 
       {/* Dedicated Category Badges and Dropdown Filter Component */}
       <AdsCategoryLocationFilter
@@ -739,7 +738,7 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
       />
 
       {/* Ads List */}
-      <div className="flex flex-col gap-space-md">
+      <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
         {visibleAds.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50">
             Ni najdenih oglasov za izbrane kriterije (kategorija, podkategorija ali regija).

@@ -406,12 +406,10 @@ export const EventPost: React.FC<EventPostProps> = ({
 
   return (
     <article
-      className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 shadow-sm border transition-all duration-200 hover:shadow-md flex flex-col gap-3.5 min-w-0 ${
-        isGrid ? 'h-full' : ''
-      } ${
-        isPromoted
-          ? 'border-amber-500/40 ring-1 ring-amber-500/20'
-          : 'border-surface-container/60 hover:border-surface-container-high'
+      className={`transition-colors flex flex-col gap-3 min-w-0 ${
+        isGrid
+          ? `h-full rounded-2xl border p-4 ${isPromoted ? 'border-amber-500/40 bg-amber-50/30' : 'border-outline-variant bg-white hover:bg-surface-container-low/40'}`
+          : `px-3 sm:px-4 py-3.5 ${isPromoted ? 'bg-amber-50/40' : 'bg-white'} hover:bg-surface-container-low/45`
       }`}
     >
       {/* 1. ROW: Profile image, user name (+ subtle meta) on top-left; actions on top-right */}

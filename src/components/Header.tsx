@@ -295,8 +295,8 @@ export function Header({
   const roleInfo = getRoleBadge(currentUser?.role);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-surface-container shadow-sm w-full max-w-full overflow-x-clip">
-      <div className="h-14 sm:h-16 w-full max-w-7xl 2xl:max-w-[1400px] mx-auto px-2 sm:px-4 lg:px-6 xl:px-margin-desktop flex items-center justify-between gap-1.5 sm:gap-space-md">
+    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-outline-variant/80 w-full max-w-full overflow-x-clip">
+      <div className="h-14 sm:h-[60px] w-full max-w-[1340px] mx-auto px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <a
           href="/"
           onClick={(e) => {
@@ -314,14 +314,14 @@ export function Header({
             height={52}
             decoding="async"
             fetchPriority="high"
-            className="h-7 xs:h-8 sm:h-11 md:h-13 w-auto max-h-14 object-contain drop-shadow-2xs group-hover:scale-[1.02] transition-transform duration-200" 
+            className="h-7 xs:h-8 sm:h-10 w-auto max-h-12 object-contain group-hover:opacity-90 transition-opacity duration-150" 
             src="/portalko-logo.webp" 
             id="header-brand-logo-img"
           />
           <span className="sr-only">Portalko.net - Domov</span>
         </a>
-        <div ref={desktopSearchRef} className="hidden md:flex items-center flex-1 max-w-xl mx-space-md">
-          <div className="relative w-full flex items-center bg-surface-container-low rounded-lg border border-transparent focus-within:border-outline-variant focus-within:bg-surface-container-lowest transition-all">
+        <div ref={desktopSearchRef} className="hidden md:flex items-center flex-1 max-w-xl mx-2">
+          <div className="relative w-full flex items-center bg-surface-container rounded-full border border-transparent focus-within:border-primary/40 focus-within:bg-white transition-all">
             {/* Category filter selector */}
             <div className="relative flex items-center border-r border-surface-container pr-1 pl-2.5 max-w-[175px]">
               <select
@@ -667,16 +667,16 @@ export function Header({
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-1 sm:gap-2 ml-0.5 sm:ml-1 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 ml-0.5 sm:ml-1 shrink-0">
               <button 
                 onClick={() => { setAuthModalMode('login'); setIsLoginModalOpen(true); }} 
-                className="px-2 xs:px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border border-surface-container hover:bg-surface-container-low text-on-surface font-label-md text-xs sm:text-sm font-semibold transition-colors shrink-0"
+                className="px-3 sm:px-4 py-1.5 rounded-full border border-outline-variant hover:bg-surface-container-low text-on-surface font-label-md text-xs sm:text-sm font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 Prijava
               </button>
               <button 
                 onClick={() => { setAuthModalMode('register'); setIsLoginModalOpen(true); }} 
-                className="px-2 xs:px-2.5 sm:px-3.5 py-1 sm:py-1.5 bg-primary text-on-primary rounded-lg sm:rounded-xl font-label-md text-xs sm:text-sm font-bold shadow-xs hover:bg-primary-container transition-colors shrink-0 whitespace-nowrap"
+                className="px-3.5 sm:px-4 py-1.5 bg-on-surface text-white rounded-full font-label-md text-xs sm:text-sm font-semibold hover:bg-on-surface/90 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 Registracija
               </button>
@@ -687,8 +687,8 @@ export function Header({
 
       {/* Mobile search bar expandable */}
       {isMobileSearchOpen && (
-        <div className="md:hidden px-4 pb-3 pt-1 border-t border-surface-container/60 bg-surface-container-lowest animate-in slide-in-from-top-2 duration-150">
-          <div className="flex items-center bg-surface-container-low rounded-xl border border-surface-container focus-within:border-primary focus-within:bg-surface-container-lowest transition-all">
+        <div className="md:hidden px-3 pb-3 pt-1.5 border-t border-outline-variant/60 bg-white animate-in slide-in-from-top-2 duration-150">
+          <div className="flex items-center bg-surface-container rounded-full border border-transparent focus-within:border-primary/40 focus-within:bg-white transition-all">
             <div className="relative flex items-center border-r border-surface-container pr-1 pl-2.5 max-w-[155px]">
               <select
                 value={selectValue}

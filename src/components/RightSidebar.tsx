@@ -31,7 +31,7 @@ export function RightSidebar({ onNavigatePost, hideWeather = false }: RightSideb
       data-sidebar="right" 
       aria-label="Desna stranska vrstica"
       tabIndex={0}
-      className="sidebar-scrollable hidden lg:flex w-full lg:w-[336px] xl:w-[340px] flex-col gap-space-md sticky top-20 self-start max-h-[calc(100vh-5.5rem)] overflow-y-auto no-scrollbar pb-6 overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-2xl"
+      className="sidebar-scrollable hidden lg:flex w-full lg:w-[316px] xl:w-[336px] flex-col gap-4 sticky top-[60px] self-start max-h-[calc(100vh-3.75rem)] overflow-y-auto no-scrollbar pt-3.5 pb-6 overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       {/* Promocijska pasica */}
       <PromotionBannerZone position="right_sidebar" viewportVisibility="desktop-only" />

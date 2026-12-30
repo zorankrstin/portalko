@@ -2,6 +2,17 @@ export type Role = 'superadmin' | 'admin' | 'moderator' | 'verified' | 'register
 export type ViewMode = 'main' | 'news' | 'ads' | 'events' | 'blog' | 'weather' | 'rss-feeds' | 'profile' | 'admin' | 'saved' | 'deals' | 'directory' | 'tag' | 'post-detail';
 
 export type PostDetailType = 'deal' | 'event' | 'ad' | 'post' | 'blog' | 'news';
+export type PostEntryType = 'original' | 'url' | 'embed';
+
+export interface LinkPreviewData {
+  url: string;
+  title?: string;
+  description?: string;
+  image?: string;
+  domain?: string;
+  siteName?: string;
+  faviconUrl?: string;
+}
 
 export interface EventScheduleSlot {
   date: string;         // YYYY-MM-DD

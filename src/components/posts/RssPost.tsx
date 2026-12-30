@@ -130,39 +130,77 @@ export const RssPost: React.FC<RssPostProps> = ({
   const sourceAriaLabel = sourceName ? `Vse novice vira ${sourceName}` : 'Vse novice';
 
   return (
-    <article className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 hover:border-surface-container-high transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col gap-space-sm border-l-4 border-l-primary">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <a
-            href={sourceUrl}
-            onClick={handleSourceClick}
-            aria-label={sourceAriaLabel}
-            title={sourceAriaLabel}
-            className="w-8 h-8 rounded-md bg-surface-container-high flex items-center justify-center font-bold text-xs text-on-surface-variant overflow-hidden shrink-0 hover:opacity-85 transition-opacity"
-          >
-            {!imgError && faviconUrl ? (
-              <img src={faviconUrl} alt={sourceName} width={32} height={32} loading="lazy" decoding="async" className="w-full h-full object-cover" onError={() => setImgError(true)} />
-            ) : (
-              sourceInitial
-            )}
-          </a>
-          <div>
-            <div className="flex items-center gap-2">
-              <a
-                href={sourceUrl}
-                onClick={handleSourceClick}
-                title={sourceAriaLabel}
-                className="font-label-md text-xs font-bold text-on-surface hover:text-primary hover:underline transition-colors"
-              >
-                {sourceName}
-              </a>
-              <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
-              <span className="font-body-sm text-xs text-outline" title={fullDateTime || displayDate}>{displayDate}</span>
-            </div>
+    <article className="px-3 sm:px-4 py-3.5 bg-white hover:bg-surface-container-low/50 transition-colors flex items-start gap-3">
+      <a
+        href={sourceUrl}
+        onClick={handleSourceClick}
+        aria-label={sourceAriaLabel}
+        title={sourceAriaLabel}
+        className="w-10 h-10 rounded-full bg-surface-container border border-outline-variant/60 flex items-center justify-center font-bold text-[11px] text-on-surface-variant overflow-hidden shrink-0 hover:opacity-85 transition-opacity mt-0.5"
+      >
+        {!imgError && faviconUrl ? (
+          <img src={faviconUrl} alt={sourceName} width={40} height={40} loading="lazy" decoding="async" className="w-full h-full object-cover" onError={() => setImgError(true)} />
+        ) : (
+          sourceInitial
+        )}
+      </a>
+
+      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-x-1.5 gap-y-0.5 flex-wrap text-[13px] leading-tight min-w-0">
+            <a
+              href={sourceUrl}
+              onClick={handleSourceClick}
+              title={sourceAriaLabel}
+              className="font-bold text-on-surface hover:underline truncate"
+            >
+              {sourceName}
+            </a>
+            <span className="text-outline-variant" aria-hidden="true">·</span>
+            <span className="text-on-surface-variant whitespace-nowrap" title={fullDateTime || displayDate}>{displayDate}</span>
+            <span className="text-outline-variant" aria-hidden="true">·</span>
+            <span className="text-outline text-[12px] whitespace-nowrap">RSS</span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <BookmarkButton id={id} data={{ title, link, description, sourceName, pubDate, thumbnail: resolvedThumbnail || thumbnail, type: 'news', category: 'news' }} />
           </div>
         </div>
-        <div className="flex items-center gap-1">
-          <BookmarkButton id={id} data={{ title, link, description, sourceName, pubDate, thumbnail: resolvedThumbnail || thumbnail, type: 'news', category: 'news' }} />
+
+        <a
+          href={link}
+          rel="noopener noreferrer"
+          target="_blank"
+          className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
+        >
+          {(resolvedThumbnail || getActiveFallbackImage(true, 'news')) && (
+            <div className="w-full sm:w-40 sm:shrink-0 bg-surface-container-low overflow-hidden flex items-center justify-center sm:self-stretch">
+              <img 
+                className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-cover" 
+                src={resolvedThumbnail || getActiveFallbackImage(true, 'news')!} 
+                alt={title} 
+                loading="lazy"
+                decoding="async"
+                onError={handleImageFallbackError} 
+              />
+            </div>
+          )}
+          <div className="flex-1 min-w-0 p-3 flex flex-col justify-between gap-1.5">
+            <h3 className="text-[15px] font-semibold text-on-surface leading-snug group-hover/rss:text-primary transition-colors line-clamp-2">
+              {title}
+            </h3>
+            {cleanDescription && (
+              <p className="text-[13px] text-on-surface-variant line-clamp-2 leading-snug">
+                {cleanDescription}
+              </p>
+            )}
+            <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary mt-0.5">
+              <span>Preberi na viru</span>
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+            </span>
+          </div>
+        </a>
+
+        <div className="flex items-center gap-3 pt-0.5">
           <ShareMenu 
             id={id} 
             url={link} 
@@ -175,45 +213,10 @@ export const RssPost: React.FC<RssPostProps> = ({
             date={displayDate}
             showCount={true}
             initialSharesCount={sharesCount}
-            buttonClassName="px-2 py-1 rounded-lg bg-surface-container-low/70 hover:bg-surface-container text-outline hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer group border border-surface-container/40"
+            buttonClassName="px-2 py-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[12px]"
           />
         </div>
       </div>
-      
-      <div className="grid grid-cols-1 sm:grid-cols-12 gap-space-md items-center">
-        <div className={`flex flex-col gap-2 ${resolvedThumbnail ? 'sm:col-span-8' : 'sm:col-span-12'}`}>
-          <h3 className="font-headline-sm text-headline-sm text-on-surface leading-tight hover:text-primary transition-colors">
-            <a className="hover:underline" href={link} rel="noopener noreferrer" target="_blank">
-              {title}
-            </a>
-          </h3>
-          <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2">
-            {cleanDescription}
-          </p>
-          <div className="pt-1">
-            <a className="inline-flex items-center gap-1.5 text-primary font-label-md text-label-md font-semibold hover:underline" href={link} rel="noopener noreferrer" target="_blank">
-              <span>Beri celoten članek</span>
-              <ExternalLink className="w-[1em] h-[1em] text-sm" />
-            </a>
-            
-          </div>
-        </div>
-        
-        {(resolvedThumbnail || getActiveFallbackImage(true, 'news')) && (
-          <div className="sm:col-span-4 rounded-xl overflow-hidden h-32 bg-surface-container">
-            <img 
-              className="w-full h-full object-cover" 
-              src={resolvedThumbnail || getActiveFallbackImage(true, 'news')!} 
-              alt={title} 
-              loading="lazy"
-              decoding="async"
-              onError={handleImageFallbackError} 
-            />
-          </div>
-        )}
-      </div>
-      
-      
     </article>
   );
 };

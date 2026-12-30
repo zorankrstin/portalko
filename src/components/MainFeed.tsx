@@ -20,6 +20,7 @@ import { parseEventDateInfo, resolveEventDisplayDate, resolveItemEntryTimestamp,
 import { slugify } from '../utils/urlUtils';
 import { resolveUserUploadedAvatar } from '../utils/avatarUtils';
 import { UserAvatar } from './common/UserAvatar';
+import { QuickComposeBar } from './common/QuickComposeBar';
 import { usePageSeo } from '../services/seoSettingsService';
 import { getFeedCardAnimationClass } from '../utils/animationUtils';
 
@@ -260,94 +261,44 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
   const firstName = currentUser ? currentUser.name.split(' ')[0] : 'obiskovalec';
 
   return (
-    <div className="flex flex-col gap-space-md">
+    <div className="flex flex-col">
       {/* Glavna SEO glava portala */}
-      <header className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-1 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
-        <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
+      <header className="px-3 sm:px-4 pt-3.5 pb-2.5 bg-white border-b border-outline-variant/60 flex flex-col gap-0.5">
+        <h1 className="text-[20px] sm:text-[22px] font-bold text-on-surface tracking-tight leading-tight">
           {searchQuery 
             ? `Rezultati iskanja: "${searchQuery}"` 
-            : (currentSeo?.h1 || 'Portalko – Slovenski portal za novice, male oglase in dogodke')}
+            : (currentSeo?.h1 || 'Portalko')}
         </h1>
-        <p className="font-body-md text-xs sm:text-sm text-on-surface-variant">
+        <p className="text-[13px] text-on-surface-variant">
           {searchQuery
-            ? `Iskanje po vseh vsebinah portala Portalko: novice, mali oglasi, dogodki in ugodnosti`
-            : (currentSeo?.h2 || 'Zadnje novice, brezplačni mali oglasi, prihajajoči dogodki in ugodnosti v Sloveniji')}
+            ? 'Iskanje po vseh vsebinah portala: novice, mali oglasi, dogodki in ugodnosti'
+            : (currentSeo?.h2 || 'Novice, mali oglasi, dogodki, akcije in blog na enem mestu')}
         </p>
       </header>
 
-      {/* Hitro ustvarjanje objave (Composer Widget) */}
-      <div className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          {currentUser ? (
-            <UserAvatar
-              src={currentUser.avatar}
-              name={currentUser.name}
-              userId={currentUser.id}
-              role={currentUser.role}
-              size="md"
-              className="w-10 h-10 ring-1 ring-black/5 shrink-0"
-            />
-          ) : (
-            <UserAvatar
-              name="Portalko"
-              size="md"
-              className="w-10 h-10 ring-1 ring-black/5 shrink-0"
-            />
-          )}
-          <button
-            type="button"
-            onClick={() => openCompose(currentUser?.role === 'registered' ? 'ad' : 'post')}
-            className="flex-1 bg-surface-container-low hover:bg-surface-container rounded-xl px-4 py-2.5 text-outline text-body-md font-body-md cursor-pointer transition-colors flex items-center justify-between text-left"
-          >
-            <span>{currentUser ? `Kaj bi želeli deliti danes, ${firstName}?` : 'Objavite mali oglas, dogodek, akcijo ali blog zapis...'}</span>
-            <Edit2 className="w-[1em] h-[1em] text-outline text-lg shrink-0" aria-hidden="true" />
-          </button>
-        </div>
-        
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <button 
-            onClick={() => openCompose('ad')}
-            className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
-          >
-            <Store className="w-[1em] h-[1em] text-primary text-base" aria-hidden="true" />
-            <span>Objavi oglas</span>
-          </button>
-          <button 
-            onClick={() => openCompose('deal')}
-            className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
-          >
-            <Percent className="w-[1em] h-[1em] text-secondary text-base" aria-hidden="true" />
-            <span>Dodaj akcijo</span>
-          </button>
-          <button 
-            onClick={() => openCompose('event')}
-            className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
-          >
-            <Calendar className="w-[1em] h-[1em] text-tertiary-container text-base" aria-hidden="true" />
-            <span>Objavi dogodek</span>
-          </button>
-          <button 
-            onClick={() => openCompose('post')}
-            className="flex-1 min-w-[110px] flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-xs font-semibold transition-colors cursor-pointer" type="button"
-          >
-            <FileText className="w-[1em] h-[1em] text-primary text-base" aria-hidden="true" />
-            <span>Napiši blog</span>
-          </button>
-        </div>
-      </div>
-      
-      {/* Filter vrstica za vrsto vsebine & sortiranje */}
-      <div className="bg-surface-container-lowest rounded-2xl p-1.5 sm:p-2 shadow-sm border border-surface-container/50 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 py-0.5" role="group" aria-label="Filtriraj vsebino po vrsti">
+      {/* X-style Quick Composer with 3 entry modes (Original, URL, Embed) */}
+      <QuickComposeBar
+        defaultType={currentUser?.role === 'registered' ? 'ad' : 'post'}
+        showCategoryPills={true}
+        placeholder={
+          currentUser
+            ? `Kaj bi želeli deliti, ${firstName}? Prilepite povezavo ali napišite objavo…`
+            : 'Objavite mali oglas, dogodek, akcijo ali blog…'
+        }
+      />
+
+      {/* X-style underline filter tabs */}
+      <div className="sticky top-14 sm:top-[60px] z-20 bg-white/92 backdrop-blur-md border-b border-outline-variant/80 px-1 sm:px-2">
+        <div className="flex items-center overflow-x-auto no-scrollbar" role="group" aria-label="Filtriraj vsebino po vrsti">
           <button 
             type="button"
             aria-pressed={filterType === 'all'}
             onClick={() => { setFilterType('all'); setPage(1); }} 
-            className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap shadow-xs transition-colors cursor-pointer ${filterType === 'all' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
+            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'all' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
             id="main-filter-tab-all"
           >
-            Vse objave
+            Vse
+            {filterType === 'all' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
           </button>
           <button 
             type="button"
@@ -360,11 +311,11 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
                 setPage(1); 
               }
             }} 
-            className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'news' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
+            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'news' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
             id="main-filter-tab-news"
           >
-            <Rss className={`w-3.5 h-3.5 shrink-0 ${filterType === 'news' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
-            <span>Novice</span>
+            Novice
+            {filterType === 'news' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
           </button>
           <button 
             type="button"
@@ -377,11 +328,11 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
                 setPage(1); 
               }
             }} 
-            className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'ad' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
+            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'ad' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
             id="main-filter-tab-ads"
           >
-            <Store className={`w-3.5 h-3.5 shrink-0 ${filterType === 'ad' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
-            <span>Mali oglasi</span>
+            Mali oglasi
+            {filterType === 'ad' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
           </button>
           <button 
             type="button"
@@ -394,11 +345,11 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
                 setPage(1); 
               }
             }} 
-            className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'deal' ? 'bg-secondary text-on-secondary font-bold shadow-xs' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
+            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'deal' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
             id="main-filter-tab-deals"
           >
-            <Percent className={`w-3.5 h-3.5 shrink-0 ${filterType === 'deal' ? 'text-on-secondary' : 'text-secondary'}`} aria-hidden="true" />
-            <span>Akcije</span>
+            Akcije
+            {filterType === 'deal' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-secondary" />}
           </button>
           <button 
             type="button"
@@ -411,11 +362,11 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
                 setPage(1); 
               }
             }} 
-            className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'event' ? 'bg-tertiary-container text-on-tertiary-container font-bold shadow-xs' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
+            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'event' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
             id="main-filter-tab-events"
           >
-            <CalendarDays className={`w-3.5 h-3.5 shrink-0 ${filterType === 'event' ? 'text-on-tertiary-container' : 'text-tertiary-container'}`} aria-hidden="true" />
-            <span>Dogodki</span>
+            Dogodki
+            {filterType === 'event' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-tertiary-container" />}
           </button>
           <button 
             type="button"
@@ -428,18 +379,18 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
                 setPage(1); 
               }
             }} 
-            className={`px-2 sm:px-2.5 py-1 rounded-lg sm:rounded-xl font-label-md text-[11px] sm:text-xs whitespace-nowrap transition-colors flex items-center gap-1 cursor-pointer ${filterType === 'blog' ? 'bg-primary text-on-primary font-bold' : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'}`}
+            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'blog' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
             id="main-filter-tab-blog"
           >
-            <FileText className={`w-3.5 h-3.5 shrink-0 ${filterType === 'blog' ? 'text-on-primary' : 'text-primary'}`} aria-hidden="true" />
-            <span>Blog</span>
+            Blog
+            {filterType === 'blog' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
           </button>
         </div>
         
       </div>
       
       {/* 10 Cards initially */}
-      <div className="flex flex-col gap-space-md">
+      <div className="flex flex-col divide-y divide-outline-variant/75 border-b border-outline-variant/75">
         {visibleItems.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50">
             Ni najdenih objav za izbrane kriterije.
