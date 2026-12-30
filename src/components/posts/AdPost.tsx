@@ -5,7 +5,8 @@ import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
 import { MapPin, Phone, Search } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
-import { PromotionBadgeType, PostDetailTarget } from "../../types";
+import { PromotionBadgeType, PostDetailTarget, PostEntryType } from "../../types";
+import { getExternalSourceUrl } from "../../utils/postModeUtils";
 import { getPlainTextSnippet } from "../../utils/textUtils";
 import { getActiveFallbackImage } from "../../services/portalSettingsService";
 import { DEFAULT_CATEGORIES } from "../../services/categoryService";
@@ -56,6 +57,7 @@ export interface AdPostProps {
   promotionBadgeType?: PromotionBadgeType;
   isExternalEmbed?: boolean;
   externalUrl?: string;
+  postEntryType?: PostEntryType;
   sourceName?: string;
   sourceDomain?: string;
   sourceFavicon?: string;
@@ -94,6 +96,7 @@ export const AdPost: React.FC<AdPostProps> = ({
   promotionBadgeType = 'PROMO',
   isExternalEmbed,
   externalUrl,
+  postEntryType,
   sourceName,
   sourceDomain,
   sourceFavicon,
@@ -164,7 +167,19 @@ export const AdPost: React.FC<AdPostProps> = ({
 
   const authorUrl = `/avtor/${slugify(author)}`;
 
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType,
+    embedCode,
+    isExternalEmbed,
+    externalUrl,
+    sourceName,
+    sourceDomain,
+  });
+
   const handleOpenDetail = (e?: React.MouseEvent) => {
+    if (externalTargetUrl) {
+      return;
+    }
     if (e) e.preventDefault();
     if (onNavigatePost) {
       onNavigatePost({
@@ -323,10 +338,12 @@ export const AdPost: React.FC<AdPostProps> = ({
     }`}>
       {shouldShowMediaSlot && (
         <a 
-          href={postUrl}
-          onClick={handleOpenDetail}
+          href={externalTargetUrl || postUrl}
+          target={externalTargetUrl ? "_blank" : undefined}
+          rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+          onClick={externalTargetUrl ? undefined : handleOpenDetail}
           className="sm:w-52 h-44 sm:h-auto sm:max-h-44 rounded-xl border border-outline-variant/60 bg-surface-container-low shrink-0 relative block cursor-pointer group overflow-hidden"
-          title="Odpri samostojno stran tega malega oglasa"
+          title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : "Odpri samostojno stran tega malega oglasa"}
         >
           <ResilientEmbedImage
             src={imgSrc}
@@ -396,9 +413,12 @@ export const AdPost: React.FC<AdPostProps> = ({
             </div>
           </div>
           <a
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="block group/title cursor-pointer"
+            title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : undefined}
           >
             <h3 className="font-headline-md text-base font-bold text-on-surface line-clamp-2 mt-1 group-hover/title:text-primary transition-colors">
               {title}
@@ -511,25 +531,40 @@ export const AdPost: React.FC<AdPostProps> = ({
               showLabel={true} 
               buttonClassName="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container" 
             />
-            {effectiveExternalUrl && (
+            {externalTargetUrl ? (
               <a
-                href={normalizeExternalUrl(effectiveExternalUrl)}
+                href={externalTargetUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 border border-primary/25"
-                title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(effectiveExternalUrl)}`}
+                className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+                title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(externalTargetUrl)}`}
               >
                 <span>Odpri vir</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
+            ) : (
+              <>
+                {effectiveExternalUrl && (
+                  <a
+                    href={normalizeExternalUrl(effectiveExternalUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 border border-primary/25"
+                    title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(effectiveExternalUrl)}`}
+                  >
+                    <span>Odpri vir</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button 
+                  onClick={handleOpenDetail}
+                  className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+                  <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
+                </button>
+              </>
             )}
-            <button 
-              onClick={handleOpenDetail}
-              className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
-              <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
-            </button>
           </div>
         </div>
       </div>

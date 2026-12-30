@@ -11,6 +11,7 @@ import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { SidebarSmallAds } from './common/SidebarSmallAds';
 import { buildPostUrl, slugify } from '../utils/urlUtils';
+import { getExternalSourceUrl } from '../utils/postModeUtils';
 
 interface RightSidebarEventsProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
@@ -104,21 +105,32 @@ export function RightSidebarEvents({ onNavigatePost }: RightSidebarEventsProps) 
               const dateInfo = parseEventDateInfo(ev.upcomingDate || ev.eventDate || ev.date, ev.eventTime);
               const isToday = ev.upcomingDate === todayYmd;
 
+              const externalUrl = getExternalSourceUrl({
+                postEntryType: ev.postEntryType,
+                embedCode: (ev as any).embedCode,
+                isExternalEmbed: (ev as any).isExternalEmbed,
+                externalUrl: (ev as any).externalUrl,
+                link: ev.ticketUrl,
+              });
+              const internalUrl = buildPostUrl({
+                type: 'event',
+                id: ev.id,
+                title: ev.title,
+                category: ev.category,
+                categoryName: ev.categoryName,
+                subcategory: ev.subcategory,
+                subcategoryName: ev.subcategoryName,
+              });
+
               return (
                 <a 
                   key={`ev-${ev.id}-${idx}`}
                   className="group flex flex-col gap-1 p-2 rounded-xl hover:bg-surface-container-low transition-colors cursor-pointer" 
-                  href={buildPostUrl({
-                    type: 'event',
-                    id: ev.id,
-                    title: ev.title,
-                    category: ev.category,
-                    categoryName: ev.categoryName,
-                    subcategory: ev.subcategory,
-                    subcategoryName: ev.subcategoryName,
-                  })}
-                  onClick={(e) => handleOpenEvent(ev, e)}
-                  title={`Odpri dogodek: ${ev.title}`}
+                  href={externalUrl || internalUrl}
+                  target={externalUrl ? '_blank' : undefined}
+                  rel={externalUrl ? 'noopener noreferrer' : undefined}
+                  onClick={externalUrl ? undefined : (e) => handleOpenEvent(ev, e)}
+                  title={externalUrl ? `Odpri izvirni dogodek: ${ev.title}` : `Odpri dogodek: ${ev.title}`}
                 >
                   <div className="flex items-center justify-between text-[11px] text-outline">
                     {isToday ? (

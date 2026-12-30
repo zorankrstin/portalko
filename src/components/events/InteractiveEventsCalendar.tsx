@@ -24,6 +24,7 @@ import {
   resolveEventDisplayDate,
 } from '../../utils/eventFilterUtils';
 import { slugify, buildPostUrl } from '../../utils/urlUtils';
+import { getExternalSourceUrl } from '../../utils/postModeUtils';
 import { scrollToPageTop } from '../../utils/scrollUtils';
 import { EventReminderButton } from './EventReminderButton';
 
@@ -613,27 +614,38 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2 overflow-y-auto pr-1 scrollbar-thin">
-                  {agendaItems.map((item) => (
+                  {agendaItems.map((item) => {
+                    const externalUrl = item.eventObj
+                      ? getExternalSourceUrl({
+                          postEntryType: item.eventObj.postEntryType,
+                          embedCode: (item.eventObj as any).embedCode,
+                          isExternalEmbed: (item.eventObj as any).isExternalEmbed,
+                          externalUrl: (item.eventObj as any).externalUrl,
+                          link: item.eventObj.ticketUrl,
+                        })
+                      : null;
+                    const internalUrl = item.eventObj
+                      ? buildPostUrl({
+                          type: 'event',
+                          id: item.eventObj.id,
+                          title: item.eventObj.title,
+                          category: item.eventObj.category,
+                          categoryName: item.eventObj.categoryName,
+                          subcategory: item.eventObj.subcategory,
+                          subcategoryName: item.eventObj.subcategoryName,
+                        })
+                      : `#event-${item.id}`;
+                    return (
                     <div
                       key={`${item.id}-${item.dateYmd}`}
                       className="p-2.5 rounded-xl bg-surface-container-lowest border border-surface-container/60 hover:border-surface-container-high transition-colors flex flex-col gap-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <a
-                          href={
-                            item.eventObj
-                              ? buildPostUrl({
-                                  type: 'event',
-                                  id: item.eventObj.id,
-                                  title: item.eventObj.title,
-                                  category: item.eventObj.category,
-                                  categoryName: item.eventObj.categoryName,
-                                  subcategory: item.eventObj.subcategory,
-                                  subcategoryName: item.eventObj.subcategoryName,
-                                })
-                              : `#event-${item.id}`
-                          }
-                          onClick={(e) => handleOpenEventDetail(item.eventObj, item.id, item.title, e)}
+                          href={externalUrl || internalUrl}
+                          target={externalUrl ? '_blank' : undefined}
+                          rel={externalUrl ? 'noopener noreferrer' : undefined}
+                          onClick={externalUrl ? undefined : (e) => handleOpenEventDetail(item.eventObj, item.id, item.title, e)}
                           className="text-xs font-bold text-on-surface hover:text-primary transition-colors line-clamp-2 flex-1"
                         >
                           {item.title}
@@ -673,7 +685,8 @@ export const InteractiveEventsCalendar: React.FC<InteractiveEventsCalendarProps>
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

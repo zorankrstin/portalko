@@ -158,8 +158,6 @@ export const RssPost: React.FC<RssPostProps> = ({
             </a>
             <span className="text-outline-variant" aria-hidden="true">·</span>
             <span className="text-on-surface-variant whitespace-nowrap" title={fullDateTime || displayDate}>{displayDate}</span>
-            <span className="text-outline-variant" aria-hidden="true">·</span>
-            <span className="text-outline text-[12px] whitespace-nowrap">RSS</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <BookmarkButton id={id} data={{ title, link, description, sourceName, pubDate, thumbnail: resolvedThumbnail || thumbnail, type: 'news', category: 'news' }} />

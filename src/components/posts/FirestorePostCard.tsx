@@ -3,13 +3,14 @@ import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
-import { Heart, MessageCircle, Edit3, Check, Ban, ArrowRight, Trash2, Loader2, BookOpen, Clock, Camera, Paperclip, Eye, MapPin } from 'lucide-react';
+import { Heart, MessageCircle, Edit3, Check, Ban, ArrowRight, ExternalLink, Trash2, Loader2, BookOpen, Clock, Camera, Paperclip, Eye, MapPin } from 'lucide-react';
 import { FirestorePost, deletePostInFirestore, deleteAdInFirestore, deleteEventInFirestore } from "../../services/firestoreService";
 import { useAuth } from "../../contexts/AuthContext";
 import { AdPost } from "./AdPost";
 import { DealPost } from "./DealPost";
 import { EventPost } from "./EventPost";
 import { PostModeMedia } from "./PostModeMedia";
+import { getExternalSourceUrl } from "../../utils/postModeUtils";
 import type { EditablePostItem } from "./EditPostModal";
 
 const EditPostModal = lazy(() => import("./EditPostModal").then(m => ({ default: m.EditPostModal })));
@@ -253,6 +254,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
           isPromoted={isPostPromoted}
           promotionBadgeType={promoBadge}
           isExternalEmbed={post.isExternalEmbed}
+          postEntryType={post.postEntryType}
           externalUrl={post.externalUrl}
           embedCode={post.embedCode}
           sourceName={post.sourceName}
@@ -308,6 +310,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
           isPromoted={isPostPromoted}
           promotionBadgeType={promoBadge}
           isExternalEmbed={post.isExternalEmbed}
+          postEntryType={post.postEntryType}
           externalUrl={post.externalUrl || post.dealLink}
           embedCode={post.embedCode}
           sourceName={post.sourceName}
@@ -366,6 +369,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
           isPromoted={isPostPromoted}
           promotionBadgeType={promoBadge}
           embedCode={post.embedCode}
+          postEntryType={post.postEntryType}
           externalUrl={post.externalUrl}
           isExternalEmbed={post.isExternalEmbed}
           onNavigatePost={onNavigatePost}
@@ -430,7 +434,20 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
 
   const authorUrl = `/avtor/${slugify(post.authorName)}`;
 
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType: post.postEntryType,
+    embedCode: post.embedCode,
+    isExternalEmbed: post.isExternalEmbed,
+    externalUrl: post.externalUrl || sourceEmbedUrl,
+    dealLink: post.dealLink,
+    sourceDomain: post.sourceDomain || resolvedEmbedMeta?.domain,
+    sourceName: post.sourceName || resolvedEmbedMeta?.siteName,
+  });
+
   const handleOpenDetail = (e?: React.MouseEvent) => {
+    if (externalTargetUrl) {
+      return;
+    }
     if (e) e.preventDefault();
     if (onNavigatePost) {
       const targetType = isDeal ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'blog';
@@ -639,10 +656,12 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
 
       <div className="flex flex-col gap-1.5">
         <a
-          href={postUrl}
-          onClick={handleOpenDetail}
+          href={externalTargetUrl || postUrl}
+          target={externalTargetUrl ? "_blank" : undefined}
+          rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+          onClick={externalTargetUrl ? undefined : handleOpenDetail}
           className="block group/title cursor-pointer"
-          title="Odpri samostojno stran objave"
+          title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran objave"}
         >
           <h2 className="text-[17px] sm:text-[18px] text-on-surface font-semibold leading-snug tracking-[-0.012em] group-hover/title:text-primary transition-colors">
             {post.title}
@@ -676,7 +695,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
           sourceName={post.sourceName || resolvedEmbedMeta?.siteName}
           sourceFavicon={post.sourceFavicon || resolvedEmbedMeta?.faviconUrl}
           isExternalEmbed={post.isExternalEmbed}
-          onImageClick={() => handleOpenDetail()}
+          onImageClick={externalTargetUrl ? undefined : () => handleOpenDetail()}
         />
       )}
 
@@ -724,8 +743,10 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
           />
 
           <a 
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="flex items-center gap-1.5 text-outline hover:text-on-surface text-label-md font-label-md transition-colors cursor-pointer"
           >
             <MessageCircle className="w-4 h-4" />
@@ -761,13 +782,15 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
 
         <div className="flex items-center gap-2">
           <a
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="px-3.5 py-1.5 rounded-xl bg-primary/8 hover:bg-primary text-primary hover:text-on-primary font-label-md text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer border border-primary/20 shadow-2xs"
-            title="Preberi celoten članek"
+            title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Preberi celoten članek"}
           >
-            <span>Preberi članek</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span>{externalTargetUrl ? "Odpri vir" : "Preberi članek"}</span>
+            {externalTargetUrl ? <ExternalLink className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
           </a>
         </div>
       </div>

@@ -5,7 +5,8 @@ import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
 import { MapPin, Star, Ticket, Clock, ExternalLink, Calendar } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
-import { PromotionBadgeType, PostDetailTarget, EventScheduleSlot } from "../../types";
+import { PromotionBadgeType, PostDetailTarget, EventScheduleSlot, PostEntryType } from "../../types";
+import { getExternalSourceUrl } from "../../utils/postModeUtils";
 import { getPlainTextSnippet } from "../../utils/textUtils";
 import { getActiveFallbackImage } from "../../services/portalSettingsService";
 import { buildPostUrl, buildTagUrl, navigateApp, slugify } from "../../utils/urlUtils";
@@ -66,6 +67,7 @@ export interface EventPostProps {
   embedCode?: string;
   externalUrl?: string;
   isExternalEmbed?: boolean;
+  postEntryType?: PostEntryType;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
   onAuthorClick?: (author: { name: string; id?: string; avatar?: string; role?: string; fromPostTarget?: PostDetailTarget }) => void;
@@ -113,6 +115,7 @@ export const EventPost: React.FC<EventPostProps> = ({
   embedCode,
   externalUrl,
   isExternalEmbed,
+  postEntryType,
   onNavigatePost,
   onTagClick,
   onAuthorClick,
@@ -253,7 +256,18 @@ export const EventPost: React.FC<EventPostProps> = ({
   const displayLocation = (hasMultipleLocations ? location : (resolvedDate.location || location)) || 'Slovenija';
   const showDistinctTime = displayTime && !displayDate?.includes(displayTime);
 
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType,
+    embedCode,
+    isExternalEmbed,
+    externalUrl,
+    link: ticketUrl,
+  });
+
   const handleOpenDetail = (e?: React.MouseEvent) => {
+    if (externalTargetUrl) {
+      return;
+    }
     if (e) e.preventDefault();
     if (onNavigatePost) {
       onNavigatePost({
@@ -565,10 +579,12 @@ export const EventPost: React.FC<EventPostProps> = ({
       <div className={`flex ${shouldShowMediaSlot ? 'flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4' : 'flex-col gap-3'}`}>
         {shouldShowMediaSlot && (
           <a
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center cursor-pointer group overflow-hidden"
-            title="Odpri samostojno stran tega dogodka"
+            title={externalTargetUrl ? "Odpri izvirni dogodek v novem zavihku" : "Odpri samostojno stran tega dogodka"}
           >
             <ResilientEmbedImage
               alt={title}
@@ -593,10 +609,12 @@ export const EventPost: React.FC<EventPostProps> = ({
         )}
         <div className="flex flex-col gap-2.5 flex-1 min-w-0">
           <a
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="block group/title cursor-pointer"
-            title="Odpri samostojno stran tega dogodka"
+            title={externalTargetUrl ? "Odpri izvirni dogodek v novem zavihku" : "Odpri samostojno stran tega dogodka"}
           >
             <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight group-hover/title:text-primary transition-colors">
               {title}
@@ -641,15 +659,28 @@ export const EventPost: React.FC<EventPostProps> = ({
         <div className="flex items-center gap-2.5 flex-wrap min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             {hasMultipleLocations ? (
-              <button
-                type="button"
-                onClick={handleOpenDetail}
-                className="flex items-center gap-1 text-secondary hover:underline transition-colors cursor-pointer text-left font-medium"
-                title={`Različne lokacije po datumih: ${distinctScheduleLocations.join(', ')}`}
-              >
-                <MapPin className="w-3.5 h-3.5 text-secondary shrink-0" />
-                <span>{distinctScheduleLocations.length} krajev ({distinctScheduleLocations.slice(0, 2).join(', ')}{distinctScheduleLocations.length > 2 ? '...' : ''})</span>
-              </button>
+              externalTargetUrl ? (
+                <a
+                  href={externalTargetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 text-secondary hover:underline transition-colors cursor-pointer text-left font-medium"
+                  title={`Različne lokacije po datumih: ${distinctScheduleLocations.join(', ')}`}
+                >
+                  <MapPin className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span>{distinctScheduleLocations.length} krajev ({distinctScheduleLocations.slice(0, 2).join(', ')}{distinctScheduleLocations.length > 2 ? '...' : ''})</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenDetail}
+                  className="flex items-center gap-1 text-secondary hover:underline transition-colors cursor-pointer text-left font-medium"
+                  title={`Različne lokacije po datumih: ${distinctScheduleLocations.join(', ')}`}
+                >
+                  <MapPin className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span>{distinctScheduleLocations.length} krajev ({distinctScheduleLocations.slice(0, 2).join(', ')}{distinctScheduleLocations.length > 2 ? '...' : ''})</span>
+                </button>
+              )
             ) : (
               <button
                 type="button"

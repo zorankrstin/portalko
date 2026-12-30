@@ -3,10 +3,11 @@ import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
-import { BookOpen, MoreHorizontal, Camera, Heart, MessageCircle, Eye, ArrowRight } from 'lucide-react';
+import { BookOpen, MoreHorizontal, Camera, Heart, MessageCircle, Eye, ArrowRight, ExternalLink } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
 import { PostModeMedia } from "./PostModeMedia";
-import { PromotionBadgeType } from "../../types";
+import { getExternalSourceUrl } from "../../utils/postModeUtils";
+import { PromotionBadgeType, PostEntryType } from "../../types";
 import { getPlainTextSnippet } from "../../utils/textUtils";
 import { handleImageFallbackError, getActiveFallbackImage } from "../../services/portalSettingsService";
 import { buildPostUrl, buildTagUrl, navigateApp, slugify } from "../../utils/urlUtils";
@@ -59,6 +60,7 @@ export interface BlogPostProps {
   embedCode?: string;
   externalUrl?: string;
   isExternalEmbed?: boolean;
+  postEntryType?: PostEntryType;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
 }
@@ -96,6 +98,7 @@ export const BlogPost: React.FC<BlogPostProps> = ({
   embedCode,
   externalUrl,
   isExternalEmbed,
+  postEntryType,
   onNavigatePost,
   onTagClick,
 }) => {
@@ -217,7 +220,19 @@ export const BlogPost: React.FC<BlogPostProps> = ({
     setHasError(true);
   };
 
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType,
+    embedCode,
+    isExternalEmbed,
+    externalUrl: externalUrl || sourceEmbedUrl,
+    sourceDomain: resolvedEmbedMeta?.domain,
+    sourceName: resolvedEmbedMeta?.siteName,
+  });
+
   const handleOpenDetail = (e?: React.MouseEvent) => {
+    if (externalTargetUrl) {
+      return;
+    }
     if (e) e.preventDefault();
     if (onNavigatePost) {
       onNavigatePost({
@@ -403,10 +418,12 @@ export const BlogPost: React.FC<BlogPostProps> = ({
       
       <div className="flex flex-col gap-1.5">
         <a 
-          href={postUrl}
-          onClick={handleOpenDetail}
+          href={externalTargetUrl || postUrl}
+          target={externalTargetUrl ? "_blank" : undefined}
+          rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+          onClick={externalTargetUrl ? undefined : handleOpenDetail}
           className="block group/title cursor-pointer"
-          title="Odpri samostojno stran članka"
+          title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran članka"}
         >
           <h2 className="text-[17px] sm:text-[18px] font-semibold text-on-surface leading-snug tracking-[-0.012em] group-hover/title:text-primary transition-colors">
             {title}
@@ -434,8 +451,9 @@ export const BlogPost: React.FC<BlogPostProps> = ({
           sourceDomain={resolvedEmbedMeta?.domain}
           sourceName={resolvedEmbedMeta?.siteName}
           sourceFavicon={resolvedEmbedMeta?.faviconUrl}
+          entryType={postEntryType}
           isExternalEmbed={isExternalEmbed}
-          onImageClick={() => handleOpenDetail()}
+          onImageClick={externalTargetUrl ? undefined : () => handleOpenDetail()}
         />
       )}
       
@@ -473,15 +491,28 @@ export const BlogPost: React.FC<BlogPostProps> = ({
             itemTitle={title}
             authorId={effectiveAuthorId}
           />
-          <button 
-            type="button"
-            onClick={handleOpenDetail}
-            aria-label={`Odpri komentarje (${commentsCount})`}
-            className="flex items-center gap-1.5 hover:text-primary transition-colors cursor-pointer"
-          >
-            <MessageCircle className="w-[1em] h-[1em] text-base" aria-hidden="true" />
-            <span>{commentsCount}</span>
-          </button>
+          {externalTargetUrl ? (
+            <a
+              href={externalTargetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Odpri izvirni vir v novem zavihku"
+              className="flex items-center gap-1.5 hover:text-primary transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-[1em] h-[1em] text-base" aria-hidden="true" />
+              <span>{commentsCount}</span>
+            </a>
+          ) : (
+            <button 
+              type="button"
+              onClick={handleOpenDetail}
+              aria-label={`Odpri komentarje (${commentsCount})`}
+              className="flex items-center gap-1.5 hover:text-primary transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-[1em] h-[1em] text-base" aria-hidden="true" />
+              <span>{commentsCount}</span>
+            </button>
+          )}
           <span className="flex items-center gap-1 text-outline">
             <Eye className="w-[1em] h-[1em] text-base" />
             <span>{viewsCount}</span>
@@ -505,13 +536,15 @@ export const BlogPost: React.FC<BlogPostProps> = ({
 
         <div className="flex items-center gap-2">
           <a
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="px-3.5 py-1.5 rounded-xl bg-primary/8 hover:bg-primary text-primary hover:text-on-primary font-label-md text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer border border-primary/20 shadow-2xs"
-            title="Preberi celoten članek"
+            title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Preberi celoten članek"}
           >
-            <span>Preberi članek</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span>{externalTargetUrl ? "Odpri vir" : "Preberi članek"}</span>
+            {externalTargetUrl ? <ExternalLink className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
           </a>
         </div>
       </div>

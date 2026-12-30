@@ -8,6 +8,7 @@ import { PostDetailTarget } from '../types';
 import { scrollToPageTop } from '../utils/scrollUtils';
 import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
 import { buildPostUrl, slugify } from '../utils/urlUtils';
+import { getExternalSourceUrl } from '../utils/postModeUtils';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { SidebarSmallAds } from './common/SidebarSmallAds';
@@ -90,19 +91,32 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
           {userDeals.length === 0 ? (
             <p className="text-xs text-outline py-2 text-center">Trenutno ni objavljenih ugodnosti.</p>
           ) : (
-            userDeals.slice(0, 3).map((deal, idx) => (
+            userDeals.slice(0, 3).map((deal, idx) => {
+              const externalUrl = getExternalSourceUrl({
+                postEntryType: deal.postEntryType,
+                embedCode: deal.embedCode,
+                isExternalEmbed: deal.isExternalEmbed,
+                externalUrl: deal.externalUrl,
+                dealLink: deal.dealLink,
+                sourceName: deal.sourceName,
+                sourceDomain: deal.sourceDomain,
+              });
+              const internalUrl = buildPostUrl({
+                type: 'deal',
+                id: deal.id,
+                title: deal.title,
+                category: deal.category,
+                categoryName: deal.categoryName,
+              });
+              return (
               <a
                 key={`deal-${deal.id}-${idx}`}
-                href={buildPostUrl({
-                  type: 'deal',
-                  id: deal.id,
-                  title: deal.title,
-                  category: deal.category,
-                  categoryName: deal.categoryName,
-                })}
-                onClick={(e) => handleOpenDeal(deal, e)}
+                href={externalUrl || internalUrl}
+                target={externalUrl ? '_blank' : undefined}
+                rel={externalUrl ? 'noopener noreferrer' : undefined}
+                onClick={externalUrl ? undefined : (e) => handleOpenDeal(deal, e)}
                 className="p-2 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all flex items-center gap-3 group border border-surface-container/50 cursor-pointer"
-                title={`Odpri ugodnost: ${deal.title}`}
+                title={externalUrl ? `Odpri izvirno ugodnost: ${deal.title}` : `Odpri ugodnost: ${deal.title}`}
               >
                 {deal.imageUrl && (
                   <img 
@@ -125,7 +139,8 @@ export function RightSidebarDeals({ onNavigatePost }: RightSidebarDealsProps = {
                   </h4>
                 </div>
               </a>
-            ))
+              );
+            })
           )}
         </div>
       </div>

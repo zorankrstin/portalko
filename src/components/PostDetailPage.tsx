@@ -61,6 +61,7 @@ import {
   composePostJsonLd,
 } from '../services/ogMetaGeneratorService';
 import { buildPostUrl, buildTagUrl, navigateApp, slugify, isCurrentPathValidForPost } from '../utils/urlUtils';
+import { getExternalSourceUrl } from '../utils/postModeUtils';
 import { parseTags } from '../utils/tagUtils';
 import { useEventFilter } from '../contexts/EventFilterContext';
 import { DEFAULT_CATEGORIES } from '../services/categoryService';
@@ -3494,6 +3495,14 @@ export function PostDetailPage({
                 categoryName: article.categoryName,
                 category: article.categoryId
               });
+              const externalTargetUrl = getExternalSourceUrl({
+                postEntryType: (article as any).postEntryType,
+                embedCode: (article as any).embedCode,
+                isExternalEmbed: (article as any).isExternalEmbed,
+                externalUrl: (article as any).externalUrl,
+                sourceName: (article as any).sourceName,
+                sourceDomain: (article as any).sourceDomain,
+              });
               const plainTitle = getPlainTextSnippet(article.title);
               const plainDescription = getPlainTextSnippet(article.description);
 
@@ -3501,14 +3510,20 @@ export function PostDetailPage({
                 <a
                   key={`rel-art-${article.id}-${idx}`}
                   id={`related-article-${article.id}`}
-                  href={postUrl}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToPageTop();
-                    onNavigatePost({ type: 'blog', id: article.id });
-                  }}
+                  href={externalTargetUrl || postUrl}
+                  target={externalTargetUrl ? '_blank' : undefined}
+                  rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                  onClick={
+                    externalTargetUrl
+                      ? undefined
+                      : (e) => {
+                          e.preventDefault();
+                          scrollToPageTop();
+                          onNavigatePost({ type: 'blog', id: article.id });
+                        }
+                  }
                   className="group flex flex-col bg-surface-container-low/40 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-primary/40 transition-all duration-300 ease-out overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={plainTitle}
+                  title={externalTargetUrl ? `Odpri izvirni vir: ${plainTitle}` : plainTitle}
                 >
                   {/* Thumbnail container */}
                   <div className="relative aspect-16/9 w-full overflow-hidden bg-surface-container">
@@ -3643,17 +3658,33 @@ export function PostDetailPage({
                 category: deal.category
               });
 
+              const externalTargetUrl = getExternalSourceUrl({
+                postEntryType: (deal as any).postEntryType,
+                embedCode: (deal as any).embedCode,
+                isExternalEmbed: (deal as any).isExternalEmbed,
+                externalUrl: (deal as any).externalUrl,
+                dealLink: (deal as any).link || (deal as any).dealLink,
+                sourceName: (deal as any).sourceName,
+                sourceDomain: (deal as any).sourceDomain,
+              });
+
               return (
                 <a
                   key={`rel-deal-${deal.id}-${idx}`}
-                  href={dealUrl}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToPageTop();
-                    onNavigatePost({ type: 'deal', id: deal.id });
-                  }}
+                  href={externalTargetUrl || dealUrl}
+                  target={externalTargetUrl ? '_blank' : undefined}
+                  rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                  onClick={
+                    externalTargetUrl
+                      ? undefined
+                      : (e) => {
+                          e.preventDefault();
+                          scrollToPageTop();
+                          onNavigatePost({ type: 'deal', id: deal.id });
+                        }
+                  }
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-amber-500/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={plainTitle}
+                  title={externalTargetUrl ? `Odpri izvirno ugodnost: ${plainTitle}` : plainTitle}
                 >
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
@@ -3694,17 +3725,31 @@ export function PostDetailPage({
                 category: evt.category
               });
 
+              const externalTargetUrl = getExternalSourceUrl({
+                postEntryType: (evt as any).postEntryType,
+                embedCode: (evt as any).embedCode,
+                isExternalEmbed: (evt as any).isExternalEmbed,
+                externalUrl: (evt as any).externalUrl,
+                link: (evt as any).ticketUrl,
+              });
+
               return (
                 <a
                   key={`rel-evt-${evt.id}-${idx}`}
-                  href={eventUrl}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToPageTop();
-                    onNavigatePost({ type: 'event', id: evt.id });
-                  }}
+                  href={externalTargetUrl || eventUrl}
+                  target={externalTargetUrl ? '_blank' : undefined}
+                  rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                  onClick={
+                    externalTargetUrl
+                      ? undefined
+                      : (e) => {
+                          e.preventDefault();
+                          scrollToPageTop();
+                          onNavigatePost({ type: 'event', id: evt.id });
+                        }
+                  }
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-secondary/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={plainTitle}
+                  title={externalTargetUrl ? `Odpri izvirni dogodek: ${plainTitle}` : plainTitle}
                 >
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
@@ -3739,17 +3784,32 @@ export function PostDetailPage({
                 category: ad.category
               });
 
+              const externalTargetUrl = getExternalSourceUrl({
+                postEntryType: (ad as any).postEntryType,
+                embedCode: (ad as any).embedCode,
+                isExternalEmbed: (ad as any).isExternalEmbed,
+                externalUrl: (ad as any).externalUrl,
+                sourceName: (ad as any).sourceName,
+                sourceDomain: (ad as any).sourceDomain,
+              });
+
               return (
                 <a
                   key={`rel-ad-${ad.id}-${idx}`}
-                  href={adUrl}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToPageTop();
-                    onNavigatePost({ type: 'ad', id: ad.id });
-                  }}
+                  href={externalTargetUrl || adUrl}
+                  target={externalTargetUrl ? '_blank' : undefined}
+                  rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                  onClick={
+                    externalTargetUrl
+                      ? undefined
+                      : (e) => {
+                          e.preventDefault();
+                          scrollToPageTop();
+                          onNavigatePost({ type: 'ad', id: ad.id });
+                        }
+                  }
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-primary/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={plainTitle}
+                  title={externalTargetUrl ? `Odpri izvirni oglas: ${plainTitle}` : plainTitle}
                 >
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">
                     <DetailCardThumbnail
@@ -3864,18 +3924,33 @@ export function PostDetailPage({
                 category: post.categoryId || post.categoryName
               });
 
+              const externalTargetUrl = getExternalSourceUrl({
+                postEntryType: (post as any).postEntryType,
+                embedCode: (post as any).embedCode,
+                isExternalEmbed: (post as any).isExternalEmbed,
+                externalUrl: post.externalUrl,
+                sourceName: post.sourceName,
+                sourceDomain: post.sourceDomain,
+              });
+
               return (
                 <a
                   key={`author-post-${post.id}-${idx}`}
                   id={`author-post-${post.id}`}
-                  href={postUrl}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    scrollToPageTop();
-                    onNavigatePost({ type: post.type, id: post.id });
-                  }}
+                  href={externalTargetUrl || postUrl}
+                  target={externalTargetUrl ? '_blank' : undefined}
+                  rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                  onClick={
+                    externalTargetUrl
+                      ? undefined
+                      : (e) => {
+                          e.preventDefault();
+                          scrollToPageTop();
+                          onNavigatePost({ type: post.type, id: post.id });
+                        }
+                  }
                   className="group flex flex-col bg-surface-container-low/50 hover:bg-surface-container-low rounded-2xl border border-surface-container/70 hover:border-primary/40 transition-all duration-200 overflow-hidden shadow-2xs hover:shadow-md cursor-pointer"
-                  title={plainPostTitle}
+                  title={externalTargetUrl ? `Odpri izvirni vir: ${plainPostTitle}` : plainPostTitle}
                 >
                   {/* Thumbnail container */}
                   <div className="relative aspect-16/10 w-full overflow-hidden bg-surface-container">

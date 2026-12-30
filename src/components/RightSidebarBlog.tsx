@@ -14,6 +14,7 @@ import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './common/FeaturedPromotedSidebar';
 import { SidebarSmallAds } from './common/SidebarSmallAds';
 import { buildPostUrl } from '../utils/urlUtils';
+import { getExternalSourceUrl } from '../utils/postModeUtils';
 
 interface RightSidebarBlogProps {
   onNavigatePost?: (target: PostDetailTarget) => void;
@@ -108,20 +109,37 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
           {blogPosts.length === 0 ? (
             <p className="text-xs text-outline py-3 text-center">Trenutno ni objavljenih blog prispevkov.</p>
           ) : (
-            blogPosts.map((post, idx) => (
+            blogPosts.map((post, idx) => {
+              const externalUrl = getExternalSourceUrl({
+                postEntryType: post.postEntryType,
+                embedCode: post.embedCode,
+                isExternalEmbed: post.isExternalEmbed,
+                externalUrl: post.externalUrl,
+                dealLink: post.dealLink,
+                sourceName: post.sourceName,
+                sourceDomain: post.sourceDomain,
+              });
+              const internalUrl = buildPostUrl({
+                type: 'blog',
+                id: post.id,
+                title: post.title,
+                category: post.category,
+                categoryName: post.categoryName,
+              });
+              return (
               <a
                 key={`blog-${post.id}-${idx}`}
-                href={buildPostUrl({
-                  type: 'blog',
-                  id: post.id,
-                  title: post.title,
-                  category: post.category,
-                  categoryName: post.categoryName,
-                })}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleOpenPost(post.id);
-                }}
+                href={externalUrl || internalUrl}
+                target={externalUrl ? '_blank' : undefined}
+                rel={externalUrl ? 'noopener noreferrer' : undefined}
+                onClick={
+                  externalUrl
+                    ? undefined
+                    : (e) => {
+                        e.preventDefault();
+                        handleOpenPost(post.id);
+                      }
+                }
                 className="group flex gap-2.5 p-2 rounded-xl hover:bg-surface-container-low transition-colors cursor-pointer"
               >
                 {post.imageUrl && (
@@ -151,7 +169,8 @@ export function RightSidebarBlog({ onNavigatePost }: RightSidebarBlogProps) {
                   </div>
                 </div>
               </a>
-            ))
+              );
+            })
           )}
         </div>
       </div>

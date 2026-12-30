@@ -23,6 +23,7 @@ import {
 } from '../../services/externalEmbedService';
 import { getPlainTextSnippet } from '../../utils/textUtils';
 import { buildPostUrl, slugify } from '../../utils/urlUtils';
+import { getExternalSourceUrl } from '../../utils/postModeUtils';
 import { scrollToPageTop } from '../../utils/scrollUtils';
 import type { PostDetailTarget, PromotionBadgeType, PromotionConfig } from '../../types';
 
@@ -305,6 +306,17 @@ export function FeaturedPromotedSidebar({
 
       <div className="flex flex-col gap-2">
         {promotedItems.map((item) => {
+          const raw = item.rawData as any;
+          const externalUrl = getExternalSourceUrl({
+            postEntryType: raw?.postEntryType,
+            embedCode: item.embedCode,
+            isExternalEmbed: raw?.isExternalEmbed,
+            externalUrl: item.externalUrl,
+            dealLink: raw?.dealLink,
+            link: raw?.ticketUrl || raw?.link,
+            sourceName: item.sourceName,
+            sourceDomain: item.sourceDomain,
+          });
           const href = buildPostUrl({
             type: item.itemType,
             id: item.id,
@@ -318,9 +330,11 @@ export function FeaturedPromotedSidebar({
           return (
             <a
               key={`featured-sidebar-${item.itemType}-${item.id}`}
-              href={href}
-              onClick={(e) => handleOpenItem(item, e)}
-              title={`Odpri izpostavljeno objavo: ${item.title}`}
+              href={externalUrl || href}
+              target={externalUrl ? '_blank' : undefined}
+              rel={externalUrl ? 'noopener noreferrer' : undefined}
+              onClick={externalUrl ? undefined : (e) => handleOpenItem(item, e)}
+              title={externalUrl ? `Odpri izvirno objavo: ${item.title}` : `Odpri izpostavljeno objavo: ${item.title}`}
               className="group flex items-start gap-2.5 p-2 rounded-xl bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/15 hover:border-amber-500/35 transition-colors cursor-pointer"
             >
               <FeaturedItemThumb item={item} />

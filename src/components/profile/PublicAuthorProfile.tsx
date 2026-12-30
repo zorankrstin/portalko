@@ -24,6 +24,7 @@ import { INITIAL_BLOG_POSTS, INITIAL_ADS, INITIAL_EVENTS } from '../../data/mock
 import { INITIAL_DEALS, HERO_BENTO_DEALS } from '../../data/mockDealsData';
 import { updatePageSeo } from '../../utils/seoUtils';
 import { buildPostUrl, slugify } from '../../utils/urlUtils';
+import { getExternalSourceUrl } from '../../utils/postModeUtils';
 import { getPlainTextSnippet } from '../../utils/textUtils';
 import { UserAvatar } from '../common/UserAvatar';
 import { isDummyAvatar, isUserUploadedAvatar, isCustomUploadedAvatar, resolveUserUploadedAvatar } from '../../utils/avatarUtils';
@@ -58,6 +59,8 @@ export interface AuthorItemCardData {
   imageUrl?: string;
   externalUrl?: string;
   embedCode?: string;
+  isExternalEmbed?: boolean;
+  postEntryType?: 'original' | 'url' | 'embed';
   sourceName?: string;
   sourceDomain?: string;
   sourceFavicon?: string;
@@ -398,6 +401,8 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
             skipRichTextLinks: itemType === 'post',
           }),
           embedCode: p.embedCode,
+          isExternalEmbed: p.isExternalEmbed,
+          postEntryType: p.postEntryType,
           sourceName: p.sourceName,
           sourceDomain: p.sourceDomain,
           sourceFavicon: p.sourceFavicon,
@@ -430,6 +435,8 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
           imageUrl: filterRealStoredImages([a.imageUrl, ...((a as any).images || [])])[0],
           externalUrl: resolvePostExternalUrlCandidate(a, { includeSocialEmbeds: true }),
           embedCode: a.embedCode,
+          isExternalEmbed: a.isExternalEmbed,
+          postEntryType: a.postEntryType,
           sourceName: a.sourceName,
           sourceDomain: a.sourceDomain,
           sourceFavicon: a.sourceFavicon,
@@ -468,6 +475,8 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
             skipRichTextLinks: true,
           }),
           embedCode: e.embedCode,
+          isExternalEmbed: e.isExternalEmbed,
+          postEntryType: e.postEntryType,
           sourceName: (e as any).sourceName,
           sourceDomain: (e as any).sourceDomain,
           sourceFavicon: (e as any).sourceFavicon,
@@ -959,6 +968,14 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
           <div className="flex flex-col gap-3">
             {filteredItems.map((item, idx) => {
               const postType = item.type === 'ad' ? 'ad' : item.type === 'event' ? 'event' : item.type === 'deal' ? 'deal' : 'blog';
+              const externalTargetUrl = getExternalSourceUrl({
+                postEntryType: item.postEntryType,
+                embedCode: item.embedCode,
+                isExternalEmbed: item.isExternalEmbed,
+                externalUrl: item.externalUrl,
+                sourceName: item.sourceName,
+                sourceDomain: item.sourceDomain,
+              });
               const itemUrl = buildPostUrl({
                 type: postType,
                 id: item.id,
@@ -975,11 +992,17 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                 >
                 <div className="flex items-start gap-3.5 flex-1 min-w-0">
                   <a
-                    href={itemUrl}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleCardClick(item);
-                    }}
+                    href={externalTargetUrl || itemUrl}
+                    target={externalTargetUrl ? '_blank' : undefined}
+                    rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                    onClick={
+                      externalTargetUrl
+                        ? undefined
+                        : (e) => {
+                            e.preventDefault();
+                            handleCardClick(item);
+                          }
+                    }
                     aria-label={getPlainTextSnippet(item.title)}
                     className="shrink-0"
                   >
@@ -1014,11 +1037,17 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
 
                     <h3 className="font-headline-sm text-sm sm:text-base font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-1">
                       <a
-                        href={itemUrl}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleCardClick(item);
-                        }}
+                        href={externalTargetUrl || itemUrl}
+                        target={externalTargetUrl ? '_blank' : undefined}
+                        rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                        onClick={
+                          externalTargetUrl
+                            ? undefined
+                            : (e) => {
+                                e.preventDefault();
+                                handleCardClick(item);
+                              }
+                        }
                         className="hover:underline focus:outline-none focus-visible:underline"
                       >
                         {getPlainTextSnippet(item.title)}
@@ -1072,14 +1101,20 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
 
                 <div className="self-end sm:self-center shrink-0">
                   <a
-                    href={itemUrl}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleCardClick(item);
-                    }}
+                    href={externalTargetUrl || itemUrl}
+                    target={externalTargetUrl ? '_blank' : undefined}
+                    rel={externalTargetUrl ? 'noopener noreferrer' : undefined}
+                    onClick={
+                      externalTargetUrl
+                        ? undefined
+                        : (e) => {
+                            e.preventDefault();
+                            handleCardClick(item);
+                          }
+                    }
                     className="inline-flex items-center gap-1 text-xs font-bold text-primary group-hover:translate-x-0.5 transition-transform hover:underline"
                   >
-                    Odpri objavo →
+                    {externalTargetUrl ? 'Odpri vir ↗' : 'Odpri objavo →'}
                   </a>
                 </div>
               </article>

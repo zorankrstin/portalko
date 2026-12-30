@@ -70,6 +70,7 @@ import { getFeedCardAnimationClass } from '../utils/animationUtils';
 import { slugify, buildPostUrl, buildTagUrl, navigateApp } from '../utils/urlUtils';
 import { parseTags } from '../utils/tagUtils';
 import { getPlainTextSnippet } from '../utils/textUtils';
+import { getExternalSourceUrl } from '../utils/postModeUtils';
 import { useCategories } from '../hooks/useCategories';
 import { SLOVENIA_REGIONS, POPULAR_SLOVENIA_TOWNS } from '../services/categoryService';
 import { PromotedBadge } from './common/PromotedBadge';
@@ -2291,7 +2292,20 @@ function DealFeedCard({
     subcategoryName: (deal as any).subcategoryName,
   });
 
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType: (deal as any).postEntryType,
+    embedCode: deal.embedCode,
+    isExternalEmbed: effectiveIsExternalEmbed,
+    externalUrl: effectiveExternalUrl,
+    dealLink: effectiveLink,
+    sourceName: effectiveSourceName,
+    sourceDomain: effectiveSourceDomain,
+  });
+
   const handleOpenDeal = (e?: React.MouseEvent) => {
+    if (externalTargetUrl) {
+      return;
+    }
     if (e) e.preventDefault();
     const resolvedImages =
       Array.isArray((deal as any).images) && (deal as any).images.length > 0
@@ -2507,10 +2521,12 @@ function DealFeedCard({
         {/* 2. ROW: Featured photo (left) alongside H2 title, post text & tags (right) */}
         <div className="flex flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4">
           <a
-            href={dealUrl}
-            onClick={handleOpenDeal}
+            href={externalTargetUrl || dealUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDeal}
             className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer"
-            title="Odpri samostojno stran te ugodnosti"
+            title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
           >
             <ResilientEmbedImage
               src={dealImg}
@@ -2533,7 +2549,14 @@ function DealFeedCard({
             />
           </a>
           <div className="flex flex-col gap-2.5 flex-1 min-w-0">
-            <a href={dealUrl} onClick={handleOpenDeal} className="block group/title cursor-pointer">
+            <a
+              href={externalTargetUrl || dealUrl}
+              target={externalTargetUrl ? "_blank" : undefined}
+              rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+              onClick={externalTargetUrl ? undefined : handleOpenDeal}
+              className="block group/title cursor-pointer"
+              title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
+            >
               <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight group-hover/title:text-primary transition-colors">
                 {cleanTitle}
               </h2>

@@ -38,6 +38,7 @@ import {
   resolvePostExternalUrlCandidate,
   useResolvedExternalEmbedState,
 } from '../services/externalEmbedService';
+import { getExternalSourceUrl } from '../utils/postModeUtils';
 
 function MaliOglasiFeedAdCard({
   ad,
@@ -80,6 +81,14 @@ function MaliOglasiFeedAdCard({
   const effectiveSourceFavicon = ad.sourceFavicon || resolvedExt?.faviconUrl;
 
   const shouldShowMediaSlot = Boolean(displayImage || effectiveIsExternal || ad.embedCode);
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType: ad.postEntryType,
+    embedCode: ad.embedCode,
+    isExternalEmbed: effectiveIsExternal,
+    externalUrl: effectiveExternalUrl,
+    sourceName: effectiveSourceName,
+    sourceDomain: effectiveSourceDomain,
+  });
 
   const authorAvatar = resolveUserUploadedAvatar(ad.authorAvatar, ad.authorId, ad.authorName, users);
   const isAuthorVerified = isUserVerified({
@@ -233,13 +242,19 @@ function MaliOglasiFeedAdCard({
       <div className={`flex ${shouldShowMediaSlot ? 'flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-4' : 'flex-col gap-3'}`}>
         {shouldShowMediaSlot && (
           <a
-            href={`#ad-${ad.id}`}
-            onClick={(e) => {
-              e.preventDefault();
-              window.location.hash = `ad-${ad.id}`;
-            }}
+            href={externalTargetUrl || `#ad-${ad.id}`}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={
+              externalTargetUrl
+                ? undefined
+                : (e) => {
+                    e.preventDefault();
+                    window.location.hash = `ad-${ad.id}`;
+                  }
+            }
             className="w-fit max-w-full sm:max-w-[176px] md:max-w-[200px] bg-surface-container-low/70 border border-surface-container rounded-xl p-1 shrink-0 relative flex items-center justify-center overflow-hidden cursor-pointer group"
-            title="Odpri samostojno stran tega oglasa"
+            title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : "Odpri samostojno stran tega oglasa"}
           >
             <ResilientEmbedImage
               alt={cleanTitle}
@@ -264,11 +279,18 @@ function MaliOglasiFeedAdCard({
         <div className="flex flex-col gap-2.5 flex-1 min-w-0">
           <h2 className="font-headline-sm text-headline-sm font-normal text-on-surface leading-tight hover:text-primary transition-colors">
             <a
-              href={`#ad-${ad.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                window.location.hash = `ad-${ad.id}`;
-              }}
+              href={externalTargetUrl || `#ad-${ad.id}`}
+              target={externalTargetUrl ? "_blank" : undefined}
+              rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+              onClick={
+                externalTargetUrl
+                  ? undefined
+                  : (e) => {
+                      e.preventDefault();
+                      window.location.hash = `ad-${ad.id}`;
+                    }
+              }
+              title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : undefined}
             >
               {cleanTitle}
             </a>
@@ -317,27 +339,42 @@ function MaliOglasiFeedAdCard({
             showLabel={true}
             buttonClassName="px-2.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer border border-surface-container"
           />
-          {effectiveExternalUrl && (
+          {externalTargetUrl ? (
             <a
-              href={normalizeExternalUrl(effectiveExternalUrl)}
+              href={externalTargetUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 border border-primary/25"
-              title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(effectiveExternalUrl)}`}
+              className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+              title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(externalTargetUrl)}`}
             >
               <span>Odpri vir</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
+          ) : (
+            <>
+              {effectiveExternalUrl && (
+                <a
+                  href={normalizeExternalUrl(effectiveExternalUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 border border-primary/25"
+                  title={`Odpri izvirni oglas na ${effectiveSourceDomain || extractDomainFromUrl(effectiveExternalUrl)}`}
+                >
+                  <span>Odpri vir</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              <button
+                onClick={() => {
+                  window.location.hash = `ad-${ad.id}`;
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+                <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
+              </button>
+            </>
           )}
-          <button
-            onClick={() => {
-              window.location.hash = `ad-${ad.id}`;
-            }}
-            className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            {effectiveExternalUrl ? <Search className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
-            <span>{effectiveExternalUrl ? 'Podrobnosti' : 'Kontakt'}</span>
-          </button>
         </div>
       </div>
     </article>

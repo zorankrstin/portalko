@@ -5,7 +5,8 @@ import { ReportButton } from "../ReportButton";
 import { LikeButton } from "../LikeButton";
 import { Copy, Check, ArrowRight, Sparkles, CheckCircle2, Clock, MapPin, ThumbsUp } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
-import { PromotionBadgeType, PostDetailTarget } from "../../types";
+import { PromotionBadgeType, PostDetailTarget, PostEntryType } from "../../types";
+import { getExternalSourceUrl } from "../../utils/postModeUtils";
 import { getPlainTextSnippet } from "../../utils/textUtils";
 import { getActiveFallbackImage } from "../../services/portalSettingsService";
 import { buildPostUrl, buildTagUrl, navigateApp, slugify } from "../../utils/urlUtils";
@@ -61,6 +62,7 @@ export interface DealPostProps {
   isExternalEmbed?: boolean;
   externalUrl?: string;
   embedCode?: string;
+  postEntryType?: PostEntryType;
   sourceName?: string;
   sourceDomain?: string;
   sourceFavicon?: string;
@@ -106,6 +108,7 @@ export const DealPost: React.FC<DealPostProps> = ({
   isExternalEmbed,
   externalUrl,
   embedCode,
+  postEntryType,
   sourceName,
   sourceDomain,
   sourceFavicon,
@@ -174,7 +177,20 @@ export const DealPost: React.FC<DealPostProps> = ({
 
   const authorUrl = `/avtor/${slugify(author)}`;
 
+  const externalTargetUrl = getExternalSourceUrl({
+    postEntryType,
+    embedCode,
+    isExternalEmbed,
+    externalUrl,
+    dealLink: link,
+    sourceName,
+    sourceDomain,
+  });
+
   const handleOpenDetail = (e?: React.MouseEvent) => {
+    if (externalTargetUrl) {
+      return;
+    }
     if (e) e.preventDefault();
     if (onNavigatePost) {
       onNavigatePost({
@@ -361,10 +377,12 @@ export const DealPost: React.FC<DealPostProps> = ({
       {/* PHOTO CONTAINER */}
       {shouldShowMediaSlot && (
         <a 
-          href={postUrl}
-          onClick={handleOpenDetail}
+          href={externalTargetUrl || postUrl}
+          target={externalTargetUrl ? "_blank" : undefined}
+          rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+          onClick={externalTargetUrl ? undefined : handleOpenDetail}
           className="sm:w-52 h-44 sm:h-auto sm:max-h-44 rounded-xl border border-outline-variant/60 bg-surface-container-low shrink-0 relative overflow-hidden block cursor-pointer"
-          title="Odpri samostojno stran te ugodnosti"
+          title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
         >
           <ResilientEmbedImage
             src={imgSrc}
@@ -472,9 +490,12 @@ export const DealPost: React.FC<DealPostProps> = ({
 
           {/* Title */}
           <a
-            href={postUrl}
-            onClick={handleOpenDetail}
+            href={externalTargetUrl || postUrl}
+            target={externalTargetUrl ? "_blank" : undefined}
+            rel={externalTargetUrl ? "noopener noreferrer" : undefined}
+            onClick={externalTargetUrl ? undefined : handleOpenDetail}
             className="block group/title cursor-pointer"
+            title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
           >
             <h3 className="font-headline-sm text-sm sm:text-base font-bold text-on-surface line-clamp-2 mt-1.5 group-hover/title:text-primary transition-colors leading-snug">
               {cleanTitle}
