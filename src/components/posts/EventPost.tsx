@@ -615,7 +615,7 @@ export const EventPost: React.FC<EventPostProps> = ({
               <div className={`${isGrid ? 'w-full' : 'w-full sm:w-40 sm:shrink-0 sm:self-stretch'} bg-surface-container-low overflow-hidden flex items-center justify-center`}>
                 <ResilientEmbedImage
                   alt={title}
-                  className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-contain"
+                  className="w-full h-auto block"
                   src={imgSrc}
                   fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
                   showLoadingShimmer={true}

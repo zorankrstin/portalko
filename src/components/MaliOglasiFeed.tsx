@@ -269,7 +269,7 @@ function MaliOglasiFeedAdCard({
               <div className="w-full sm:w-40 sm:shrink-0 bg-surface-container-low overflow-hidden flex items-center justify-center sm:self-stretch">
                 <ResilientEmbedImage
                   alt={cleanTitle}
-                  className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-contain"
+                  className="w-full h-auto block"
                   src={displayImage}
                   fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExt?.images || [])]}
                   showLoadingShimmer={true}

@@ -160,6 +160,20 @@ export const RssPost: React.FC<RssPostProps> = ({
             <span className="text-on-surface-variant whitespace-nowrap" title={fullDateTime || displayDate}>{displayDate}</span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            <ShareMenu 
+              id={id} 
+              url={link} 
+              type="news" 
+              title={title} 
+              description={description}
+              imageUrl={resolvedThumbnail || thumbnail}
+              category="Novice"
+              author={sourceName}
+              date={displayDate}
+              showCount={true}
+              initialSharesCount={sharesCount}
+              buttonClassName="p-1.5 rounded-lg hover:bg-surface-container text-outline hover:text-primary transition-colors flex items-center justify-center gap-1 cursor-pointer text-[12px]"
+            />
             <BookmarkButton id={id} data={{ title, link, description, sourceName, pubDate, thumbnail: resolvedThumbnail || thumbnail, type: 'news', category: 'news' }} />
           </div>
         </div>
@@ -173,7 +187,7 @@ export const RssPost: React.FC<RssPostProps> = ({
           {(resolvedThumbnail || getActiveFallbackImage(true, 'news')) && (
             <div className="w-full sm:w-40 sm:shrink-0 bg-surface-container-low overflow-hidden flex items-center justify-center sm:self-stretch">
               <img 
-                className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-cover" 
+                className="w-full h-auto block" 
                 src={resolvedThumbnail || getActiveFallbackImage(true, 'news')!} 
                 alt={title} 
                 loading="lazy"
@@ -197,23 +211,6 @@ export const RssPost: React.FC<RssPostProps> = ({
             </span>
           </div>
         </a>
-
-        <div className="flex items-center gap-3 pt-0.5">
-          <ShareMenu 
-            id={id} 
-            url={link} 
-            type="news" 
-            title={title} 
-            description={description}
-            imageUrl={resolvedThumbnail || thumbnail}
-            category="Novice"
-            author={sourceName}
-            date={displayDate}
-            showCount={true}
-            initialSharesCount={sharesCount}
-            buttonClassName="px-2 py-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[12px]"
-          />
-        </div>
       </div>
     </article>
   );

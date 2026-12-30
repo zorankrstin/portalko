@@ -2554,7 +2554,7 @@ function DealFeedCard({
                     src={dealImg}
                     fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
                     alt={cleanTitle}
-                    className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-contain"
+                    className="w-full h-auto block"
                     loading="lazy"
                     showLoadingShimmer={true}
                     isMetadataLoading={isExternalMetaLoading && !hasStoredImage}

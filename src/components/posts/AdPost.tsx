@@ -475,7 +475,7 @@ export const AdPost: React.FC<AdPostProps> = ({
                   src={imgSrc}
                   fallbackSrcs={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
                   alt={title}
-                  className="w-full h-40 sm:h-full max-h-[140px] sm:max-h-[132px] object-contain"
+                  className="w-full h-auto block"
                   showLoadingShimmer={true}
                   isMetadataLoading={isExternalMetaLoading && !hasStoredImage}
                   onAllImagesFailed={() => setHasError(true)}
