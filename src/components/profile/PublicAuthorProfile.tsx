@@ -737,8 +737,12 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
     for (const item of authorItems) {
       const outbound = getOutboundMetricsForItem(item, postMetricsMap);
       const internalViews = item.viewsCount || 0;
-      viewsMap[item.id] = internalViews + outbound.impressionsCount + outbound.clicksCount;
-      clicksMap[item.id] = internalViews + outbound.clicksCount;
+      viewsMap[item.id] = outbound.isExternal
+        ? internalViews + outbound.impressionsCount + outbound.clicksCount
+        : outbound.impressionsCount + Math.max(internalViews, outbound.clicksCount);
+      clicksMap[item.id] = outbound.isExternal
+        ? internalViews + outbound.clicksCount
+        : Math.max(internalViews, outbound.clicksCount);
     }
     return { itemTotalViewsById: viewsMap, itemTotalClicksById: clicksMap };
   }, [authorItems, postMetricsMap]);

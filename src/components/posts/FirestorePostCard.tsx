@@ -131,7 +131,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
     id: post.id,
     type: 'blog',
     url: externalTargetUrl || undefined,
-    enabled: !isDelegatedCardType && Boolean(externalTargetUrl),
+    enabled: !isDelegatedCardType && Boolean(post.id),
   });
 
   // Hide post if it is a draft, rejected, or archived, unless viewed by admin or author
@@ -464,6 +464,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
     if (externalTargetUrl) {
       return;
     }
+    recordOutboundClick();
     if (e) e.preventDefault();
     if (onNavigatePost) {
       const targetType = isDeal ? 'deal' : post.category === 'event' ? 'event' : post.category === 'ad' ? 'ad' : 'blog';
@@ -801,10 +802,11 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
               data={bookmarkData}
             />
           </div>
-          {externalTargetUrl && (
+          {post.id && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
+              isExternalLink={Boolean(externalTargetUrl)}
             />
           )}
         </div>

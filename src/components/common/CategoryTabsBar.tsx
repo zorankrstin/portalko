@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { ViewMode } from '../../types';
 import { SECTION_TO_SLUG } from '../../utils/urlUtils';
 
@@ -24,9 +24,10 @@ const CATEGORY_TABS: CategoryTab[] = [
 interface CategoryTabsBarProps {
   activeView: ViewMode;
   onViewChange: (view: ViewMode) => void;
+  heading?: ReactNode;
 }
 
-export function CategoryTabsBar({ activeView, onViewChange }: CategoryTabsBarProps) {
+export function CategoryTabsBar({ activeView, onViewChange, heading }: CategoryTabsBarProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Horizontally center the active tab on narrow viewports without moving vertical scroll
@@ -43,10 +44,12 @@ export function CategoryTabsBar({ activeView, onViewChange }: CategoryTabsBarPro
     }
   }, [activeView]);
 
-  return (
+  const navBar = (
     <nav
       aria-label="Kategorije vsebine"
-      className="sticky top-14 sm:top-[60px] z-20 bg-white/95 backdrop-blur-md border-b border-outline-variant/80 px-1 sm:px-2"
+      className={`${
+        heading ? '' : 'sticky top-14 sm:top-[60px] z-20 bg-white/95 backdrop-blur-md '
+      }border-b border-outline-variant/80 px-1 sm:px-2`}
     >
       <div
         ref={scrollContainerRef}
@@ -81,4 +84,15 @@ export function CategoryTabsBar({ activeView, onViewChange }: CategoryTabsBarPro
       </div>
     </nav>
   );
+
+  if (heading) {
+    return (
+      <div className="sticky top-14 sm:top-[60px] z-20 bg-white/95 backdrop-blur-md">
+        {heading}
+        {navBar}
+      </div>
+    );
+  }
+
+  return navBar;
 }

@@ -4,6 +4,7 @@ import { Eye, MousePointerClick } from 'lucide-react';
 interface OutboundMetricsCounterProps {
   impressionsCount: number;
   clicksCount: number;
+  isExternalLink?: boolean;
   className?: string;
 }
 
@@ -18,8 +19,13 @@ function formatCompactCount(value: number): string {
 export const OutboundMetricsCounter: React.FC<OutboundMetricsCounterProps> = ({
   impressionsCount,
   clicksCount,
+  isExternalLink = true,
   className = '',
 }) => {
+  const clicksLabel = isExternalLink
+    ? `Kliki na zunanjo povezavo: ${clicksCount}`
+    : `Kliki na notranjo povezavo: ${clicksCount}`;
+
   return (
     <div
       className={`inline-flex items-center gap-1 text-[12px] font-medium leading-none text-on-surface-variant tabular-nums select-none shrink-0 ${className}`}
@@ -34,8 +40,8 @@ export const OutboundMetricsCounter: React.FC<OutboundMetricsCounterProps> = ({
       </span>
       <span
         className="h-7 px-2 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap"
-        title={`Kliki na zunanjo povezavo: ${clicksCount}`}
-        aria-label={`Kliki na zunanjo povezavo: ${clicksCount}`}
+        title={clicksLabel}
+        aria-label={clicksLabel}
       >
         <MousePointerClick className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span className="leading-none">{formatCompactCount(clicksCount)}</span>

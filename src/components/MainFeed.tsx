@@ -231,13 +231,8 @@ export function MainFeed({ searchQuery = '', onNavigatePost, onTagClick, onAutho
 
   return (
     <div className="flex flex-col">
-      {/* Glavna SEO glava portala */}
-      <header className="px-3 sm:px-4 pt-3.5 pb-2.5 bg-white border-b border-outline-variant/60 flex flex-col gap-0.5">
-        <h1 className="text-[20px] sm:text-[22px] font-bold text-on-surface tracking-tight leading-tight">
-          {searchQuery 
-            ? `Rezultati iskanja: "${searchQuery}"` 
-            : (currentSeo?.h1 || 'Portalko')}
-        </h1>
+      {/* Podnaslov portala */}
+      <header className="px-3 sm:px-4 py-2.5 bg-white border-b border-outline-variant/60">
         <p className="text-[13px] text-on-surface-variant">
           {searchQuery
             ? 'Iskanje po vseh vsebinah portala: novice, mali oglasi, dogodki in ugodnosti'

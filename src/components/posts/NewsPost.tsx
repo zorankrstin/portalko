@@ -3,6 +3,8 @@ import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { LikeButton } from "../LikeButton";
 import { useExternalLikeCount } from "../../services/likeCountsService";
+import { useOutboundCardMetrics } from "../../services/postMetricsService";
+import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
 import { ExternalLink } from 'lucide-react';
 
 export interface NewsPostProps {
@@ -49,8 +51,21 @@ export const NewsPost: React.FC<NewsPostProps> = ({
     enabled: Boolean(id),
   });
 
+  const hasExternalLink = Boolean(link && link.startsWith('http'));
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id,
+    type: 'news',
+    url: link,
+    enabled: hasExternalLink,
+  });
+
   return (
-    <article className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 hover:border-surface-container-high transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col gap-space-sm border-l-4 border-l-outline-variant">
+    <article ref={cardRef} className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 hover:border-surface-container-high transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col gap-space-sm border-l-4 border-l-outline-variant">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-md bg-surface-variant flex items-center justify-center font-bold text-xs text-on-surface-variant">
@@ -65,7 +80,7 @@ export const NewsPost: React.FC<NewsPostProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <a className="font-label-caps text-label-caps text-primary hover:underline flex items-center gap-0.5 hidden sm:flex" href={link} rel="noopener noreferrer" target="_blank">
+          <a className="font-label-caps text-label-caps text-primary hover:underline flex items-center gap-0.5 hidden sm:flex" href={link} onClick={hasExternalLink ? recordOutboundClick : undefined} rel="noopener noreferrer" target="_blank">
             <span>Beri na viru</span>
             <ExternalLink className="w-[1em] h-[1em] text-xs" />
           </a>
@@ -74,7 +89,7 @@ export const NewsPost: React.FC<NewsPostProps> = ({
       
       <div className="flex flex-col gap-1">
         <h3 className="font-headline-sm text-headline-sm text-on-surface">
-          <a className="hover:underline" href={link} rel="noopener noreferrer" target="_blank">
+          <a className="hover:underline" href={link} onClick={hasExternalLink ? recordOutboundClick : undefined} rel="noopener noreferrer" target="_blank">
             {title}
           </a>
         </h3>
@@ -118,6 +133,13 @@ export const NewsPost: React.FC<NewsPostProps> = ({
             data={bookmarkData}
           />
         </div>
+        {hasExternalLink && (
+          <OutboundMetricsCounter
+            impressionsCount={impressionsCount}
+            clicksCount={clicksCount}
+            isExternalLink={true}
+          />
+        )}
       </div>
     </article>
   );

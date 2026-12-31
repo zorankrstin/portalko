@@ -354,8 +354,15 @@ export const AdPost: React.FC<AdPostProps> = ({
     id,
     type: 'ad',
     url: externalTargetUrl || undefined,
-    enabled: Boolean(externalTargetUrl),
+    enabled: !isDemoAd,
   });
+
+  const handleOpenDetailTracked = (e?: React.MouseEvent) => {
+    if (!externalTargetUrl) {
+      recordOutboundClick();
+    }
+    handleOpenDetail(e);
+  };
 
   return (
     <article
@@ -465,7 +472,7 @@ export const AdPost: React.FC<AdPostProps> = ({
               href={externalTargetUrl || postUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
               className="block group/rss"
               title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : undefined}
             >
@@ -491,7 +498,7 @@ export const AdPost: React.FC<AdPostProps> = ({
               imageUrl={hasVisibleImage ? imgSrc : undefined}
               fallbackImages={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
               isExternalEmbed={effectiveIsExternalEmbed}
-              onImageClick={externalTargetUrl ? undefined : () => handleOpenDetail()}
+              onImageClick={externalTargetUrl ? undefined : () => handleOpenDetailTracked()}
             />
           </div>
         ) : (
@@ -499,7 +506,7 @@ export const AdPost: React.FC<AdPostProps> = ({
             href={externalTargetUrl || postUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
             className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
             title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : "Odpri samostojno stran tega malega oglasa"}
           >
@@ -617,10 +624,11 @@ export const AdPost: React.FC<AdPostProps> = ({
               data={bookmarkData}
             />
           </div>
-          {externalTargetUrl && (
+          {!isDemoAd && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
+              isExternalLink={Boolean(externalTargetUrl)}
             />
           )}
         </div>

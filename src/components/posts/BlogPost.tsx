@@ -324,8 +324,15 @@ export const BlogPost: React.FC<BlogPostProps> = ({
     id,
     type: 'blog',
     url: externalTargetUrl || undefined,
-    enabled: Boolean(externalTargetUrl),
+    enabled: !isDemoBlog,
   });
+
+  const handleOpenDetailTracked = (e?: React.MouseEvent) => {
+    if (!externalTargetUrl) {
+      recordOutboundClick();
+    }
+    handleOpenDetail(e);
+  };
 
   return (
     <article ref={cardRef} className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/50 flex items-start gap-3 group/article ${
@@ -419,7 +426,7 @@ export const BlogPost: React.FC<BlogPostProps> = ({
               href={externalTargetUrl || postUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
               className="group/rss block"
               title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran članka"}
             >
@@ -452,7 +459,7 @@ export const BlogPost: React.FC<BlogPostProps> = ({
             href={externalTargetUrl || postUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
             className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
             title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran članka"}
           >
@@ -558,10 +565,11 @@ export const BlogPost: React.FC<BlogPostProps> = ({
               data={bookmarkData}
             />
           </div>
-          {externalTargetUrl && (
+          {!isDemoBlog && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
+              isExternalLink={Boolean(externalTargetUrl)}
             />
           )}
         </div>

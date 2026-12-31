@@ -2399,8 +2399,15 @@ function DealFeedCard({
     id: deal.id,
     type: 'deal',
     url: externalTargetUrl || undefined,
-    enabled: Boolean(externalTargetUrl),
+    enabled: Boolean(deal.id),
   });
+
+  const handleOpenDealTracked = (e?: React.MouseEvent) => {
+    if (!externalTargetUrl) {
+      recordOutboundClick();
+    }
+    handleOpenDeal(e);
+  };
 
   return (
     <div className={getFeedCardAnimationClass(idx, pageSize)}>
@@ -2499,7 +2506,7 @@ function DealFeedCard({
                 href={dealTargetUrl}
                 target={externalTargetUrl ? "_blank" : undefined}
                 rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-                onClick={externalTargetUrl ? recordOutboundClick : handleOpenDeal}
+                onClick={externalTargetUrl ? recordOutboundClick : handleOpenDealTracked}
                 className="block group/rss"
                 title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
               >
@@ -2526,7 +2533,7 @@ function DealFeedCard({
                 fallbackImages={[...realStoredImages.slice(1), ...(resolvedExternalMeta?.images || [])]}
                 isExternalEmbed={effectiveIsExternalEmbed}
                 dealLink={effectiveLink}
-                onImageClick={externalTargetUrl ? undefined : () => handleOpenDeal()}
+                onImageClick={externalTargetUrl ? undefined : () => handleOpenDealTracked()}
               />
             </div>
           ) : (
@@ -2534,7 +2541,7 @@ function DealFeedCard({
               href={dealTargetUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDeal}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDealTracked}
               className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
               title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
             >
@@ -2697,10 +2704,11 @@ function DealFeedCard({
                 }}
               />
             </div>
-            {externalTargetUrl && (
+            {deal.id && (
               <OutboundMetricsCounter
                 impressionsCount={impressionsCount}
                 clicksCount={clicksCount}
+                isExternalLink={Boolean(externalTargetUrl)}
               />
             )}
           </div>

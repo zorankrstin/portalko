@@ -33,18 +33,22 @@ export const QuickComposeBar: React.FC<QuickComposeBarProps> = ({
   const { currentUser } = useAuth();
   const role = currentUser?.role || 'guest';
 
-  const [selectedType, setSelectedType] = useState<'post' | 'ad' | 'event' | 'deal'>(defaultType);
+  const [selectedType, setSelectedType] = useState<'post' | 'ad' | 'event' | 'deal' | null>(() =>
+    showCategoryPills ? null : defaultType
+  );
   const [draftInput, setDraftInput] = useState('');
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [launchMode, setLaunchMode] = useState<PostEntryType>('original');
   const [launchValue, setLaunchValue] = useState('');
 
   React.useEffect(() => {
-    setSelectedType(defaultType);
-  }, [defaultType]);
+    setSelectedType(showCategoryPills ? null : defaultType);
+  }, [defaultType, showCategoryPills]);
+
+  const effectiveType = selectedType ?? defaultType;
 
   const canPostSelected =
-    role === 'guest' ? true : canUserPostContentType(role, selectedType, currentUser);
+    role === 'guest' ? true : canUserPostContentType(role, effectiveType, currentUser);
 
   const openWithMode = (mode: PostEntryType, value?: string) => {
     setLaunchMode(mode);
@@ -70,11 +74,11 @@ export const QuickComposeBar: React.FC<QuickComposeBarProps> = ({
 
   const resolvedPlaceholder =
     placeholder ||
-    (selectedType === 'deal'
+    (effectiveType === 'deal'
       ? 'Delite akcijo, povezavo ali video…'
-      : selectedType === 'event'
+      : effectiveType === 'event'
       ? 'Objavite dogodek ali prilepite povezavo…'
-      : selectedType === 'post'
+      : effectiveType === 'post'
       ? 'Napišite objavo, delite članek ali vdelajte video…'
       : 'Objavite mali oglas ali prilepite povezavo…');
 
@@ -194,7 +198,7 @@ export const QuickComposeBar: React.FC<QuickComposeBarProps> = ({
               setIsComposeOpen(false);
               setDraftInput('');
             }}
-            initialType={selectedType}
+            initialType={effectiveType}
             initialMode={launchMode}
             initialInputValue={launchValue}
             onPostCreated={onPostCreated}

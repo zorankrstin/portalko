@@ -503,8 +503,15 @@ export const EventPost: React.FC<EventPostProps> = ({
     id,
     type: 'event',
     url: externalTargetUrl || undefined,
-    enabled: Boolean(externalTargetUrl),
+    enabled: !isDemoEvent,
   });
+
+  const handleOpenDetailTracked = (e?: React.MouseEvent) => {
+    if (!externalTargetUrl) {
+      recordOutboundClick();
+    }
+    handleOpenDetail(e);
+  };
 
   return (
     <article
@@ -611,7 +618,7 @@ export const EventPost: React.FC<EventPostProps> = ({
               href={eventTargetUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
               className="block group/rss"
               title={externalTargetUrl ? "Odpri izvirni dogodek v novem zavihku" : "Odpri samostojno stran tega dogodka"}
             >
@@ -637,7 +644,7 @@ export const EventPost: React.FC<EventPostProps> = ({
               imageUrl={hasVisibleImage ? imgSrc : undefined}
               fallbackImages={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
               isExternalEmbed={isExternalEmbed}
-              onImageClick={externalTargetUrl ? undefined : () => handleOpenDetail()}
+              onImageClick={externalTargetUrl ? undefined : () => handleOpenDetailTracked()}
             />
           </div>
         ) : (
@@ -645,7 +652,7 @@ export const EventPost: React.FC<EventPostProps> = ({
             href={eventTargetUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
             className={`group/rss flex ${isGrid ? 'flex-col' : 'flex-col sm:flex-row'} gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors`}
             title={externalTargetUrl ? "Odpri izvirni dogodek v novem zavihku" : "Odpri samostojno stran tega dogodka"}
           >
@@ -717,7 +724,7 @@ export const EventPost: React.FC<EventPostProps> = ({
               rel="noopener noreferrer"
               onClick={(e) => {
                 e.stopPropagation();
-                if (externalTargetUrl) {
+                if (!isDemoEvent) {
                   recordOutboundClick();
                 }
               }}
@@ -788,10 +795,11 @@ export const EventPost: React.FC<EventPostProps> = ({
               data={bookmarkData}
             />
           </div>
-          {externalTargetUrl && (
+          {!isDemoEvent && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
+              isExternalLink={Boolean(externalTargetUrl)}
             />
           )}
         </div>

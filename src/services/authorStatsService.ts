@@ -130,7 +130,7 @@ export function getOutboundMetricsForItem(
     sourceName?: string;
   },
   metricsMap: Record<string, PostMetricEntry>
-): { impressionsCount: number; clicksCount: number } {
+): { impressionsCount: number; clicksCount: number; isExternal: boolean } {
   const externalUrl = getExternalSourceUrl({
     postEntryType: item.postEntryType as any,
     embedCode: item.embedCode,
@@ -142,6 +142,7 @@ export function getOutboundMetricsForItem(
     sourceName: item.sourceName,
   });
 
+  const isExternal = Boolean(externalUrl);
   const metricType: ShareTargetType = normalizeShareTargetType(item.type === 'post' ? 'blog' : item.type);
   const key = computeCanonicalShareKey({
     id: item.id,
@@ -149,10 +150,11 @@ export function getOutboundMetricsForItem(
     url: externalUrl || undefined,
   });
   const entry = metricsMap[key];
-  if (!entry) return { impressionsCount: 0, clicksCount: 0 };
+  if (!entry) return { impressionsCount: 0, clicksCount: 0, isExternal };
   return {
     impressionsCount: sanitizeInt(entry.impressionsCount),
     clicksCount: sanitizeInt(entry.clicksCount),
+    isExternal,
   };
 }
 
@@ -297,6 +299,7 @@ export async function bankDeletedDocumentStats(params: {
 
   let outboundImpressions = 0;
   let outboundClicks = 0;
+  let isExternal = false;
   try {
     const externalUrl = getExternalSourceUrl({
       postEntryType: data.postEntryType,
@@ -308,6 +311,7 @@ export async function bankDeletedDocumentStats(params: {
       sourceDomain: data.sourceDomain,
       sourceName: data.sourceName,
     });
+    isExternal = Boolean(externalUrl);
     const metricKey = computeCanonicalShareKey({
       id: docId,
       type: metricType,
@@ -324,8 +328,12 @@ export async function bankDeletedDocumentStats(params: {
   }
 
   const internalViews = sanitizeInt(data.viewsCount);
-  const addedViews = internalViews + outboundImpressions + outboundClicks;
-  const addedClicks = internalViews + outboundClicks;
+  const addedViews = isExternal
+    ? internalViews + outboundImpressions + outboundClicks
+    : outboundImpressions + Math.max(internalViews, outboundClicks);
+  const addedClicks = isExternal
+    ? internalViews + outboundClicks
+    : Math.max(internalViews, outboundClicks);
   const addedLikes = sanitizeInt(data.likesCount) + sanitizeInt(data.lovesCount);
 
   const ref = doc(db, 'author_stats', authorKey);

@@ -1018,6 +1018,17 @@ export default function App() {
               <CategoryTabsBar
                 activeView={activeNavView}
                 onViewChange={handleViewChange}
+                heading={
+                  currentView === 'main' ? (
+                    <div className="px-3 sm:px-4 pt-2.5 pb-1.5 border-b border-outline-variant/40 flex items-center justify-center">
+                      <h1 className="text-[20px] sm:text-[22px] font-bold text-on-surface tracking-tight leading-tight text-center truncate max-w-full">
+                        {searchQuery
+                          ? `Rezultati iskanja: "${searchQuery}"`
+                          : (seoMap?.main?.h1 || DEFAULT_PAGE_SEO.main?.h1 || 'Portalko')}
+                      </h1>
+                    </div>
+                  ) : undefined
+                }
               />
             )}
 

@@ -385,6 +385,7 @@ export const DealPost: React.FC<DealPostProps> = ({
   const displayCategory = categoryName || category || 'Akcija';
   const dealTargetUrl = externalTargetUrl || postUrl;
 
+  const isDemoDeal = !id || id === 'default' || id === 'deal';
   const {
     ref: cardRef,
     impressionsCount,
@@ -394,8 +395,15 @@ export const DealPost: React.FC<DealPostProps> = ({
     id,
     type: 'deal',
     url: externalTargetUrl || undefined,
-    enabled: Boolean(externalTargetUrl),
+    enabled: !isDemoDeal,
   });
+
+  const handleOpenDetailTracked = (e?: React.MouseEvent) => {
+    if (!externalTargetUrl) {
+      recordOutboundClick();
+    }
+    handleOpenDetail(e);
+  };
 
   return (
     <article
@@ -496,7 +504,7 @@ export const DealPost: React.FC<DealPostProps> = ({
               href={dealTargetUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
               className="block group/rss"
               title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
             >
@@ -523,7 +531,7 @@ export const DealPost: React.FC<DealPostProps> = ({
               fallbackImages={[...realStoredImages.slice(1), ...(resolvedEmbedMeta?.images || [])]}
               isExternalEmbed={Boolean(isExternalEmbed || resolvedExternalUrl)}
               dealLink={link}
-              onImageClick={externalTargetUrl ? undefined : () => handleOpenDetail()}
+              onImageClick={externalTargetUrl ? undefined : () => handleOpenDetailTracked()}
             />
           </div>
         ) : (
@@ -531,7 +539,7 @@ export const DealPost: React.FC<DealPostProps> = ({
             href={dealTargetUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetailTracked}
             className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
             title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
           >
@@ -670,10 +678,11 @@ export const DealPost: React.FC<DealPostProps> = ({
               data={bookmarkData}
             />
           </div>
-          {externalTargetUrl && (
+          {!isDemoDeal && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
+              isExternalLink={Boolean(externalTargetUrl)}
             />
           )}
         </div>

@@ -124,12 +124,12 @@ function MaliOglasiFeedAdCard({
     id: ad.id,
     type: 'ad',
     url: externalTargetUrl || undefined,
-    enabled: Boolean(externalTargetUrl),
+    enabled: Boolean(ad.id),
   });
 
   const handleOpenAd = (e: React.MouseEvent) => {
+    recordOutboundClick();
     if (externalTargetUrl) {
-      recordOutboundClick();
       return;
     }
     e.preventDefault();
@@ -266,7 +266,7 @@ function MaliOglasiFeedAdCard({
               imageUrl={displayImage || undefined}
               fallbackImages={[...realStoredImages.slice(1), ...(resolvedExt?.images || [])]}
               isExternalEmbed={effectiveIsExternal}
-              onImageClick={externalTargetUrl ? undefined : () => { window.location.hash = `ad-${ad.id}`; }}
+              onImageClick={externalTargetUrl ? undefined : () => { recordOutboundClick(); window.location.hash = `ad-${ad.id}`; }}
             />
           </div>
         ) : (
@@ -413,10 +413,11 @@ function MaliOglasiFeedAdCard({
               }}
             />
           </div>
-          {externalTargetUrl && (
+          {ad.id && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
+              isExternalLink={Boolean(externalTargetUrl)}
             />
           )}
         </div>
