@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo } from "react";
 import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
+import { AdminEditPostButton } from "../common/AdminEditPostButton";
+import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
+import { useOutboundCardMetrics } from "../../services/postMetricsService";
 import { LikeButton } from "../LikeButton";
 import { MapPin, Star, Ticket, Clock, ExternalLink, Calendar } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
@@ -491,8 +494,21 @@ export const EventPost: React.FC<EventPostProps> = ({
     );
   }
 
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id,
+    type: 'event',
+    url: externalTargetUrl || undefined,
+    enabled: Boolean(externalTargetUrl),
+  });
+
   return (
     <article
+      ref={cardRef}
       className={`transition-colors flex items-start gap-3 min-w-0 ${
         isGrid
           ? `h-full rounded-2xl border p-3.5 ${isPromoted ? 'border-amber-500/40 bg-amber-50/30' : 'border-outline-variant/80 bg-white hover:bg-surface-container-low/50'}`
@@ -557,6 +573,29 @@ export const EventPost: React.FC<EventPostProps> = ({
 
           <div className="flex items-center gap-1 shrink-0">
             {isPromoted && <PromotedBadge type={promotionBadgeType} size="sm" />}
+            <AdminEditPostButton
+              id={id}
+              type="event"
+              fallbackItem={{
+                id,
+                title,
+                content: description,
+                price: displayPrice,
+                location: displayLocation,
+                eventDate: resolvedDate.dateYmd || eventDate,
+                eventTime: displayTime,
+                eventDates,
+                eventSchedule,
+                ticketUrl,
+                authorName: effectiveAuthorDisplayName,
+                authorId: effectiveAuthorId,
+                categoryName,
+                imageUrl: hasVisibleImage ? imgSrc : undefined,
+                tags: normalizedTags.length > 0 ? normalizedTags : undefined,
+                externalUrl: sourceEmbedUrl || externalUrl,
+                isExternalEmbed: Boolean(isExternalEmbed || sourceEmbedUrl || externalUrl),
+              }}
+            />
             <BookmarkButton id={id} data={bookmarkData} />
             <ReportButton
               targetId={id}
@@ -573,7 +612,7 @@ export const EventPost: React.FC<EventPostProps> = ({
               href={eventTargetUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? undefined : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
               className="block group/rss"
               title={externalTargetUrl ? "Odpri izvirni dogodek v novem zavihku" : "Odpri samostojno stran tega dogodka"}
             >
@@ -607,7 +646,7 @@ export const EventPost: React.FC<EventPostProps> = ({
             href={eventTargetUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? undefined : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
             className={`group/rss flex ${isGrid ? 'flex-col' : 'flex-col sm:flex-row'} gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors`}
             title={externalTargetUrl ? "Odpri izvirni dogodek v novem zavihku" : "Odpri samostojno stran tega dogodka"}
           >
@@ -692,7 +731,12 @@ export const EventPost: React.FC<EventPostProps> = ({
               href={ticketUrl.startsWith('http') ? ticketUrl : `https://${ticketUrl}`}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (externalTargetUrl) {
+                  recordOutboundClick();
+                }
+              }}
               className="inline-flex items-center gap-1 text-[12px] font-medium text-amber-700 hover:underline whitespace-nowrap"
               title="Kupi vstopnice za ta dogodek"
             >
@@ -719,6 +763,13 @@ export const EventPost: React.FC<EventPostProps> = ({
               #{tag}
             </a>
           ))}
+          {externalTargetUrl && (
+            <OutboundMetricsCounter
+              impressionsCount={impressionsCount}
+              clicksCount={clicksCount}
+              className="ml-auto"
+            />
+          )}
         </div>
       </div>
     </article>

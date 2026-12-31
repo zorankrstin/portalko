@@ -32,6 +32,8 @@ import {
   resolvePostExternalUrlCandidate,
   useResolvedExternalEmbedState,
 } from "../../services/externalEmbedService";
+import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
+import { useOutboundCardMetrics } from "../../services/postMetricsService";
 import type { PostDetailTarget, PromotionTargetSection } from "../../types";
 
 export interface FirestorePostCardProps {
@@ -107,6 +109,30 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
   const isAdminOrSuper = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
   const isAuthor = currentUser?.id === post.authorId;
   const canEdit = isAdminOrSuper || isAuthor;
+
+  const externalTargetUrl = !isDelegatedCardType
+    ? getExternalSourceUrl({
+        postEntryType: post.postEntryType,
+        embedCode: post.embedCode,
+        isExternalEmbed: post.isExternalEmbed,
+        externalUrl: post.externalUrl || sourceEmbedUrl,
+        dealLink: post.dealLink,
+        sourceDomain: post.sourceDomain || resolvedEmbedMeta?.domain,
+        sourceName: post.sourceName || resolvedEmbedMeta?.siteName,
+      })
+    : undefined;
+
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id: post.id,
+    type: 'blog',
+    url: externalTargetUrl || undefined,
+    enabled: !isDelegatedCardType && Boolean(externalTargetUrl),
+  });
 
   // Hide post if it is a draft, rejected, or archived, unless viewed by admin or author
   if (post.status === 'osnutek' || post.status === 'rejected' || post.status === 'archived') {
@@ -189,7 +215,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
   const promoBadge = post.promotionBadgeType || post.promotion?.badgeType || 'PROMO';
 
   const renderAdminCardActions = () => {
-    if (!canEdit) return null;
+    if (!isAuthor || isAdminOrSuper) return null;
     return (
       <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5 bg-surface-container-lowest/90 backdrop-blur-md px-2 py-1 rounded-xl shadow-md border border-surface-container">
         <button
@@ -434,16 +460,6 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
 
   const authorUrl = `/avtor/${slugify(post.authorName)}`;
 
-  const externalTargetUrl = getExternalSourceUrl({
-    postEntryType: post.postEntryType,
-    embedCode: post.embedCode,
-    isExternalEmbed: post.isExternalEmbed,
-    externalUrl: post.externalUrl || sourceEmbedUrl,
-    dealLink: post.dealLink,
-    sourceDomain: post.sourceDomain || resolvedEmbedMeta?.domain,
-    sourceName: post.sourceName || resolvedEmbedMeta?.siteName,
-  });
-
   const handleOpenDetail = (e?: React.MouseEvent) => {
     if (externalTargetUrl) {
       return;
@@ -508,9 +524,12 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
   const previewThumb = imgSrc || (!hasImgError ? realStoredImages[0] : undefined);
 
   return (
-    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/50 flex items-start gap-3 relative group/article ${
-      isActivelyPromoted ? 'bg-amber-50/35' : 'bg-white'
-    }`}>
+    <article
+      ref={cardRef}
+      className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/50 flex items-start gap-3 relative group/article ${
+        isActivelyPromoted ? 'bg-amber-50/35' : 'bg-white'
+      }`}
+    >
       <a
         href={authorUrl}
         data-author-name={post.authorName}
@@ -638,7 +657,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
               href={externalTargetUrl || postUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? undefined : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
               className="group/rss block"
               title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran objave"}
             >
@@ -673,7 +692,7 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
             href={externalTargetUrl || postUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? undefined : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
             className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
             title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran objave"}
           >
@@ -754,6 +773,13 @@ export const FirestorePostCard: React.FC<FirestorePostCardProps> = ({ post, feed
               #{tag}
             </a>
           ))}
+          {externalTargetUrl && (
+            <OutboundMetricsCounter
+              impressionsCount={impressionsCount}
+              clicksCount={clicksCount}
+              className="ml-auto"
+            />
+          )}
         </div>
 
         {isEditModalOpen && (

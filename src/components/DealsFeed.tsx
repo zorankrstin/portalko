@@ -52,6 +52,9 @@ import {
 import { BookmarkButton } from './BookmarkButton';
 import { ShareMenu } from './ShareMenu';
 import { ReportButton } from './ReportButton';
+import { AdminEditPostButton } from './common/AdminEditPostButton';
+import { OutboundMetricsCounter } from './common/OutboundMetricsCounter';
+import { useOutboundCardMetrics } from '../services/postMetricsService';
 import { LikeButton } from './LikeButton';
 import { LoginModal } from './LoginModal';
 import { useAuth } from '../contexts/AuthContext';
@@ -2387,9 +2390,22 @@ function DealFeedCard({
   const shouldShowMediaSlot = Boolean(dealImg || effectiveIsExternalEmbed || deal.embedCode);
   const dealTargetUrl = externalTargetUrl || dealUrl;
 
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id: deal.id,
+    type: 'deal',
+    url: externalTargetUrl || undefined,
+    enabled: Boolean(externalTargetUrl),
+  });
+
   return (
     <div className={getFeedCardAnimationClass(idx, pageSize)}>
       <article
+        ref={cardRef}
         className={`px-3 sm:px-4 py-3.5 hover:bg-surface-container-low/50 transition-colors flex items-start gap-3 min-w-0 ${
           isPromoted ? 'bg-amber-50/35' : 'bg-white'
         }`}
@@ -2447,6 +2463,26 @@ function DealFeedCard({
 
             <div className="flex items-center gap-1 shrink-0">
               {isPromoted && <PromotedBadge type={promoBadgeType} size="sm" />}
+              <AdminEditPostButton
+                id={deal.id}
+                type="deal"
+                fallbackItem={{
+                  id: deal.id,
+                  title: cleanTitle,
+                  content: cleanDescription,
+                  discount: deal.discount,
+                  oldPrice: deal.oldPrice,
+                  newPrice: effectiveNewPrice,
+                  expirationDate: deal.expirationDate,
+                  promoCode: deal.code,
+                  dealLink: effectiveLink,
+                  location: deal.region,
+                  authorName: deal.partner,
+                  authorId: deal.partnerId || (deal as any).authorId,
+                  categoryName: deal.categoryName,
+                  imageUrl: dealImg || undefined,
+                }}
+              />
               <BookmarkButton
                 id={deal.id}
                 data={{
@@ -2491,7 +2527,7 @@ function DealFeedCard({
                 href={dealTargetUrl}
                 target={externalTargetUrl ? "_blank" : undefined}
                 rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-                onClick={externalTargetUrl ? undefined : handleOpenDeal}
+                onClick={externalTargetUrl ? recordOutboundClick : handleOpenDeal}
                 className="block group/rss"
                 title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : undefined}
               >
@@ -2526,7 +2562,7 @@ function DealFeedCard({
               href={dealTargetUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? undefined : handleOpenDeal}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDeal}
               className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
               title={externalTargetUrl ? "Odpri izvirno ugodnost v novem zavihku" : "Odpri samostojno stran te ugodnosti"}
             >
@@ -2636,6 +2672,13 @@ function DealFeedCard({
                 #{tag}
               </a>
             ))}
+            {externalTargetUrl && (
+              <OutboundMetricsCounter
+                impressionsCount={impressionsCount}
+                clicksCount={clicksCount}
+                className="ml-auto"
+              />
+            )}
           </div>
         </div>
       </article>

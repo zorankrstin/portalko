@@ -2,6 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ShareMenu } from "./ShareMenu";
 import { BookmarkButton } from "./BookmarkButton";
 import { ReportButton } from "./ReportButton";
+import { AdminEditPostButton } from "./common/AdminEditPostButton";
+import { OutboundMetricsCounter } from "./common/OutboundMetricsCounter";
+import { useOutboundCardMetrics } from "../services/postMetricsService";
 import { Search, ChevronDown, PlusCircle, Star, Phone, MapPin, Building2, Car, Sparkles, ShoppingBag, Tag, Layers, Globe, Filter, X } from 'lucide-react';
 import { matchesSearchAndCategory } from '../utils/searchUtils';
 import { subscribeToAds, subscribeToPosts, subscribeToEvents, FirestoreAd, FirestorePost, FirestoreEvent } from '../services/firestoreService';
@@ -111,14 +114,30 @@ function MaliOglasiFeedAdCard({
   const displayAuthor = ad.authorName || 'Uporabnik';
   const displayCategory = ad.categoryName || ad.category || 'Mali oglas';
   const displayLocation = ad.location || ad.region || '';
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id: ad.id,
+    type: 'ad',
+    url: externalTargetUrl || undefined,
+    enabled: Boolean(externalTargetUrl),
+  });
+
   const handleOpenAd = (e: React.MouseEvent) => {
-    if (externalTargetUrl) return;
+    if (externalTargetUrl) {
+      recordOutboundClick();
+      return;
+    }
     e.preventDefault();
     window.location.hash = `ad-${ad.id}`;
   };
 
   return (
     <article
+      ref={cardRef}
       className={`px-3 sm:px-4 py-3.5 hover:bg-surface-container-low/50 transition-colors flex items-start gap-3 min-w-0 ${
         isPromoted ? 'bg-amber-50/35' : 'bg-white'
       }`}
@@ -185,6 +204,26 @@ function MaliOglasiFeedAdCard({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {isPromoted && <PromotedBadge type={badgeType} size="sm" />}
+            <AdminEditPostButton
+              id={ad.id}
+              type="ad"
+              fallbackItem={{
+                id: ad.id,
+                title: cleanTitle,
+                content: cleanDescription,
+                price: displayPrice,
+                location: displayLocation,
+                authorName: displayAuthor,
+                authorId: ad.authorId,
+                category: ad.category,
+                categoryName: displayCategory,
+                subcategory: ad.subcategory,
+                subcategoryName: ad.subcategoryName,
+                imageUrl: displayImage || undefined,
+                externalUrl: effectiveExternalUrl,
+                isExternalEmbed: effectiveIsExternal,
+              }}
+            />
             <BookmarkButton
               id={ad.id}
               data={{
@@ -348,6 +387,13 @@ function MaliOglasiFeedAdCard({
               #{tag}
             </a>
           ))}
+          {externalTargetUrl && (
+            <OutboundMetricsCounter
+              impressionsCount={impressionsCount}
+              clicksCount={clicksCount}
+              className="ml-auto"
+            />
+          )}
         </div>
       </div>
     </article>

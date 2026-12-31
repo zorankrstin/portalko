@@ -333,6 +333,20 @@
       },
       "required": ["id", "targetId", "targetType", "sharesCount"]
     },
+    "PostMetric": {
+      "title": "Outbound Post Impressions & Clicks Counter",
+      "description": "Lightweight impression (view in feed) and outbound link click counters for post cards across all categories including RSS news",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 256 },
+        "targetType": { "type": "string", "enum": ["news", "blog", "post", "ad", "event", "deal"] },
+        "impressionsCount": { "type": "integer" },
+        "clicksCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "targetId", "targetType", "impressionsCount", "clicksCount"]
+    },
     "EventReminder": {
       "title": "User Event Reminder",
       "description": "Scheduled reminder for an individual event with lead time and notification trigger state",
@@ -529,6 +543,10 @@
     "/share_counts/{targetKey}": {
       "schema": "ShareCount",
       "description": "Public share counters for news items and blog/community posts"
+    },
+    "/post_metrics/{targetKey}": {
+      "schema": "PostMetric",
+      "description": "Public feed impression and outbound link click counters for posts across all categories"
     },
     "/directory_categories/{categoryId}": {
       "schema": "DirectoryCategory",

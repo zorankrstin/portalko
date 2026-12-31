@@ -58,6 +58,17 @@ service cloud.firestore {
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
+    function isValidPostMetric(data) {
+      return data.keys().hasAll(['id', 'targetId', 'targetType', 'impressionsCount', 'clicksCount']) &&
+             data.keys().hasOnly(['id', 'targetId', 'targetType', 'impressionsCount', 'clicksCount', 'updatedAt']) &&
+             isValidId(data.id) &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 256 &&
+             data.targetType in ['news', 'blog', 'post', 'ad', 'event', 'deal'] &&
+             data.impressionsCount is int && data.impressionsCount >= 0 && data.impressionsCount <= 100000000 &&
+             data.clicksCount is int && data.clicksCount >= 0 && data.clicksCount <= 100000000 &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
     function isValidEventReminder(data) {
       return data.keys().hasAll(['id', 'userId', 'eventId', 'eventTitle', 'eventDate', 'leadMinutes', 'remindAt', 'triggered', 'createdAt']) &&
              data.keys().hasOnly(['id', 'userId', 'eventId', 'eventTitle', 'eventDate', 'eventTime', 'location', 'leadMinutes', 'remindAt', 'triggered', 'createdAt', 'updatedAt']) &&
@@ -320,6 +331,29 @@ service cloud.firestore {
                        request.resource.data.targetId == resource.data.targetId &&
                        request.resource.data.targetType == resource.data.targetType &&
                        request.resource.data.sharesCount == resource.data.sharesCount + 1;
+    }
+
+    // Outbound Post Impressions & Clicks Collection (news, blog, ads, events, deals)
+    match /post_metrics/{targetKey} {
+      allow read: if true;
+      allow create: if isValidId(targetKey) &&
+                       isValidPostMetric(request.resource.data) &&
+                       request.resource.data.id == targetKey &&
+                       (
+                         (request.resource.data.impressionsCount == 1 && request.resource.data.clicksCount == 0) ||
+                         (request.resource.data.impressionsCount == 0 && request.resource.data.clicksCount == 1)
+                       );
+      allow update: if isValidId(targetKey) &&
+                       isValidPostMetric(request.resource.data) &&
+                       request.resource.data.id == resource.data.id &&
+                       request.resource.data.targetId == resource.data.targetId &&
+                       request.resource.data.targetType == resource.data.targetType &&
+                       (
+                         (request.resource.data.impressionsCount == resource.data.impressionsCount + 1 &&
+                          request.resource.data.clicksCount == resource.data.clicksCount) ||
+                         (request.resource.data.clicksCount == resource.data.clicksCount + 1 &&
+                          request.resource.data.impressionsCount == resource.data.impressionsCount)
+                       );
     }
 
     // Imenik (Slovenian Web Directory) Categories - managed by superadmin & admin

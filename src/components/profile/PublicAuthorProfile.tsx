@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { SocialLinksDisplay } from './SocialLinksDisplay';
 import { ShareMenu } from '../ShareMenu';
 import { ReportButton } from '../ReportButton';
+import { AdminEditPostButton } from '../common/AdminEditPostButton';
 import { 
   subscribeToPosts, 
   subscribeToAds, 
@@ -763,12 +764,6 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                 </h1>
               </div>
 
-              <h2 className="font-headline-sm text-xs sm:text-sm font-semibold text-on-surface-variant flex items-center gap-1.5">
-                <span>{authorProfile.roleTitle}</span>
-                <span>•</span>
-                <span className="text-outline font-normal">{authorProfile.username}</span>
-              </h2>
-
               <p className="font-body-md text-on-surface-variant text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
                 {authorProfile.bio}
               </p>
@@ -1099,7 +1094,23 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                   </div>
                 </div>
 
-                <div className="self-end sm:self-center shrink-0">
+                <div className="self-end sm:self-center shrink-0 flex items-center gap-2">
+                  <AdminEditPostButton
+                    id={item.id}
+                    type={item.type === 'ad' ? 'ad' : item.type === 'event' ? 'event' : item.type === 'deal' ? 'deal' : 'post'}
+                    showLabel={true}
+                    className="px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                    fallbackItem={{
+                      id: item.id,
+                      title: item.title,
+                      content: item.description,
+                      price: item.price,
+                      location: item.location,
+                      authorName: authorProfile.name,
+                      categoryName: item.category,
+                      imageUrl: item.imageUrl,
+                    }}
+                  />
                   <a
                     href={externalTargetUrl || itemUrl}
                     target={externalTargetUrl ? '_blank' : undefined}

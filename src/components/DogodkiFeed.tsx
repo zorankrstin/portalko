@@ -45,7 +45,7 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
   const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
   const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
-  const [isCalendarExpanded, setIsCalendarExpanded] = useState(true);
+  const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
   const [selectedTertiaryCategory, setSelectedTertiaryCategory] = useState<string>('all');
   const [sortOption, setSortOption] = useState<string>('newest');
 

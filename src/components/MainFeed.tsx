@@ -42,13 +42,12 @@ interface MainFeedProps {
   onAuthorClick?: (author: { name: string; id?: string; avatar?: string; role?: string; fromPostTarget?: PostDetailTarget }) => void;
 }
 
-export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTagClick, onAuthorClick }: MainFeedProps) {
+export function MainFeed({ searchQuery = '', onNavigatePost, onTagClick, onAuthorClick }: MainFeedProps) {
   const { currentUser, users } = useAuth();
   const { currentSeo } = usePageSeo('main');
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [composeType, setComposeType] = useState<'post' | 'ad' | 'deal' | 'event'>('post');
   const [page, setPage] = useState(1);
-  const [filterType, setFilterType] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(false);
   const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
   const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
@@ -145,39 +144,9 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
     return items;
   }, [firestorePosts, firestoreAds, firestoreEvents, realNews, currentUser]);
 
-  // Filter based on search query and active tab
+  // Filter based on search query
   const filteredItems = useMemo(() => {
     return masterFeedItems.filter(item => {
-      // 1. Filter by category tab
-      if (filterType === 'news' && item.type !== 'news') return false;
-      
-      if (filterType === 'ad') {
-        const isAd = item.type === 'ad' || 
-          item.type === 'firestore_ad' || 
-          (item.type === 'firestore' && item.data.category === 'ad');
-        if (!isAd) return false;
-      }
-
-      if (filterType === 'deal') {
-        const isDeal = item.type === 'deal' || 
-          (item.type === 'firestore' && item.data.category === 'deal');
-        if (!isDeal) return false;
-      }
-
-      if (filterType === 'event') {
-        const isEvent = item.type === 'event' || 
-          item.type === 'firestore_event' || 
-          (item.type === 'firestore' && item.data.category === 'event');
-        if (!isEvent) return false;
-      }
-
-      if (filterType === 'blog') {
-        const isBlog = item.type === 'blog' || 
-          (item.type === 'firestore' && (!item.data.category || item.data.category === 'blog' || item.data.category === 'post'));
-        if (!isBlog) return false;
-      }
-
-      // 2. Filter by search query
       if (!searchQuery.trim()) return true;
 
       let textToMatch = '';
@@ -247,7 +216,7 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
       const idB = String((b.data as any)?.id || '');
       return idA.localeCompare(idB);
     });
-  }, [masterFeedItems, filterType, searchQuery]);
+  }, [masterFeedItems, searchQuery]);
 
   // Pagination: exactly 10 cards initially, 10 more on each load click
   const PAGE_SIZE = 10;
@@ -287,108 +256,6 @@ export function MainFeed({ searchQuery = '', onViewChange, onNavigatePost, onTag
         }
       />
 
-      {/* X-style underline filter tabs */}
-      <div className="sticky top-14 sm:top-[60px] z-20 bg-white/92 backdrop-blur-md border-b border-outline-variant/80 px-1 sm:px-2">
-        <div className="flex items-center overflow-x-auto no-scrollbar" role="group" aria-label="Filtriraj vsebino po vrsti">
-          <button 
-            type="button"
-            aria-pressed={filterType === 'all'}
-            onClick={() => { setFilterType('all'); setPage(1); }} 
-            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'all' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
-            id="main-filter-tab-all"
-          >
-            Vse
-            {filterType === 'all' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
-          </button>
-          <button 
-            type="button"
-            aria-pressed={filterType === 'news'}
-            onClick={() => { 
-              if (onViewChange) {
-                onViewChange('news');
-              } else {
-                setFilterType('news'); 
-                setPage(1); 
-              }
-            }} 
-            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'news' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
-            id="main-filter-tab-news"
-          >
-            Novice
-            {filterType === 'news' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
-          </button>
-          <button 
-            type="button"
-            aria-pressed={filterType === 'ad'}
-            onClick={() => { 
-              if (onViewChange) {
-                onViewChange('ads');
-              } else {
-                setFilterType('ad'); 
-                setPage(1); 
-              }
-            }} 
-            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'ad' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
-            id="main-filter-tab-ads"
-          >
-            Mali oglasi
-            {filterType === 'ad' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
-          </button>
-          <button 
-            type="button"
-            aria-pressed={filterType === 'deal'}
-            onClick={() => { 
-              if (onViewChange) {
-                onViewChange('deals');
-              } else {
-                setFilterType('deal'); 
-                setPage(1); 
-              }
-            }} 
-            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'deal' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
-            id="main-filter-tab-deals"
-          >
-            Akcije
-            {filterType === 'deal' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-secondary" />}
-          </button>
-          <button 
-            type="button"
-            aria-pressed={filterType === 'event'}
-            onClick={() => { 
-              if (onViewChange) {
-                onViewChange('events');
-              } else {
-                setFilterType('event'); 
-                setPage(1); 
-              }
-            }} 
-            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'event' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
-            id="main-filter-tab-events"
-          >
-            Dogodki
-            {filterType === 'event' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-tertiary-container" />}
-          </button>
-          <button 
-            type="button"
-            aria-pressed={filterType === 'blog'}
-            onClick={() => { 
-              if (onViewChange) {
-                onViewChange('blog');
-              } else {
-                setFilterType('blog'); 
-                setPage(1); 
-              }
-            }} 
-            className={`relative px-3 sm:px-4 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 ${filterType === 'blog' ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'}`}
-            id="main-filter-tab-blog"
-          >
-            Blog
-            {filterType === 'blog' && <span className="absolute bottom-0 left-3 right-3 h-[3px] rounded-full bg-primary" />}
-          </button>
-        </div>
-        
-      </div>
-      
       {/* 10 Cards initially */}
       <div className="flex flex-col divide-y divide-outline-variant/75 border-b border-outline-variant/75">
         {visibleItems.length === 0 ? (

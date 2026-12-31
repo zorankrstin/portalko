@@ -8,6 +8,8 @@ import { handleImageFallbackError, getActiveFallbackImage } from "../../services
 import { buildNewsUrl, navigateApp } from "../../utils/urlUtils";
 import { findRssSourceBySlug, getRssSourceSlug } from "../../data/rssNewsSources";
 import { getAdminRssFeeds } from "../../services/rssService";
+import { useOutboundCardMetrics } from "../../services/postMetricsService";
+import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
 
 interface RssPostProps {
   id?: string;
@@ -129,8 +131,20 @@ export const RssPost: React.FC<RssPostProps> = ({
 
   const sourceAriaLabel = sourceName ? `Vse novice vira ${sourceName}` : 'Vse novice';
 
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id,
+    type: 'news',
+    url: link,
+    enabled: Boolean(link && link.startsWith('http')),
+  });
+
   return (
-    <article className="px-3 sm:px-4 py-3.5 bg-white hover:bg-surface-container-low/50 transition-colors flex items-start gap-3">
+    <article ref={cardRef} className="px-3 sm:px-4 py-3.5 bg-white hover:bg-surface-container-low/50 transition-colors flex items-start gap-3">
       <a
         href={sourceUrl}
         onClick={handleSourceClick}
@@ -182,6 +196,7 @@ export const RssPost: React.FC<RssPostProps> = ({
           href={link}
           rel="noopener noreferrer"
           target="_blank"
+          onClick={recordOutboundClick}
           className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
         >
           {(resolvedThumbnail || getActiveFallbackImage(true, 'news')) && (
@@ -205,10 +220,18 @@ export const RssPost: React.FC<RssPostProps> = ({
                 {cleanDescription}
               </p>
             )}
-            <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary mt-0.5">
-              <span>Preberi na viru</span>
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-            </span>
+            <div className="flex items-center justify-between gap-2 mt-0.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary">
+                <span>Preberi na viru</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </span>
+              {link && link.startsWith('http') && (
+                <OutboundMetricsCounter
+                  impressionsCount={impressionsCount}
+                  clicksCount={clicksCount}
+                />
+              )}
+            </div>
           </div>
         </a>
       </div>

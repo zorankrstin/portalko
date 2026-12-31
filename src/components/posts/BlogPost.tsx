@@ -2,6 +2,9 @@ import React from "react";
 import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
+import { AdminEditPostButton } from "../common/AdminEditPostButton";
+import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
+import { useOutboundCardMetrics } from "../../services/postMetricsService";
 import { LikeButton } from "../LikeButton";
 import { BookOpen, MoreHorizontal, Camera, Heart, MessageCircle, Eye, ArrowRight, ExternalLink } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
@@ -312,8 +315,20 @@ export const BlogPost: React.FC<BlogPostProps> = ({
   const plainSnippet = getPlainTextSnippet(finalDesc);
   const previewThumb = imgSrc || (!hasError ? realStoredImages[0] : undefined);
 
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id,
+    type: 'blog',
+    url: externalTargetUrl || undefined,
+    enabled: Boolean(externalTargetUrl),
+  });
+
   return (
-    <article className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/50 flex items-start gap-3 group/article ${
+    <article ref={cardRef} className={`px-3 sm:px-4 py-3.5 transition-colors hover:bg-surface-container-low/50 flex items-start gap-3 group/article ${
       isPromoted ? 'bg-amber-50/35' : 'bg-white'
     }`}>
       <a
@@ -373,6 +388,22 @@ export const BlogPost: React.FC<BlogPostProps> = ({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {isPromoted && <PromotedBadge type={promotionBadgeType} size="sm" />}
+            <AdminEditPostButton
+              id={id}
+              type="post"
+              fallbackItem={{
+                id: id || '',
+                title: title || '',
+                content: finalDesc || '',
+                authorName: author,
+                authorId: effectiveAuthorId,
+                categoryName,
+                imageUrl: effectiveImage || undefined,
+                tags: normalizedTags.length > 0 ? normalizedTags : undefined,
+                externalUrl,
+                isExternalEmbed,
+              }}
+            />
             <BookmarkButton id={id} data={bookmarkData} />
             <ReportButton
               targetId={id || ''}
@@ -389,7 +420,7 @@ export const BlogPost: React.FC<BlogPostProps> = ({
               href={externalTargetUrl || postUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? undefined : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
               className="group/rss block"
               title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran članka"}
             >
@@ -422,7 +453,7 @@ export const BlogPost: React.FC<BlogPostProps> = ({
             href={externalTargetUrl || postUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? undefined : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
             className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
             title={externalTargetUrl ? "Odpri izvirni vir v novem zavihku" : "Odpri samostojno stran članka"}
           >
@@ -500,6 +531,13 @@ export const BlogPost: React.FC<BlogPostProps> = ({
               #{tag}
             </a>
           ))}
+          {externalTargetUrl && (
+            <OutboundMetricsCounter
+              impressionsCount={impressionsCount}
+              clicksCount={clicksCount}
+              className="ml-auto"
+            />
+          )}
         </div>
       </div>
     </article>

@@ -7,6 +7,7 @@ import { MainFeed } from './components/MainFeed';
 import { BottomNav } from './components/BottomNav';
 import { BackToTopButton } from './components/BackToTopButton';
 import { Breadcrumbs } from './components/Breadcrumbs';
+import { CategoryTabsBar } from './components/common/CategoryTabsBar';
 import { PromotionBannerZone } from './components/common/PromotionBannerZone';
 import { FeaturedPromotedSidebar } from './components/common/FeaturedPromotedSidebar';
 import { SidebarSmallAds } from './components/common/SidebarSmallAds';
@@ -837,6 +838,7 @@ export default function App() {
     ? (selectedPostTarget.type === 'deal' ? 'deals' :
        selectedPostTarget.type === 'event' ? 'events' :
        selectedPostTarget.type === 'ad' ? 'ads' :
+       selectedPostTarget.type === 'news' ? 'news' :
        (selectedPostTarget.type === 'blog' || selectedPostTarget.type === 'post') ? 'blog' : previousView || 'main')
     : currentView;
 
@@ -1009,6 +1011,14 @@ export default function App() {
               <div className="px-3 sm:px-4 empty:hidden">
                 <PromotionBannerZone position="main_container" />
               </div>
+            )}
+
+            {/* Plavajoča (sticky) vrstica kategorij na vseh feedih in posameznih objavah */}
+            {['main', 'news', 'weather', 'ads', 'deals', 'events', 'blog', 'directory', 'tag', 'saved', 'post-detail'].includes(currentView) && (
+              <CategoryTabsBar
+                activeView={activeNavView}
+                onViewChange={handleViewChange}
+              />
             )}
 
             {currentView === 'main' && (

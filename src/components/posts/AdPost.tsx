@@ -2,6 +2,9 @@ import React from "react";
 import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { ReportButton } from "../ReportButton";
+import { AdminEditPostButton } from "../common/AdminEditPostButton";
+import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
+import { useOutboundCardMetrics } from "../../services/postMetricsService";
 import { MapPin, ExternalLink } from 'lucide-react';
 import { PromotedBadge } from "../common/PromotedBadge";
 import { PromotionBadgeType, PostDetailTarget, PostEntryType } from "../../types";
@@ -341,8 +344,21 @@ export const AdPost: React.FC<AdPostProps> = ({
   const displayAuthor = author || 'Uporabnik';
   const isEmbedMode = entryMode === 'embed' && Boolean(embedCode?.trim());
 
+  const {
+    ref: cardRef,
+    impressionsCount,
+    clicksCount,
+    recordClick: recordOutboundClick,
+  } = useOutboundCardMetrics({
+    id,
+    type: 'ad',
+    url: externalTargetUrl || undefined,
+    enabled: Boolean(externalTargetUrl),
+  });
+
   return (
     <article
+      ref={cardRef}
       className={`px-3 sm:px-4 py-3.5 hover:bg-surface-container-low/50 transition-colors flex items-start gap-3 ${
         isPromoted ? 'bg-amber-50/35' : 'bg-white'
       }`}
@@ -415,6 +431,24 @@ export const AdPost: React.FC<AdPostProps> = ({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {isPromoted && <PromotedBadge type={promotionBadgeType} size="sm" />}
+            <AdminEditPostButton
+              id={id}
+              type="ad"
+              fallbackItem={{
+                id,
+                title,
+                content: description,
+                price: effectivePrice,
+                location,
+                authorName: displayAuthor,
+                authorId: effectiveAuthorId,
+                categoryName,
+                imageUrl: hasVisibleImage ? imgSrc : undefined,
+                tags: normalizedTags.length > 0 ? normalizedTags : undefined,
+                externalUrl: effectiveExternalUrl,
+                isExternalEmbed: effectiveIsExternalEmbed,
+              }}
+            />
             <BookmarkButton id={id} data={bookmarkData} />
             <ReportButton
               targetId={id}
@@ -431,7 +465,7 @@ export const AdPost: React.FC<AdPostProps> = ({
               href={externalTargetUrl || postUrl}
               target={externalTargetUrl ? "_blank" : undefined}
               rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-              onClick={externalTargetUrl ? undefined : handleOpenDetail}
+              onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
               className="block group/rss"
               title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : undefined}
             >
@@ -465,7 +499,7 @@ export const AdPost: React.FC<AdPostProps> = ({
             href={externalTargetUrl || postUrl}
             target={externalTargetUrl ? "_blank" : undefined}
             rel={externalTargetUrl ? "noopener noreferrer" : undefined}
-            onClick={externalTargetUrl ? undefined : handleOpenDetail}
+            onClick={externalTargetUrl ? recordOutboundClick : handleOpenDetail}
             className="group/rss flex flex-col sm:flex-row gap-3 items-start rounded-2xl border border-outline-variant/80 overflow-hidden bg-white hover:bg-surface-container-low/40 transition-colors"
             title={externalTargetUrl ? "Odpri izvirni oglas v novem zavihku" : "Odpri samostojno stran tega malega oglasa"}
           >
@@ -555,6 +589,13 @@ export const AdPost: React.FC<AdPostProps> = ({
               #{tag}
             </a>
           ))}
+          {externalTargetUrl && (
+            <OutboundMetricsCounter
+              impressionsCount={impressionsCount}
+              clicksCount={clicksCount}
+              className="ml-auto"
+            />
+          )}
         </div>
       </div>
     </article>
