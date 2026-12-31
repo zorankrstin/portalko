@@ -244,9 +244,9 @@ export function NewsFeed({
   };
 
   return (
-    <div className="flex flex-col animate-feed-item">
+    <div className="flex flex-col">
       {/* Header section */}
-      <div className="px-3 sm:px-4 py-3.5 bg-white/95 backdrop-blur-sm border-b border-outline-variant/80 flex flex-col gap-2.5">
+      <div className="px-3 sm:px-4 py-3.5 bg-white/95 backdrop-blur-sm border-b border-outline-variant/60 flex flex-col gap-2.5 animate-feed-item">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5 flex-1 min-w-[220px]">
             <h1 className="text-[20px] font-bold text-on-surface tracking-tight flex items-center gap-2">
@@ -271,9 +271,15 @@ export function NewsFeed({
             </span>
           </button>
         </div>
+      </div>
 
-        {/* Active Sources Badges (SEO-friendly crawlable internal links) */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline">
+      {/* Sticky Active Sources Badges (SEO-friendly crawlable internal links) */}
+      <div
+        role="navigation"
+        aria-label="Viri novic"
+        className="sticky top-[100px] sm:top-[104px] z-10 bg-white/95 backdrop-blur-md border-b border-outline-variant/80 px-3 sm:px-4 py-2"
+      >
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap text-xs text-outline">
           {activeFeeds.length === 0 ? (
             <span className="text-error font-medium">Ni aktivnih virov v nadzorni plošči</span>
           ) : (
@@ -285,7 +291,7 @@ export function NewsFeed({
                   e.preventDefault();
                   handleSelectSourcePill('all');
                 }}
-                className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap shrink-0 ${
                   selectedSourceKey === 'all'
                     ? 'bg-on-surface text-white font-semibold'
                     : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
@@ -305,7 +311,7 @@ export function NewsFeed({
                       e.preventDefault();
                       handleSelectSourcePill(feedSlug);
                     }}
-                    className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-full font-medium text-[12px] transition-colors whitespace-nowrap shrink-0 ${
                       isCurrent
                         ? 'bg-on-surface text-white font-semibold'
                         : 'bg-surface-container text-on-surface-variant hover:text-on-surface'

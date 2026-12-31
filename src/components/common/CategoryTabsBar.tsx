@@ -67,7 +67,7 @@ export function CategoryTabsBar({ activeView, onViewChange }: CategoryTabsBarPro
                 e.preventDefault();
                 onViewChange(tab.view);
               }}
-              className={`relative px-2.5 sm:px-3.5 py-3 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 shrink-0 ${
+              className={`relative h-[43px] flex items-center px-2.5 sm:px-3.5 text-[13px] sm:text-[14px] whitespace-nowrap transition-colors cursor-pointer hover:bg-surface-container-low/70 shrink-0 ${
                 isActive ? 'font-bold text-on-surface' : 'font-medium text-on-surface-variant'
               }`}
             >
