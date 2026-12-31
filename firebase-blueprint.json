@@ -347,6 +347,19 @@
       },
       "required": ["id", "targetId", "targetType", "impressionsCount", "clicksCount"]
     },
+    "LikeCount": {
+      "title": "Content Like Counter",
+      "description": "Persistent like count for non-document items such as RSS news articles across all visitors",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 256 },
+        "targetType": { "type": "string", "enum": ["news", "blog", "post", "ad", "event", "deal"] },
+        "likesCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "targetId", "targetType", "likesCount"]
+    },
     "EventReminder": {
       "title": "User Event Reminder",
       "description": "Scheduled reminder for an individual event with lead time and notification trigger state",
@@ -547,6 +560,10 @@
     "/post_metrics/{targetKey}": {
       "schema": "PostMetric",
       "description": "Public feed impression and outbound link click counters for posts across all categories"
+    },
+    "/like_counts/{targetKey}": {
+      "schema": "LikeCount",
+      "description": "Public like counters for RSS news articles and fallback post cards"
     },
     "/directory_categories/{categoryId}": {
       "schema": "DirectoryCategory",

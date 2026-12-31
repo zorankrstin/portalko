@@ -16,6 +16,7 @@ export interface LikeButtonProps {
   iconClassName?: string;
   itemTitle?: string;
   authorId?: string;
+  targetUrl?: string;
   variant?: 'minimal' | 'pill' | 'card-action';
   iconType?: 'heart' | 'thumbs-up';
   onLikeChanged?: (isLiked: boolean, newCount: number) => void;
@@ -37,6 +38,7 @@ export const LikeButton: React.FC<LikeButtonProps> = ({
   iconClassName,
   itemTitle,
   authorId,
+  targetUrl,
   variant = 'minimal',
   iconType,
   onLikeChanged,
@@ -68,6 +70,7 @@ export const LikeButton: React.FC<LikeButtonProps> = ({
         title: itemTitle,
         authorId,
         likedBy: initialLikedBy,
+        targetUrl,
       });
 
       if (res.success && onLikeChanged) {

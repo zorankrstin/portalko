@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ShareMenu } from "./ShareMenu";
 import { BookmarkButton } from "./BookmarkButton";
 import { ReportButton } from "./ReportButton";
+import { LikeButton } from "./LikeButton";
 import { AdminEditPostButton } from "./common/AdminEditPostButton";
 import { OutboundMetricsCounter } from "./common/OutboundMetricsCounter";
 import { useOutboundCardMetrics } from "../services/postMetricsService";
@@ -224,33 +225,6 @@ function MaliOglasiFeedAdCard({
                 isExternalEmbed: effectiveIsExternal,
               }}
             />
-            <BookmarkButton
-              id={ad.id}
-              data={{
-                id: ad.id,
-                type: 'ad',
-                category: 'ads',
-                categoryName: displayCategory,
-                subcategory: ad.subcategory,
-                subcategoryName: ad.subcategoryName,
-                title: cleanTitle,
-                description: cleanDescription,
-                location: displayLocation,
-                price: displayPrice,
-                image: displayImage || undefined,
-                imageUrl: displayImage || undefined,
-                author: displayAuthor,
-                authorName: displayAuthor,
-                authorId: ad.authorId,
-                authorAvatar: ad.authorAvatar,
-                authorRole: ad.authorRole,
-                externalUrl: effectiveExternalUrl,
-                isExternalEmbed: effectiveIsExternal,
-                sourceName: effectiveSourceName,
-                sourceDomain: effectiveSourceDomain,
-                sourceFavicon: effectiveSourceFavicon,
-              }}
-            />
             <ReportButton
               targetId={ad.id}
               targetType="ad"
@@ -353,45 +327,96 @@ function MaliOglasiFeedAdCard({
           </a>
         )}
 
-        <div className="flex items-center gap-3 pt-0.5 flex-wrap">
-          <ShareMenu
-            title={cleanTitle}
-            description={cleanDescription || ad.description}
-            type="ad"
-            id={ad.id}
-            url={externalTargetUrl || undefined}
-            imageUrl={displayImage || ad.imageUrl}
-            category={displayCategory}
-            author={displayAuthor}
-            price={displayPrice}
-            location={displayLocation}
-            showCount={true}
-            buttonClassName="px-2 py-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[12px]"
-          />
-          {parseTags(ad.tags).slice(0, 4).map((tag, tagIdx) => (
-            <a
-              key={`${tag}-${tagIdx}`}
-              href={buildTagUrl(tag)}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (onTagClick) {
-                  onTagClick(tag);
-                } else {
-                  navigateApp(buildTagUrl(tag));
-                }
+        {parseTags(ad.tags).length > 0 && (
+          <div className="flex items-center gap-2.5 flex-wrap pt-0.5">
+            {parseTags(ad.tags).slice(0, 4).map((tag, tagIdx) => (
+              <a
+                key={`${tag}-${tagIdx}`}
+                href={buildTagUrl(tag)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (onTagClick) {
+                    onTagClick(tag);
+                  } else {
+                    navigateApp(buildTagUrl(tag));
+                  }
+                }}
+                className="text-[12px] text-primary hover:underline whitespace-nowrap cursor-pointer"
+                title={`Prikaži vse objave z oznako #${tag}`}
+              >
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 pt-0.5 flex-nowrap">
+          <div className="flex items-center gap-1 min-w-0">
+            <LikeButton
+              id={ad.id}
+              targetType="ad"
+              initialLikesCount={(ad as any).likesCount || 0}
+              initialLikedBy={(ad as any).likedBy}
+              itemTitle={cleanTitle}
+              authorId={ad.authorId}
+              targetUrl={externalTargetUrl || undefined}
+              showCount={true}
+              iconClassName="w-3.5 h-3.5"
+              countClassName="text-[12px] font-medium leading-none tabular-nums"
+              className="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-rose-500 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+            />
+            <ShareMenu
+              title={cleanTitle}
+              description={cleanDescription || ad.description}
+              type="ad"
+              id={ad.id}
+              url={externalTargetUrl || undefined}
+              imageUrl={displayImage || ad.imageUrl}
+              category={displayCategory}
+              author={displayAuthor}
+              price={displayPrice}
+              location={displayLocation}
+              showCount={true}
+              inlineCount={true}
+              iconClassName="w-3.5 h-3.5"
+              countClassName="text-[12px] font-medium leading-none tabular-nums"
+              buttonClassName="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+            />
+            <BookmarkButton
+              id={ad.id}
+              iconClassName="w-3.5 h-3.5"
+              className="h-7 w-7 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
+              data={{
+                id: ad.id,
+                type: 'ad',
+                category: 'ads',
+                categoryName: displayCategory,
+                subcategory: ad.subcategory,
+                subcategoryName: ad.subcategoryName,
+                title: cleanTitle,
+                description: cleanDescription,
+                location: displayLocation,
+                price: displayPrice,
+                image: displayImage || undefined,
+                imageUrl: displayImage || undefined,
+                author: displayAuthor,
+                authorName: displayAuthor,
+                authorId: ad.authorId,
+                authorAvatar: ad.authorAvatar,
+                authorRole: ad.authorRole,
+                externalUrl: effectiveExternalUrl,
+                isExternalEmbed: effectiveIsExternal,
+                sourceName: effectiveSourceName,
+                sourceDomain: effectiveSourceDomain,
+                sourceFavicon: effectiveSourceFavicon,
               }}
-              className="text-[12px] text-primary hover:underline whitespace-nowrap cursor-pointer"
-              title={`Prikaži vse objave z oznako #${tag}`}
-            >
-              #{tag}
-            </a>
-          ))}
+            />
+          </div>
           {externalTargetUrl && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
-              className="ml-auto"
             />
           )}
         </div>

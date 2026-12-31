@@ -22,23 +22,23 @@ export const OutboundMetricsCounter: React.FC<OutboundMetricsCounterProps> = ({
 }) => {
   return (
     <div
-      className={`inline-flex items-center gap-2.5 text-[11px] text-outline tabular-nums select-none ${className}`}
+      className={`inline-flex items-center gap-1 text-[12px] font-medium leading-none text-on-surface-variant tabular-nums select-none shrink-0 ${className}`}
     >
       <span
-        className="inline-flex items-center gap-1"
+        className="h-7 px-2 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap"
         title={`Prikazi v seznamu: ${impressionsCount}`}
         aria-label={`Prikazi v seznamu: ${impressionsCount}`}
       >
-        <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
-        <span>{formatCompactCount(impressionsCount)}</span>
+        <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span className="leading-none">{formatCompactCount(impressionsCount)}</span>
       </span>
       <span
-        className="inline-flex items-center gap-1"
+        className="h-7 px-2 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap"
         title={`Kliki na zunanjo povezavo: ${clicksCount}`}
         aria-label={`Kliki na zunanjo povezavo: ${clicksCount}`}
       >
-        <MousePointerClick className="w-3 h-3 shrink-0" aria-hidden="true" />
-        <span>{formatCompactCount(clicksCount)}</span>
+        <MousePointerClick className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span className="leading-none">{formatCompactCount(clicksCount)}</span>
       </span>
     </div>
   );

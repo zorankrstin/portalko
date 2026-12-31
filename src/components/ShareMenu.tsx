@@ -16,6 +16,8 @@ export interface ShareMenuProps {
   buttonClassName?: string;
   showLabel?: boolean;
   showCount?: boolean;
+  inlineCount?: boolean;
+  iconClassName?: string;
   initialSharesCount?: number;
   countClassName?: string;
   label?: string;
@@ -47,6 +49,8 @@ export function ShareMenu({
   buttonClassName = '', 
   showLabel = false,
   showCount,
+  inlineCount = false,
+  iconClassName = '',
   initialSharesCount = 0,
   countClassName = '',
   label = 'Deli',
@@ -158,11 +162,13 @@ export function ShareMenu({
           type="button"
         >
           <Share2
-            className={`w-4 h-4 transition-transform duration-200 shrink-0 ${
+            className={`${iconClassName || 'w-4 h-4'} transition-transform duration-200 shrink-0 ${
               isButtonAnimating
                 ? 'scale-125 text-primary'
                 : sharesCount > 0 && shouldShowCount
                 ? 'text-primary'
+                : inlineCount
+                ? 'text-current group-hover:text-primary'
                 : 'text-outline group-hover:text-primary'
             }`}
           />
@@ -171,8 +177,18 @@ export function ShareMenu({
               {label}
             </span>
           )}
+          {inlineCount && shouldShowCount && hasShareTarget && (
+            <span
+              className={`tabular-nums leading-none ${
+                sharesCount > 0 ? 'text-primary' : ''
+              } ${countClassName || 'text-[12px] font-medium'}`}
+              aria-live="polite"
+            >
+              {sharesCount}
+            </span>
+          )}
         </button>
-        {shouldShowCount && hasShareTarget && (
+        {!inlineCount && shouldShowCount && hasShareTarget && (
           <ShareCounter
             id={id}
             type={type}

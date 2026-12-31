@@ -9,6 +9,7 @@ import { buildNewsUrl, navigateApp } from "../../utils/urlUtils";
 import { findRssSourceBySlug, getRssSourceSlug } from "../../data/rssNewsSources";
 import { getAdminRssFeeds } from "../../services/rssService";
 import { useOutboundCardMetrics } from "../../services/postMetricsService";
+import { useExternalLikeCount } from "../../services/likeCountsService";
 import { OutboundMetricsCounter } from "../common/OutboundMetricsCounter";
 
 interface RssPostProps {
@@ -143,6 +144,13 @@ export const RssPost: React.FC<RssPostProps> = ({
     enabled: Boolean(link && link.startsWith('http')),
   });
 
+  const sharedLikesCount = useExternalLikeCount({
+    id,
+    type: 'news',
+    url: link,
+    enabled: Boolean(id),
+  });
+
   return (
     <article ref={cardRef} className="px-3 sm:px-4 py-3.5 bg-white hover:bg-surface-container-low/50 transition-colors flex items-start gap-3">
       <a
@@ -172,23 +180,6 @@ export const RssPost: React.FC<RssPostProps> = ({
             </a>
             <span className="text-outline-variant" aria-hidden="true">·</span>
             <span className="text-on-surface-variant whitespace-nowrap" title={fullDateTime || displayDate}>{displayDate}</span>
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <ShareMenu 
-              id={id} 
-              url={link} 
-              type="news" 
-              title={title} 
-              description={description}
-              imageUrl={resolvedThumbnail || thumbnail}
-              category="Novice"
-              author={sourceName}
-              date={displayDate}
-              showCount={true}
-              initialSharesCount={sharesCount}
-              buttonClassName="p-1.5 rounded-lg hover:bg-surface-container text-outline hover:text-primary transition-colors flex items-center justify-center gap-1 cursor-pointer text-[12px]"
-            />
-            <BookmarkButton id={id} data={{ title, link, description, sourceName, pubDate, thumbnail: resolvedThumbnail || thumbnail, type: 'news', category: 'news' }} />
           </div>
         </div>
 
@@ -220,20 +211,57 @@ export const RssPost: React.FC<RssPostProps> = ({
                 {cleanDescription}
               </p>
             )}
-            <div className="flex items-center justify-between gap-2 mt-0.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary">
-                <span>Preberi na viru</span>
-                <ExternalLink className="w-3 h-3" aria-hidden="true" />
-              </span>
-              {link && link.startsWith('http') && (
-                <OutboundMetricsCounter
-                  impressionsCount={impressionsCount}
-                  clicksCount={clicksCount}
-                />
-              )}
-            </div>
+            <span className="inline-flex items-center gap-1 text-[12px] font-medium text-primary mt-0.5">
+              <span>Preberi na viru</span>
+              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+            </span>
           </div>
         </a>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5 flex-nowrap">
+          <div className="flex items-center gap-1 min-w-0">
+            <LikeButton
+              id={id}
+              targetType="news"
+              targetUrl={link}
+              initialLikesCount={Math.max(likesCount, sharedLikesCount)}
+              itemTitle={title}
+              showCount={true}
+              iconClassName="w-3.5 h-3.5"
+              countClassName="text-[12px] font-medium leading-none tabular-nums"
+              className="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-rose-500 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+            />
+            <ShareMenu
+              id={id}
+              url={link}
+              type="news"
+              title={title}
+              description={description}
+              imageUrl={resolvedThumbnail || thumbnail}
+              category="Novice"
+              author={sourceName}
+              date={displayDate}
+              showCount={true}
+              inlineCount={true}
+              iconClassName="w-3.5 h-3.5"
+              countClassName="text-[12px] font-medium leading-none tabular-nums"
+              initialSharesCount={sharesCount}
+              buttonClassName="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+            />
+            <BookmarkButton
+              id={id}
+              iconClassName="w-3.5 h-3.5"
+              className="h-7 w-7 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
+              data={{ title, link, description, sourceName, pubDate, thumbnail: resolvedThumbnail || thumbnail, type: 'news', category: 'news' }}
+            />
+          </div>
+          {link && link.startsWith('http') && (
+            <OutboundMetricsCounter
+              impressionsCount={impressionsCount}
+              clicksCount={clicksCount}
+            />
+          )}
+        </div>
       </div>
     </article>
   );

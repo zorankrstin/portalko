@@ -69,6 +69,16 @@ service cloud.firestore {
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
+    function isValidLikeCount(data) {
+      return data.keys().hasAll(['id', 'targetId', 'targetType', 'likesCount']) &&
+             data.keys().hasOnly(['id', 'targetId', 'targetType', 'likesCount', 'updatedAt']) &&
+             isValidId(data.id) &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 256 &&
+             data.targetType in ['news', 'blog', 'post', 'ad', 'event', 'deal'] &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 100000000 &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
     function isValidEventReminder(data) {
       return data.keys().hasAll(['id', 'userId', 'eventId', 'eventTitle', 'eventDate', 'leadMinutes', 'remindAt', 'triggered', 'createdAt']) &&
              data.keys().hasOnly(['id', 'userId', 'eventId', 'eventTitle', 'eventDate', 'eventTime', 'location', 'leadMinutes', 'remindAt', 'triggered', 'createdAt', 'updatedAt']) &&
@@ -353,6 +363,24 @@ service cloud.firestore {
                           request.resource.data.clicksCount == resource.data.clicksCount) ||
                          (request.resource.data.clicksCount == resource.data.clicksCount + 1 &&
                           request.resource.data.impressionsCount == resource.data.impressionsCount)
+                       );
+    }
+
+    // Content Like Counts Collection (RSS news & fallback cards without primary Firestore doc)
+    match /like_counts/{targetKey} {
+      allow read: if true;
+      allow create: if isValidId(targetKey) &&
+                       isValidLikeCount(request.resource.data) &&
+                       request.resource.data.id == targetKey &&
+                       request.resource.data.likesCount == 1;
+      allow update: if isValidId(targetKey) &&
+                       isValidLikeCount(request.resource.data) &&
+                       request.resource.data.id == resource.data.id &&
+                       request.resource.data.targetId == resource.data.targetId &&
+                       request.resource.data.targetType == resource.data.targetType &&
+                       (
+                         request.resource.data.likesCount == resource.data.likesCount + 1 ||
+                         (resource.data.likesCount > 0 && request.resource.data.likesCount == resource.data.likesCount - 1)
                        );
     }
 

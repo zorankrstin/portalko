@@ -596,7 +596,6 @@ export const EventPost: React.FC<EventPostProps> = ({
                 isExternalEmbed: Boolean(isExternalEmbed || sourceEmbedUrl || externalUrl),
               }}
             />
-            <BookmarkButton id={id} data={bookmarkData} />
             <ReportButton
               targetId={id}
               targetType="event"
@@ -702,22 +701,7 @@ export const EventPost: React.FC<EventPostProps> = ({
           </a>
         )}
 
-        <div className="flex items-center gap-3 pt-0.5 flex-wrap">
-          <ShareMenu
-            id={id}
-            type="event"
-            title={title}
-            description={cleanDescription}
-            url={externalTargetUrl || `${window.location.origin}${postUrl}`}
-            imageUrl={hasVisibleImage ? imgSrc : image}
-            category={displayCategory}
-            author={displayAuthor}
-            date={date}
-            location={location}
-            price={price}
-            showCount={true}
-            buttonClassName="px-2 py-1 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer text-[12px]"
-          />
+        <div className="flex items-center gap-2.5 flex-wrap pt-0.5">
           <EventReminderButton
             eventId={id}
             eventTitle={title}
@@ -763,11 +747,51 @@ export const EventPost: React.FC<EventPostProps> = ({
               #{tag}
             </a>
           ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5 flex-nowrap">
+          <div className="flex items-center gap-1 min-w-0">
+            <LikeButton
+              id={id}
+              targetType="event"
+              initialLikesCount={likesCount}
+              itemTitle={title}
+              authorId={effectiveAuthorId}
+              targetUrl={externalTargetUrl || undefined}
+              showCount={true}
+              iconClassName="w-3.5 h-3.5"
+              countClassName="text-[12px] font-medium leading-none tabular-nums"
+              className="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-rose-500 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+            />
+            <ShareMenu
+              id={id}
+              type="event"
+              title={title}
+              description={cleanDescription}
+              url={externalTargetUrl || `${window.location.origin}${postUrl}`}
+              imageUrl={hasVisibleImage ? imgSrc : image}
+              category={displayCategory}
+              author={displayAuthor}
+              date={date}
+              location={location}
+              price={price}
+              showCount={true}
+              inlineCount={true}
+              iconClassName="w-3.5 h-3.5"
+              countClassName="text-[12px] font-medium leading-none tabular-nums"
+              buttonClassName="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+            />
+            <BookmarkButton
+              id={id}
+              iconClassName="w-3.5 h-3.5"
+              className="h-7 w-7 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
+              data={bookmarkData}
+            />
+          </div>
           {externalTargetUrl && (
             <OutboundMetricsCounter
               impressionsCount={impressionsCount}
               clicksCount={clicksCount}
-              className="ml-auto"
             />
           )}
         </div>

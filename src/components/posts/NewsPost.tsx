@@ -2,6 +2,7 @@ import React from "react";
 import { ShareMenu } from "../ShareMenu";
 import { BookmarkButton } from "../BookmarkButton";
 import { LikeButton } from "../LikeButton";
+import { useExternalLikeCount } from "../../services/likeCountsService";
 import { ExternalLink } from 'lucide-react';
 
 export interface NewsPostProps {
@@ -41,6 +42,13 @@ export const NewsPost: React.FC<NewsPostProps> = ({
     description: summary,
   };
 
+  const sharedLikesCount = useExternalLikeCount({
+    id,
+    type: 'news',
+    url: link,
+    enabled: Boolean(id),
+  });
+
   return (
     <article className="bg-surface-container-lowest rounded-2xl p-space-md shadow-sm border border-surface-container/50 hover:border-surface-container-high transition-all duration-300 ease-out hover:scale-[1.01] hover:shadow-md flex flex-col gap-space-sm border-l-4 border-l-outline-variant">
       <div className="flex items-center justify-between">
@@ -61,19 +69,6 @@ export const NewsPost: React.FC<NewsPostProps> = ({
             <span>Beri na viru</span>
             <ExternalLink className="w-[1em] h-[1em] text-xs" />
           </a>
-          <BookmarkButton id={id} data={bookmarkData} />
-          <ShareMenu 
-            id={id} 
-            url={link} 
-            type="news" 
-            title={title} 
-            description={summary}
-            category={categoryName}
-            author={source}
-            showCount={true}
-            initialSharesCount={sharesCount}
-            buttonClassName="px-2 py-1 rounded-lg bg-surface-container-low/70 hover:bg-surface-container text-outline hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer group border border-surface-container/40"
-          />
         </div>
       </div>
       
@@ -86,6 +81,43 @@ export const NewsPost: React.FC<NewsPostProps> = ({
         <p className="font-body-sm text-body-sm text-on-surface-variant">
           {summary}
         </p>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-0.5 flex-nowrap">
+        <div className="flex items-center gap-1 min-w-0">
+          <LikeButton
+            id={id}
+            targetType="news"
+            targetUrl={link}
+            initialLikesCount={Math.max(likesCount, sharedLikesCount)}
+            itemTitle={title}
+            showCount={true}
+            iconClassName="w-3.5 h-3.5"
+            countClassName="text-[12px] font-medium leading-none tabular-nums"
+            className="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-rose-500 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+          />
+          <ShareMenu
+            id={id}
+            url={link}
+            type="news"
+            title={title}
+            description={summary}
+            category={categoryName}
+            author={source}
+            showCount={true}
+            inlineCount={true}
+            iconClassName="w-3.5 h-3.5"
+            countClassName="text-[12px] font-medium leading-none tabular-nums"
+            initialSharesCount={sharesCount}
+            buttonClassName="h-7 px-2 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-[12px] font-medium leading-none shrink-0"
+          />
+          <BookmarkButton
+            id={id}
+            iconClassName="w-3.5 h-3.5"
+            className="h-7 w-7 rounded-full hover:bg-surface-container text-on-surface-variant hover:text-primary transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
+            data={bookmarkData}
+          />
+        </div>
       </div>
     </article>
   );

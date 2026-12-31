@@ -7,6 +7,7 @@ import {
   subscribeToUserReactions,
   toggleItemReactionInFirestore,
 } from '../services/firestoreService';
+import { adjustExternalLikeCountInFirestore } from '../services/likeCountsService';
 import { sendTargetAuthorNotification } from '../services/fcmService';
 import type { PostDetailType } from '../types';
 
@@ -25,6 +26,7 @@ interface LikeContextType {
       title?: string;
       authorId?: string;
       likedBy?: string[];
+      targetUrl?: string;
     }
   ) => Promise<{ success: boolean; liked: boolean; newCount: number }>;
 
@@ -44,6 +46,7 @@ interface LikeContextType {
       title?: string;
       authorId?: string;
       likedBy?: string[];
+      targetUrl?: string;
     }
   ) => Promise<{
     success: boolean;
@@ -373,6 +376,7 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       title?: string;
       authorId?: string;
       likedBy?: string[];
+      targetUrl?: string;
     }
   ): Promise<{ success: boolean; liked: boolean; newCount: number }> => {
     const activeUid = currentUserId;
@@ -394,6 +398,7 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       title: options?.title,
       authorId: options?.authorId,
       likedBy: options?.likedBy,
+      targetUrl: options?.targetUrl,
     });
 
     return {
@@ -412,6 +417,7 @@ export function LikeProvider({ children }: { children: ReactNode }) {
       title?: string;
       authorId?: string;
       likedBy?: string[];
+      targetUrl?: string;
     }
   ): Promise<{
     success: boolean;
@@ -557,6 +563,23 @@ export function LikeProvider({ children }: { children: ReactNode }) {
           recentToggleRef.current[cleanId] = { reaction: finalReaction, timestamp: Date.now() };
         }
         applyReactionToLocalState(finalReaction, finalCounts);
+      } else {
+        const delta: 1 | -1 | 0 =
+          nextReaction === 'like' && previousReaction !== 'like'
+            ? 1
+            : previousReaction === 'like' && nextReaction !== 'like'
+            ? -1
+            : 0;
+        if (delta !== 0) {
+          const persistedCount = await adjustExternalLikeCountInFirestore({
+            id,
+            type: targetType,
+            url: options?.targetUrl,
+            delta,
+          });
+          finalCounts = { ...finalCounts, likes: persistedCount };
+          applyReactionToLocalState(finalReaction, finalCounts);
+        }
       }
 
       if ((finalReaction === 'like' || finalReaction === 'love') && finalReaction !== previousReaction && activeUid) {
