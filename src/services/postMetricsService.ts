@@ -91,6 +91,15 @@ function notifyListeners(): void {
   listeners.forEach((cb) => cb(current));
 }
 
+export function subscribeToAllPostMetrics(onUpdate: Listener): () => void {
+  onUpdate(loadCachedMetrics());
+  listeners.add(onUpdate);
+  ensureSubscription();
+  return () => {
+    listeners.delete(onUpdate);
+  };
+}
+
 function ensureSubscription(): void {
   if (sharedUnsubscribe) return;
   try {

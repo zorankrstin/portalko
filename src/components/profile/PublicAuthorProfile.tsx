@@ -42,6 +42,14 @@ import {
   resolvePostExternalUrlCandidate,
   useResolvedExternalEmbedState,
 } from '../../services/externalEmbedService';
+import { subscribeToAllPostMetrics, type PostMetricEntry } from '../../services/postMetricsService';
+import {
+  subscribeToAuthorStats,
+  getOutboundMetricsViewsForItem,
+  syncAuthorStatsHighWaterMark,
+  getCachedAuthorStats,
+  type AuthorStatsData,
+} from '../../services/authorStatsService';
 
 export interface PublicAuthorProfileProps {
   targetAuthor: AuthorProfileTarget;
@@ -59,6 +67,8 @@ export interface AuthorItemCardData {
   category?: string;
   imageUrl?: string;
   externalUrl?: string;
+  dealLink?: string;
+  ticketUrl?: string;
   embedCode?: string;
   isExternalEmbed?: boolean;
   postEntryType?: 'original' | 'url' | 'embed';
@@ -401,6 +411,7 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
             includeSocialEmbeds: true,
             skipRichTextLinks: itemType === 'post',
           }),
+          dealLink: p.dealLink,
           embedCode: p.embedCode,
           isExternalEmbed: p.isExternalEmbed,
           postEntryType: p.postEntryType,
@@ -475,6 +486,7 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
             includeSocialEmbeds: true,
             skipRichTextLinks: true,
           }),
+          ticketUrl: e.ticketUrl,
           embedCode: e.embedCode,
           isExternalEmbed: e.isExternalEmbed,
           postEntryType: e.postEntryType,
@@ -707,12 +719,56 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
   const adsCount = authorItems.filter(i => i.type === 'ad').length;
   const eventsCount = authorItems.filter(i => i.type === 'event').length;
   const dealsCount = authorItems.filter(i => i.type === 'deal').length;
-  const totalViews = useMemo(() => {
-    return authorItems.reduce((acc, item) => acc + (item.viewsCount || 0), 0);
-  }, [authorItems]);
-  const totalLikes = useMemo(() => {
+  const [postMetricsMap, setPostMetricsMap] = useState<Record<string, PostMetricEntry>>({});
+  const [authorStats, setAuthorStats] = useState<AuthorStatsData>(() => getCachedAuthorStats(authorFollowKey));
+
+  useEffect(() => {
+    return subscribeToAllPostMetrics(setPostMetricsMap);
+  }, []);
+
+  useEffect(() => {
+    if (!authorFollowKey) return;
+    return subscribeToAuthorStats(authorFollowKey, setAuthorStats);
+  }, [authorFollowKey]);
+
+  const itemTotalViewsById = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of authorItems) {
+      const outboundViews = getOutboundMetricsViewsForItem(item, postMetricsMap);
+      map[item.id] = (item.viewsCount || 0) + outboundViews;
+    }
+    return map;
+  }, [authorItems, postMetricsMap]);
+
+  const liveTotalViews = useMemo(() => {
+    return authorItems.reduce((acc, item) => acc + (itemTotalViewsById[item.id] ?? item.viewsCount ?? 0), 0);
+  }, [authorItems, itemTotalViewsById]);
+  const liveTotalLikes = useMemo(() => {
     return authorItems.reduce((acc, item) => acc + (item.likesCount || 0) + (item.lovesCount || 0), 0);
   }, [authorItems]);
+
+  const totalPostsDisplay = Math.max(authorStats.totalPosts, authorItems.length + authorStats.deletedPosts);
+  const totalViews = Math.max(authorStats.totalViews, liveTotalViews + authorStats.deletedViews);
+  const totalLikes = Math.max(authorStats.totalLikes, liveTotalLikes + authorStats.deletedLikes);
+
+  useEffect(() => {
+    if (!authorFollowKey || authorItems.length === 0) return;
+    if (
+      totalPostsDisplay <= authorStats.totalPosts &&
+      totalViews <= authorStats.totalViews &&
+      totalLikes <= authorStats.totalLikes
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      syncAuthorStatsHighWaterMark(authorFollowKey, {
+        totalPosts: totalPostsDisplay,
+        totalViews,
+        totalLikes,
+      });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [authorFollowKey, authorItems.length, totalPostsDisplay, totalViews, totalLikes, authorStats.totalPosts, authorStats.totalViews, authorStats.totalLikes]);
 
   const filteredItems = useMemo(() => {
     if (activeTypeFilter === 'all') return authorItems;
@@ -809,7 +865,7 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
         {/* Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-surface-container/60 relative z-10">
           <div className="p-3 rounded-xl bg-surface-container-low/60 border border-surface-container/50 flex flex-col items-center text-center">
-            <span className="font-headline-sm text-xl font-black text-on-surface">{authorItems.length}</span>
+            <span className="font-headline-sm text-xl font-black text-on-surface">{totalPostsDisplay}</span>
             <span className="text-[11px] font-semibold text-outline uppercase tracking-wider mt-0.5">Vseh objav</span>
           </div>
           <div className="p-3 rounded-xl bg-surface-container-low/60 border border-surface-container/50 flex flex-col items-center text-center">
@@ -1072,10 +1128,10 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
                           <span>{item.readTime}</span>
                         </span>
                       )}
-                      {typeof item.viewsCount === 'number' && (
-                        <span className="flex items-center gap-1 text-on-surface-variant font-medium" title="Število ogledov objave">
+                      {typeof itemTotalViewsById[item.id] === 'number' && (
+                        <span className="flex items-center gap-1 text-on-surface-variant font-medium" title="Število ogledov objave (skupaj z zunanjimi prikazi in kliki)">
                           <Eye className="w-3 h-3 text-secondary" aria-hidden="true" />
-                          <span>{item.viewsCount} {item.viewsCount === 1 ? 'ogled' : item.viewsCount === 2 ? 'ogleda' : 'ogledov'}</span>
+                          <span>{itemTotalViewsById[item.id]} {itemTotalViewsById[item.id] === 1 ? 'ogled' : itemTotalViewsById[item.id] === 2 ? 'ogleda' : 'ogledov'}</span>
                         </span>
                       )}
                       {item.likesCount !== undefined && (

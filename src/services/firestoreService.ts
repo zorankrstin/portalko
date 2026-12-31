@@ -1986,8 +1986,18 @@ export async function updatePostInFirestore(postId: string, data: Partial<Firest
 export async function deletePostInFirestore(postId: string): Promise<void> {
   const path = `posts/${postId}`;
   try {
+    const docRef = doc(db, 'posts', postId);
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const { bankDeletedDocumentStats } = await import('./authorStatsService');
+        await bankDeletedDocumentStats({ collection: 'posts', docId: postId, data: snap.data() });
+      }
+    } catch (statsErr) {
+      console.warn('[deletePostInFirestore] Could not bank author stats:', statsErr);
+    }
     await deleteChunksSubcollection('posts', postId);
-    await deleteDoc(doc(db, 'posts', postId));
+    await deleteDoc(docRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -2649,8 +2659,18 @@ export async function updateAdInFirestore(adId: string, data: Partial<FirestoreA
 export async function deleteAdInFirestore(adId: string): Promise<void> {
   const path = `ads/${adId}`;
   try {
+    const docRef = doc(db, 'ads', adId);
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const { bankDeletedDocumentStats } = await import('./authorStatsService');
+        await bankDeletedDocumentStats({ collection: 'ads', docId: adId, data: snap.data() });
+      }
+    } catch (statsErr) {
+      console.warn('[deleteAdInFirestore] Could not bank author stats:', statsErr);
+    }
     await deleteChunksSubcollection('ads', adId);
-    await deleteDoc(doc(db, 'ads', adId));
+    await deleteDoc(docRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -3256,8 +3276,18 @@ export async function updateEventInFirestore(eventId: string, data: Partial<Fire
 export async function deleteEventInFirestore(eventId: string): Promise<void> {
   const path = `events/${eventId}`;
   try {
+    const docRef = doc(db, 'events', eventId);
+    try {
+      const snap = await getDoc(docRef);
+      if (snap.exists()) {
+        const { bankDeletedDocumentStats } = await import('./authorStatsService');
+        await bankDeletedDocumentStats({ collection: 'events', docId: eventId, data: snap.data() });
+      }
+    } catch (statsErr) {
+      console.warn('[deleteEventInFirestore] Could not bank author stats:', statsErr);
+    }
     await deleteChunksSubcollection('events', eventId);
-    await deleteDoc(doc(db, 'events', eventId));
+    await deleteDoc(docRef);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

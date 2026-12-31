@@ -79,6 +79,19 @@ service cloud.firestore {
              (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
+    function isValidAuthorStats(data) {
+      return data.keys().hasAll(['id', 'totalPosts', 'totalViews', 'totalLikes', 'deletedPosts', 'deletedViews', 'deletedLikes']) &&
+             data.keys().hasOnly(['id', 'totalPosts', 'totalViews', 'totalLikes', 'deletedPosts', 'deletedViews', 'deletedLikes', 'updatedAt']) &&
+             isValidId(data.id) &&
+             data.totalPosts is int && data.totalPosts >= 0 && data.totalPosts <= 100000000 &&
+             data.totalViews is int && data.totalViews >= 0 && data.totalViews <= 1000000000 &&
+             data.totalLikes is int && data.totalLikes >= 0 && data.totalLikes <= 1000000000 &&
+             data.deletedPosts is int && data.deletedPosts >= 0 && data.deletedPosts <= 100000000 &&
+             data.deletedViews is int && data.deletedViews >= 0 && data.deletedViews <= 1000000000 &&
+             data.deletedLikes is int && data.deletedLikes >= 0 && data.deletedLikes <= 1000000000 &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
     function isValidEventReminder(data) {
       return data.keys().hasAll(['id', 'userId', 'eventId', 'eventTitle', 'eventDate', 'leadMinutes', 'remindAt', 'triggered', 'createdAt']) &&
              data.keys().hasOnly(['id', 'userId', 'eventId', 'eventTitle', 'eventDate', 'eventTime', 'location', 'leadMinutes', 'remindAt', 'triggered', 'createdAt', 'updatedAt']) &&
@@ -382,6 +395,23 @@ service cloud.firestore {
                          request.resource.data.likesCount == resource.data.likesCount + 1 ||
                          (resource.data.likesCount > 0 && request.resource.data.likesCount == resource.data.likesCount - 1)
                        );
+    }
+
+    // Lifetime Author Stats Collection (monotonic non-decreasing totals across deletions)
+    match /author_stats/{authorKey} {
+      allow read: if true;
+      allow create: if isValidId(authorKey) &&
+                       isValidAuthorStats(request.resource.data) &&
+                       request.resource.data.id == authorKey;
+      allow update: if isValidId(authorKey) &&
+                       isValidAuthorStats(request.resource.data) &&
+                       request.resource.data.id == resource.data.id &&
+                       request.resource.data.totalPosts >= resource.data.totalPosts &&
+                       request.resource.data.totalViews >= resource.data.totalViews &&
+                       request.resource.data.totalLikes >= resource.data.totalLikes &&
+                       request.resource.data.deletedPosts >= resource.data.deletedPosts &&
+                       request.resource.data.deletedViews >= resource.data.deletedViews &&
+                       request.resource.data.deletedLikes >= resource.data.deletedLikes;
     }
 
     // Imenik (Slovenian Web Directory) Categories - managed by superadmin & admin

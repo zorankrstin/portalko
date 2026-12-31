@@ -360,6 +360,22 @@
       },
       "required": ["id", "targetId", "targetType", "likesCount"]
     },
+    "AuthorStats": {
+      "title": "Lifetime Author Statistics",
+      "description": "Monotonic non-decreasing lifetime post, view, and like counters for author profiles across original, URL link, and embed posts, including deleted items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalPosts": { "type": "integer" },
+        "totalViews": { "type": "integer" },
+        "totalLikes": { "type": "integer" },
+        "deletedPosts": { "type": "integer" },
+        "deletedViews": { "type": "integer" },
+        "deletedLikes": { "type": "integer" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "totalPosts", "totalViews", "totalLikes", "deletedPosts", "deletedViews", "deletedLikes"]
+    },
     "EventReminder": {
       "title": "User Event Reminder",
       "description": "Scheduled reminder for an individual event with lead time and notification trigger state",
@@ -564,6 +580,10 @@
     "/like_counts/{targetKey}": {
       "schema": "LikeCount",
       "description": "Public like counters for RSS news articles and fallback post cards"
+    },
+    "/author_stats/{authorKey}": {
+      "schema": "AuthorStats",
+      "description": "Monotonic lifetime post, view, and like counters per author that never decrease on post deletion"
     },
     "/directory_categories/{categoryId}": {
       "schema": "DirectoryCategory",
