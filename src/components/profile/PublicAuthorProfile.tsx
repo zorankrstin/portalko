@@ -45,7 +45,7 @@ import {
 import { subscribeToAllPostMetrics, type PostMetricEntry } from '../../services/postMetricsService';
 import {
   subscribeToAuthorStats,
-  getOutboundMetricsViewsForItem,
+  getOutboundMetricsForItem,
   syncAuthorStatsHighWaterMark,
   getCachedAuthorStats,
   type AuthorStatsData,
@@ -731,24 +731,31 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
     return subscribeToAuthorStats(authorFollowKey, setAuthorStats);
   }, [authorFollowKey]);
 
-  const itemTotalViewsById = useMemo(() => {
-    const map: Record<string, number> = {};
+  const { itemTotalViewsById, itemTotalClicksById } = useMemo(() => {
+    const viewsMap: Record<string, number> = {};
+    const clicksMap: Record<string, number> = {};
     for (const item of authorItems) {
-      const outboundViews = getOutboundMetricsViewsForItem(item, postMetricsMap);
-      map[item.id] = (item.viewsCount || 0) + outboundViews;
+      const outbound = getOutboundMetricsForItem(item, postMetricsMap);
+      const internalViews = item.viewsCount || 0;
+      viewsMap[item.id] = internalViews + outbound.impressionsCount + outbound.clicksCount;
+      clicksMap[item.id] = internalViews + outbound.clicksCount;
     }
-    return map;
+    return { itemTotalViewsById: viewsMap, itemTotalClicksById: clicksMap };
   }, [authorItems, postMetricsMap]);
 
   const liveTotalViews = useMemo(() => {
     return authorItems.reduce((acc, item) => acc + (itemTotalViewsById[item.id] ?? item.viewsCount ?? 0), 0);
   }, [authorItems, itemTotalViewsById]);
+  const liveTotalClicks = useMemo(() => {
+    return authorItems.reduce((acc, item) => acc + (itemTotalClicksById[item.id] ?? item.viewsCount ?? 0), 0);
+  }, [authorItems, itemTotalClicksById]);
   const liveTotalLikes = useMemo(() => {
     return authorItems.reduce((acc, item) => acc + (item.likesCount || 0) + (item.lovesCount || 0), 0);
   }, [authorItems]);
 
   const totalPostsDisplay = Math.max(authorStats.totalPosts, authorItems.length + authorStats.deletedPosts);
   const totalViews = Math.max(authorStats.totalViews, liveTotalViews + authorStats.deletedViews);
+  const totalClicks = Math.max(authorStats.totalClicks, liveTotalClicks + authorStats.deletedClicks);
   const totalLikes = Math.max(authorStats.totalLikes, liveTotalLikes + authorStats.deletedLikes);
 
   useEffect(() => {
@@ -756,6 +763,7 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
     if (
       totalPostsDisplay <= authorStats.totalPosts &&
       totalViews <= authorStats.totalViews &&
+      totalClicks <= authorStats.totalClicks &&
       totalLikes <= authorStats.totalLikes
     ) {
       return;
@@ -764,11 +772,12 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
       syncAuthorStatsHighWaterMark(authorFollowKey, {
         totalPosts: totalPostsDisplay,
         totalViews,
+        totalClicks,
         totalLikes,
       });
     }, 1000);
     return () => clearTimeout(timer);
-  }, [authorFollowKey, authorItems.length, totalPostsDisplay, totalViews, totalLikes, authorStats.totalPosts, authorStats.totalViews, authorStats.totalLikes]);
+  }, [authorFollowKey, authorItems.length, totalPostsDisplay, totalViews, totalClicks, totalLikes, authorStats.totalPosts, authorStats.totalViews, authorStats.totalClicks, authorStats.totalLikes]);
 
   const filteredItems = useMemo(() => {
     if (activeTypeFilter === 'all') return authorItems;
@@ -863,7 +872,7 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
         </div>
 
         {/* Stats Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-surface-container/60 relative z-10">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-4 border-t border-surface-container/60 relative z-10">
           <div className="p-3 rounded-xl bg-surface-container-low/60 border border-surface-container/50 flex flex-col items-center text-center">
             <span className="font-headline-sm text-xl font-black text-on-surface">{totalPostsDisplay}</span>
             <span className="text-[11px] font-semibold text-outline uppercase tracking-wider mt-0.5">Vseh objav</span>
@@ -877,6 +886,10 @@ export function PublicAuthorProfile({ targetAuthor, onBack, onNavigatePost, onVi
             <span className="text-[11px] font-semibold text-outline uppercase tracking-wider mt-0.5">Ogledov objav</span>
           </div>
           <div className="p-3 rounded-xl bg-surface-container-low/60 border border-surface-container/50 flex flex-col items-center text-center">
+            <span className="font-headline-sm text-xl font-black text-sky-600 dark:text-sky-400">{totalClicks}</span>
+            <span className="text-[11px] font-semibold text-outline uppercase tracking-wider mt-0.5">Klikov</span>
+          </div>
+          <div className="col-span-2 sm:col-span-1 p-3 rounded-xl bg-surface-container-low/60 border border-surface-container/50 flex flex-col items-center text-center">
             <span className="font-headline-sm text-xl font-black text-amber-600 dark:text-amber-400">{totalLikes}</span>
             <span className="text-[11px] font-semibold text-outline uppercase tracking-wider mt-0.5">Všečkov</span>
           </div>

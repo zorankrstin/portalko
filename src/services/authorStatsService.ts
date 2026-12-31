@@ -8,9 +8,11 @@ export interface AuthorStatsData {
   id: string;
   totalPosts: number;
   totalViews: number;
+  totalClicks: number;
   totalLikes: number;
   deletedPosts: number;
   deletedViews: number;
+  deletedClicks: number;
   deletedLikes: number;
   updatedAt?: string;
 }
@@ -19,9 +21,11 @@ const EMPTY_STATS = (id: string): AuthorStatsData => ({
   id,
   totalPosts: 0,
   totalViews: 0,
+  totalClicks: 0,
   totalLikes: 0,
   deletedPosts: 0,
   deletedViews: 0,
+  deletedClicks: 0,
   deletedLikes: 0,
 });
 
@@ -58,13 +62,29 @@ function sanitizeInt(val: unknown): number {
   return Math.floor(n);
 }
 
+function normalizeStatsEntry(id: string, d: Record<string, any> | undefined): AuthorStatsData {
+  return {
+    id,
+    totalPosts: sanitizeInt(d?.totalPosts),
+    totalViews: sanitizeInt(d?.totalViews),
+    totalClicks: sanitizeInt(d?.totalClicks),
+    totalLikes: sanitizeInt(d?.totalLikes),
+    deletedPosts: sanitizeInt(d?.deletedPosts),
+    deletedViews: sanitizeInt(d?.deletedViews),
+    deletedClicks: sanitizeInt(d?.deletedClicks),
+    deletedLikes: sanitizeInt(d?.deletedLikes),
+    updatedAt: typeof d?.updatedAt === 'string' ? d.updatedAt : undefined,
+  };
+}
+
 function isValidStatsKey(key: string): boolean {
   return /^[a-zA-Z0-9_-]{1,128}$/.test(key);
 }
 
 export function getCachedAuthorStats(authorKey: string): AuthorStatsData {
   if (!authorKey) return EMPTY_STATS('');
-  return readCache()[authorKey] || EMPTY_STATS(authorKey);
+  const cached = readCache()[authorKey];
+  return cached ? normalizeStatsEntry(authorKey, cached as any) : EMPTY_STATS(authorKey);
 }
 
 export function subscribeToAuthorStats(
@@ -86,17 +106,7 @@ export function subscribeToAuthorStats(
         onUpdate(getCachedAuthorStats(authorKey));
         return;
       }
-      const d = snap.data();
-      const next: AuthorStatsData = {
-        id: authorKey,
-        totalPosts: sanitizeInt(d?.totalPosts),
-        totalViews: sanitizeInt(d?.totalViews),
-        totalLikes: sanitizeInt(d?.totalLikes),
-        deletedPosts: sanitizeInt(d?.deletedPosts),
-        deletedViews: sanitizeInt(d?.deletedViews),
-        deletedLikes: sanitizeInt(d?.deletedLikes),
-        updatedAt: typeof d?.updatedAt === 'string' ? d.updatedAt : undefined,
-      };
+      const next = normalizeStatsEntry(authorKey, snap.data());
       writeCacheEntry(authorKey, next);
       onUpdate(next);
     },
@@ -106,7 +116,7 @@ export function subscribeToAuthorStats(
   );
 }
 
-export function getOutboundMetricsViewsForItem(
+export function getOutboundMetricsForItem(
   item: {
     id: string;
     type: 'post' | 'ad' | 'event' | 'deal' | 'blog' | 'news';
@@ -120,7 +130,7 @@ export function getOutboundMetricsViewsForItem(
     sourceName?: string;
   },
   metricsMap: Record<string, PostMetricEntry>
-): number {
+): { impressionsCount: number; clicksCount: number } {
   const externalUrl = getExternalSourceUrl({
     postEntryType: item.postEntryType as any,
     embedCode: item.embedCode,
@@ -139,8 +149,30 @@ export function getOutboundMetricsViewsForItem(
     url: externalUrl || undefined,
   });
   const entry = metricsMap[key];
-  if (!entry) return 0;
-  return sanitizeInt(entry.impressionsCount) + sanitizeInt(entry.clicksCount);
+  if (!entry) return { impressionsCount: 0, clicksCount: 0 };
+  return {
+    impressionsCount: sanitizeInt(entry.impressionsCount),
+    clicksCount: sanitizeInt(entry.clicksCount),
+  };
+}
+
+export function getOutboundMetricsViewsForItem(
+  item: {
+    id: string;
+    type: 'post' | 'ad' | 'event' | 'deal' | 'blog' | 'news';
+    postEntryType?: string;
+    embedCode?: string;
+    isExternalEmbed?: boolean;
+    externalUrl?: string;
+    dealLink?: string;
+    ticketUrl?: string;
+    sourceDomain?: string;
+    sourceName?: string;
+  },
+  metricsMap: Record<string, PostMetricEntry>
+): number {
+  const m = getOutboundMetricsForItem(item, metricsMap);
+  return m.impressionsCount + m.clicksCount;
 }
 
 export async function syncAuthorStatsHighWaterMark(
@@ -148,6 +180,7 @@ export async function syncAuthorStatsHighWaterMark(
   candidate: {
     totalPosts: number;
     totalViews: number;
+    totalClicks: number;
     totalLikes: number;
   }
 ): Promise<void> {
@@ -155,6 +188,7 @@ export async function syncAuthorStatsHighWaterMark(
 
   const targetPosts = sanitizeInt(candidate.totalPosts);
   const targetViews = sanitizeInt(candidate.totalViews);
+  const targetClicks = sanitizeInt(candidate.totalClicks);
   const targetLikes = sanitizeInt(candidate.totalLikes);
 
   const ref = doc(db, 'author_stats', authorKey);
@@ -167,9 +201,11 @@ export async function syncAuthorStatsHighWaterMark(
           id: authorKey,
           totalPosts: targetPosts,
           totalViews: targetViews,
+          totalClicks: targetClicks,
           totalLikes: targetLikes,
           deletedPosts: 0,
           deletedViews: 0,
+          deletedClicks: 0,
           deletedLikes: 0,
           updatedAt: nowIso,
         };
@@ -180,35 +216,39 @@ export async function syncAuthorStatsHighWaterMark(
       const d = snap.data();
       const prevPosts = sanitizeInt(d?.totalPosts);
       const prevViews = sanitizeInt(d?.totalViews);
+      const prevClicks = sanitizeInt(d?.totalClicks);
       const prevLikes = sanitizeInt(d?.totalLikes);
       const deletedPosts = sanitizeInt(d?.deletedPosts);
       const deletedViews = sanitizeInt(d?.deletedViews);
+      const deletedClicks = sanitizeInt(d?.deletedClicks);
       const deletedLikes = sanitizeInt(d?.deletedLikes);
 
       const nextPosts = Math.max(prevPosts, targetPosts);
       const nextViews = Math.max(prevViews, targetViews);
+      const nextClicks = Math.max(prevClicks, targetClicks);
       const nextLikes = Math.max(prevLikes, targetLikes);
 
+      const hadClicksField = typeof d?.totalClicks === 'number' && typeof d?.deletedClicks === 'number';
       // Skip no-op write
-      if (nextPosts === prevPosts && nextViews === prevViews && nextLikes === prevLikes) {
-        return {
-          id: authorKey,
-          totalPosts: prevPosts,
-          totalViews: prevViews,
-          totalLikes: prevLikes,
-          deletedPosts,
-          deletedViews,
-          deletedLikes,
-        };
+      if (
+        hadClicksField &&
+        nextPosts === prevPosts &&
+        nextViews === prevViews &&
+        nextClicks === prevClicks &&
+        nextLikes === prevLikes
+      ) {
+        return normalizeStatsEntry(authorKey, d);
       }
 
       const updated: AuthorStatsData = {
         id: authorKey,
         totalPosts: nextPosts,
         totalViews: nextViews,
+        totalClicks: nextClicks,
         totalLikes: nextLikes,
         deletedPosts,
         deletedViews,
+        deletedClicks,
         deletedLikes,
         updatedAt: nowIso,
       };
@@ -255,7 +295,8 @@ export async function bankDeletedDocumentStats(params: {
       ? 'deal'
       : 'blog';
 
-  let outboundViews = 0;
+  let outboundImpressions = 0;
+  let outboundClicks = 0;
   try {
     const externalUrl = getExternalSourceUrl({
       postEntryType: data.postEntryType,
@@ -275,13 +316,16 @@ export async function bankDeletedDocumentStats(params: {
     const metricSnap = await getDoc(doc(db, 'post_metrics', metricKey));
     if (metricSnap.exists()) {
       const m = metricSnap.data();
-      outboundViews = sanitizeInt(m?.impressionsCount) + sanitizeInt(m?.clicksCount);
+      outboundImpressions = sanitizeInt(m?.impressionsCount);
+      outboundClicks = sanitizeInt(m?.clicksCount);
     }
   } catch {
     // ignore optional metric read error
   }
 
-  const addedViews = sanitizeInt(data.viewsCount) + outboundViews;
+  const internalViews = sanitizeInt(data.viewsCount);
+  const addedViews = internalViews + outboundImpressions + outboundClicks;
+  const addedClicks = internalViews + outboundClicks;
   const addedLikes = sanitizeInt(data.likesCount) + sanitizeInt(data.lovesCount);
 
   const ref = doc(db, 'author_stats', authorKey);
@@ -294,9 +338,11 @@ export async function bankDeletedDocumentStats(params: {
           id: authorKey,
           totalPosts: 1,
           totalViews: addedViews,
+          totalClicks: addedClicks,
           totalLikes: addedLikes,
           deletedPosts: 1,
           deletedViews: addedViews,
+          deletedClicks: addedClicks,
           deletedLikes: addedLikes,
           updatedAt: nowIso,
         };
@@ -307,18 +353,22 @@ export async function bankDeletedDocumentStats(params: {
       const d = snap.data();
       const prevTotalPosts = sanitizeInt(d?.totalPosts);
       const prevTotalViews = sanitizeInt(d?.totalViews);
+      const prevTotalClicks = sanitizeInt(d?.totalClicks);
       const prevTotalLikes = sanitizeInt(d?.totalLikes);
       const nextDeletedPosts = sanitizeInt(d?.deletedPosts) + 1;
       const nextDeletedViews = sanitizeInt(d?.deletedViews) + addedViews;
+      const nextDeletedClicks = sanitizeInt(d?.deletedClicks) + addedClicks;
       const nextDeletedLikes = sanitizeInt(d?.deletedLikes) + addedLikes;
 
       const updated: AuthorStatsData = {
         id: authorKey,
         totalPosts: Math.max(prevTotalPosts, nextDeletedPosts),
         totalViews: Math.max(prevTotalViews, nextDeletedViews),
+        totalClicks: Math.max(prevTotalClicks, nextDeletedClicks),
         totalLikes: Math.max(prevTotalLikes, nextDeletedLikes),
         deletedPosts: nextDeletedPosts,
         deletedViews: nextDeletedViews,
+        deletedClicks: nextDeletedClicks,
         deletedLikes: nextDeletedLikes,
         updatedAt: nowIso,
       };

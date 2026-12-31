@@ -368,9 +368,11 @@
         "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "totalPosts": { "type": "integer" },
         "totalViews": { "type": "integer" },
+        "totalClicks": { "type": "integer" },
         "totalLikes": { "type": "integer" },
         "deletedPosts": { "type": "integer" },
         "deletedViews": { "type": "integer" },
+        "deletedClicks": { "type": "integer" },
         "deletedLikes": { "type": "integer" },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
