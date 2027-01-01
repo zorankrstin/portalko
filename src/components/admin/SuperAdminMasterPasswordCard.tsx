@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { KeyRound, ShieldCheck, AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
+import { KeyRound, ShieldCheck, AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, Lock, LogIn } from 'lucide-react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../../lib/firebase';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   fetchMasterPasswordStatus,
   setupSuperAdminMasterPassword,
@@ -8,9 +11,11 @@ import {
 } from '../../services/masterAuthClientService';
 
 export function SuperAdminMasterPasswordCard() {
+  const { signInWithGoogleFirebase } = useAuth();
   const [status, setStatus] = useState<MasterPasswordStatusResponse | null>(null);
   const [requiresFirebaseAuth, setRequiresFirebaseAuth] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSigningInGoogle, setIsSigningInGoogle] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -44,7 +49,28 @@ export function SuperAdminMasterPasswordCard() {
 
   useEffect(() => {
     loadStatus();
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser) {
+        loadStatus();
+      }
+    });
+    return () => unsub();
   }, [loadStatus]);
+
+  const handleGoogleVerify = async () => {
+    setIsSigningInGoogle(true);
+    setFeedback(null);
+    try {
+      const res = await signInWithGoogleFirebase();
+      if (!res.success) {
+        setFeedback({ type: 'error', message: res.error || 'Prijava z Google računom ni uspela.' });
+        return;
+      }
+      await loadStatus();
+    } finally {
+      setIsSigningInGoogle(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,11 +180,22 @@ export function SuperAdminMasterPasswordCard() {
       </div>
 
       {requiresFirebaseAuth && (
-        <div className="flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-          <span>
-            Za upravljanje glavnega gesla v tej plošči se prijavite s svojim Google/Firebase računom superadmina ali nastavite strežniško spremenljivko <code>SUPERADMIN_MASTER_PASSWORD</code>.
-          </span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2.5">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Za nastavitev ali spremembo glavnega gesla v tej plošči potrdite svojo sejo z Google/Firebase računom superadmina (ali nastavite strežniško spremenljivko <code>SUPERADMIN_MASTER_PASSWORD</code>).
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleGoogleVerify}
+            disabled={isSigningInGoogle}
+            className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+          >
+            {isSigningInGoogle ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogIn className="w-3.5 h-3.5" />}
+            <span>{isSigningInGoogle ? 'Potrjevanje...' : 'Potrdi z Google'}</span>
+          </button>
         </div>
       )}
 

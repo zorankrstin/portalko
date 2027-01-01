@@ -1,3 +1,4 @@
+import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 
 export interface MasterPasswordStatusResponse {
@@ -7,13 +8,38 @@ export interface MasterPasswordStatusResponse {
   minLength: number;
 }
 
-async function getBearerHeaders(): Promise<Record<string, string>> {
+function waitForAuthReady(timeoutMs = 1500): Promise<void> {
+  if (auth.currentUser) return Promise.resolve();
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        unsub();
+        resolve();
+      }
+    }, timeoutMs);
+    const unsub = onAuthStateChanged(auth, () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        unsub();
+        resolve();
+      }
+    });
+  });
+}
+
+async function getBearerHeaders(forceRefresh = false): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
   try {
+    if (!auth.currentUser) {
+      await waitForAuthReady();
+    }
     if (auth.currentUser) {
-      const idToken = await auth.currentUser.getIdToken();
+      const idToken = await auth.currentUser.getIdToken(forceRefresh);
       if (idToken) {
         headers.Authorization = `Bearer ${idToken}`;
       }
@@ -31,15 +57,25 @@ export async function fetchMasterPasswordStatus(): Promise<{
   error?: string;
 }> {
   try {
-    const headers = await getBearerHeaders();
+    let headers = await getBearerHeaders(false);
     if (!headers.Authorization) {
       return { ok: false, requiresFirebaseAuth: true };
     }
-    const res = await fetch('/api/auth/master-password/status', {
+    let res = await fetch('/api/auth/master-password/status', {
       method: 'GET',
       headers,
       cache: 'no-store',
     });
+    if (res.status === 401 && auth.currentUser) {
+      headers = await getBearerHeaders(true);
+      if (headers.Authorization) {
+        res = await fetch('/api/auth/master-password/status', {
+          method: 'GET',
+          headers,
+          cache: 'no-store',
+        });
+      }
+    }
     if (res.status === 401) {
       return { ok: false, requiresFirebaseAuth: true };
     }
