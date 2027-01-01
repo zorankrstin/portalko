@@ -625,10 +625,11 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
 
                 <button
                   type="submit"
-                  className="w-full mt-2 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2"
+                  disabled={isSubmitting}
+                  className="w-full mt-2 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-sm font-bold shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                 >
-                  <LogIn className="w-4 h-4" />
-                  <span>Prijavi se</span>
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                  <span>{isSubmitting ? 'Prijavljanje...' : 'Prijavi se'}</span>
                 </button>
               </form>
 
