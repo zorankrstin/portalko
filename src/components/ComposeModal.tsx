@@ -913,45 +913,98 @@ export function ComposeModal({
         updateOverallProgress(0, 0, '', 'Pripravljam prenos v Firebase Storage...', 'uploading');
       }
 
-      // 1. Upload queued images to Firebase Storage (caching uploadedUrl on items to avoid duplicate uploads on retry)
-      const uploadedImageUrls: string[] = [];
+      // 1. Upload queued images concurrently (max 3 at a time) while preserving exact order
       const pendingImagesCount = pendingImgItems.length;
-      let uploadedImgIdx = 0;
-
       const updatedImageItems = [...imageItems];
+      const imageUrlByIndex = new Map<number, string>();
+      const queueIndices: number[] = [];
+
       for (let i = 0; i < updatedImageItems.length; i++) {
         const item = updatedImageItems[i];
         if (item.uploadedUrl) {
-          uploadedImageUrls.push(item.uploadedUrl);
-          continue;
-        }
-        if (item.file) {
-          uploadedImgIdx++;
-          const stageLabel = `Nalagam fotografijo ${uploadedImgIdx} od ${pendingImagesCount}: ${item.name}`;
-          setUploadProgressMsg(`Nalagam fotografijo ${uploadedImgIdx} od ${pendingImagesCount} v Firebase Storage...`);
-          updatedImageItems[i] = { ...item, uploadStatus: 'uploading', uploadProgress: 0 };
-          setImageItems([...updatedImageItems]);
-          updateOverallProgress(item.size || 0, 0, item.name, stageLabel, 'uploading');
-
-          const url = await uploadImageFileToStorage(item.file, storageFolder, authorId, (pct) => {
-            updatedImageItems[i] = { ...updatedImageItems[i], uploadStatus: 'uploading', uploadProgress: pct };
-            setImageItems([...updatedImageItems]);
-            updateOverallProgress(item.size || 0, pct, item.name, stageLabel, 'uploading');
-          });
-
-          completedBytes += item.size || 0;
-          completedCount++;
-          updatedImageItems[i] = {
-            ...updatedImageItems[i],
-            uploadedUrl: url,
-            uploadStatus: 'done',
-            uploadProgress: 100,
-          };
-          setImageItems([...updatedImageItems]);
-          uploadedImageUrls.push(url);
+          imageUrlByIndex.set(i, item.uploadedUrl);
+        } else if (item.file) {
+          queueIndices.push(i);
         } else if (item.previewUrl && !item.previewUrl.startsWith('blob:')) {
-          uploadedImageUrls.push(item.previewUrl);
+          imageUrlByIndex.set(i, item.previewUrl);
         }
+      }
+
+      if (queueIndices.length > 0) {
+        const CONCURRENCY = 3;
+        let nextQueuePtr = 0;
+        let completedImagesCount = 0;
+        const perImageLoadedBytes = new Map<number, number>();
+
+        const emitAggregatedProgress = (activeName: string, stageLabel: string) => {
+          let inFlightLoadedBytes = 0;
+          let inFlightTotalBytes = 0;
+          perImageLoadedBytes.forEach((loaded, idx) => {
+            inFlightLoadedBytes += loaded;
+            inFlightTotalBytes += updatedImageItems[idx]?.size || 0;
+          });
+          const aggPct =
+            inFlightTotalBytes > 0
+              ? Math.min(99, Math.round((inFlightLoadedBytes / inFlightTotalBytes) * 100))
+              : 0;
+          updateOverallProgress(inFlightTotalBytes, aggPct, activeName, stageLabel, 'uploading');
+        };
+
+        const runWorker = async () => {
+          while (nextQueuePtr < queueIndices.length) {
+            const currentPos = nextQueuePtr++;
+            const i = queueIndices[currentPos];
+            const item = updatedImageItems[i];
+            if (!item.file) continue;
+
+            const stageLabel = `Nalagam fotografijo ${currentPos + 1} od ${pendingImagesCount}: ${item.name}`;
+            setUploadProgressMsg(
+              pendingImagesCount > 1
+                ? `Nalagam fotografije (${completedImagesCount}/${pendingImagesCount})...`
+                : `Nalagam fotografijo ${item.name}...`
+            );
+            updatedImageItems[i] = { ...item, uploadStatus: 'uploading', uploadProgress: 0 };
+            setImageItems([...updatedImageItems]);
+            perImageLoadedBytes.set(i, 0);
+            emitAggregatedProgress(item.name, stageLabel);
+
+            const url = await uploadImageFileToStorage(item.file, storageFolder, authorId, (pct) => {
+              const clamped = Math.max(0, Math.min(100, pct));
+              updatedImageItems[i] = { ...updatedImageItems[i], uploadStatus: 'uploading', uploadProgress: clamped };
+              setImageItems([...updatedImageItems]);
+              perImageLoadedBytes.set(i, ((item.size || 0) * clamped) / 100);
+              emitAggregatedProgress(item.name, stageLabel);
+            });
+
+            perImageLoadedBytes.delete(i);
+            completedBytes += item.size || 0;
+            completedCount++;
+            completedImagesCount++;
+            updatedImageItems[i] = {
+              ...updatedImageItems[i],
+              uploadedUrl: url,
+              uploadStatus: 'done',
+              uploadProgress: 100,
+            };
+            setImageItems([...updatedImageItems]);
+            imageUrlByIndex.set(i, url);
+            setUploadProgressMsg(
+              pendingImagesCount > 1
+                ? `Nalagam fotografije (${completedImagesCount}/${pendingImagesCount})...`
+                : `Fotografija naložena.`
+            );
+          }
+        };
+
+        await Promise.all(
+          Array.from({ length: Math.min(CONCURRENCY, queueIndices.length) }, () => runWorker())
+        );
+      }
+
+      const uploadedImageUrls: string[] = [];
+      for (let i = 0; i < updatedImageItems.length; i++) {
+        const url = imageUrlByIndex.get(i);
+        if (url) uploadedImageUrls.push(url);
       }
 
       // 2. Upload queued file attachments to Firebase Storage

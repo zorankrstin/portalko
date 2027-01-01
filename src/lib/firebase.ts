@@ -58,9 +58,14 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 export const storage = (() => {
   const bucket = firebaseConfig.storageBucket;
-  if (!bucket) return getStorage(app);
-  const bucketUrl = bucket.startsWith('gs://') ? bucket : `gs://${bucket}`;
-  return getStorage(app, bucketUrl);
+  const instance = !bucket
+    ? getStorage(app)
+    : getStorage(app, bucket.startsWith('gs://') ? bucket : `gs://${bucket}`);
+  try {
+    instance.maxUploadRetryTime = 12_000;
+    instance.maxOperationRetryTime = 10_000;
+  } catch {}
+  return instance;
 })();
 
 export enum OperationType {

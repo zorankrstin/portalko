@@ -13,6 +13,24 @@ export const MAX_FALLBACK_IMAGE_BYTES = 750_000; // ~1.0 MB Base64, fits multipl
 export const MAX_FALLBACK_ATTACHMENT_BYTES = 2_500_000; // ~3.33 MB Base64, fits inside Firestore 4.5 MB chunks
 
 let loggedStorageFallbackNotice = false;
+let storageFallbackCooldownUntil = 0;
+let storageFallbackCooldownUid: string | null = null;
+const STORAGE_FALLBACK_COOLDOWN_MS = 5 * 60 * 1000;
+
+function isStorageInFallbackCooldown(): boolean {
+  const currentUid = auth.currentUser?.uid || null;
+  if (storageFallbackCooldownUid !== currentUid) {
+    storageFallbackCooldownUntil = 0;
+    storageFallbackCooldownUid = currentUid;
+    return false;
+  }
+  return Date.now() < storageFallbackCooldownUntil;
+}
+
+function tripStorageFallbackCooldown(): void {
+  storageFallbackCooldownUid = auth.currentUser?.uid || null;
+  storageFallbackCooldownUntil = Date.now() + STORAGE_FALLBACK_COOLDOWN_MS;
+}
 
 function sanitizePathSegment(segment: string): string {
   return (segment || 'anon')
@@ -51,8 +69,8 @@ function extensionFromMime(mime: string): string {
  */
 export async function optimizeImageFileToBlob(
   file: File,
-  maxDimension: number = 1920,
-  quality: number = 0.86
+  maxDimension: number = 1600,
+  quality: number = 0.82
 ): Promise<{ blob: Blob; contentType: string; extension: string }> {
   const mime = (file.type || '').toLowerCase();
   if (mime === 'image/gif' || mime === 'image/svg+xml') {
@@ -71,7 +89,7 @@ export async function optimizeImageFileToBlob(
         let width = img.naturalWidth || img.width;
         let height = img.naturalHeight || img.height;
 
-        if (width <= maxDimension && height <= maxDimension && file.size <= 1_200_000) {
+        if (width <= maxDimension && height <= maxDimension && file.size <= 450_000) {
           URL.revokeObjectURL(objectUrl);
           resolve({
             blob: file,
@@ -106,7 +124,7 @@ export async function optimizeImageFileToBlob(
         }
         ctx.drawImage(img, 0, 0, width, height);
 
-        const targetMime = mime === 'image/png' && file.size < 2_500_000 ? 'image/png' : 'image/jpeg';
+        const targetMime = mime === 'image/png' && file.size <= 600_000 ? 'image/png' : 'image/jpeg';
         canvas.toBlob(
           (blob) => {
             URL.revokeObjectURL(objectUrl);
@@ -399,14 +417,34 @@ export async function uploadBlobToFirebaseStorage(
     );
   }
 
-  // Ensure Firebase Auth token is fresh when a user is signed in
-  if (auth.currentUser) {
-    await auth.currentUser.getIdToken().catch(() => undefined);
+  // Fast-fail if user isn't signed into Firebase Auth (storage.rules requires request.auth != null)
+  if (!auth.currentUser) {
+    const unauthErr = new Error('Nalaganje v Firebase Storage ni dovoljeno (manjkajoča prijava).') as any;
+    unauthErr.code = 'storage/unauthenticated';
+    throw unauthErr;
   }
 
   const storageRef = ref(storage, storagePath);
   const safeContentType = normalizeUploadContentType(contentType, blobOrFile.type);
   const metadata = safeContentType ? { contentType: safeContentType } : undefined;
+
+  const runSimpleUpload = async (): Promise<string> => {
+    onPercent?.(35);
+    const snapshot = await uploadBytes(storageRef, blobOrFile, metadata);
+    onPercent?.(95);
+    const downloadUrl = await getDownloadURL(snapshot.ref);
+    onPercent?.(100);
+    return downloadUrl;
+  };
+
+  // Single-request uploadBytes avoids the extra resumable handshake round-trip for images/files <= 2 MB
+  if (blobOrFile.size <= 2 * 1024 * 1024) {
+    try {
+      return await runSimpleUpload();
+    } catch (simpleErr: any) {
+      throw mapStorageUploadError(simpleErr);
+    }
+  }
 
   const runResumableUpload = (): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -437,31 +475,6 @@ export async function uploadBlobToFirebaseStorage(
   try {
     return await runResumableUpload();
   } catch (resumableErr: any) {
-    const code = String(resumableErr?.code || '');
-    const serverDetails = extractStorageServerDetails(resumableErr);
-
-    // Retry via simple single-request uploadBytes if resumable handshake failed with storage/unknown or retry limit
-    if (
-      code !== 'storage/canceled' &&
-      code !== 'storage/unauthorized' &&
-      code !== 'storage/unauthenticated'
-    ) {
-      console.warn(
-        `[Storage] uploadBytesResumable failed (${code || 'unknown'})${serverDetails ? ` - ${serverDetails}` : ''}. Retrying with uploadBytes...`
-      );
-      try {
-        const snapshot = await uploadBytes(storageRef, blobOrFile, metadata);
-        onPercent?.(100);
-        return await getDownloadURL(snapshot.ref);
-      } catch (simpleErr: any) {
-        const simpleDetails = extractStorageServerDetails(simpleErr);
-        console.warn(
-          `[Storage] uploadBytes retry also failed (${simpleErr?.code || 'unknown'})${simpleDetails ? ` - ${simpleDetails}` : ''}`
-        );
-        throw mapStorageUploadError(simpleErr);
-      }
-    }
-
     throw mapStorageUploadError(resumableErr);
   }
 }
@@ -488,12 +501,21 @@ export async function uploadImageFileToStorage(
   const uniqueId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const storagePath = `${safeFolder}/${safeAuthor}/images/${uniqueId}-${baseName}.${extension}`;
 
+  // Skip network upload entirely when Storage is known to be unavailable or user isn't signed into Firebase Auth
+  if (!auth.currentUser || isStorageInFallbackCooldown()) {
+    const compactBlob = await compressImageBlobForFallback(blob, MAX_FALLBACK_IMAGE_BYTES);
+    const dataUrl = await blobToDataUrl(compactBlob);
+    onPercent?.(100);
+    return dataUrl;
+  }
+
   try {
     return await uploadBlobToFirebaseStorage(blob, storagePath, contentType, onPercent);
   } catch (err) {
     if (!isStorageFallbackEligibleError(err)) {
       throw err;
     }
+    tripStorageFallbackCooldown();
     logStorageFallbackOnce(err);
     const compactBlob = await compressImageBlobForFallback(blob, MAX_FALLBACK_IMAGE_BYTES);
     const dataUrl = await blobToDataUrl(compactBlob);
@@ -519,6 +541,22 @@ export async function uploadAttachmentFileToStorage(
   const storagePath = `${safeFolder}/${safeAuthor}/files/${uniqueId}-${safeName}`;
   const contentType = file.type || 'application/octet-stream';
 
+  if (!auth.currentUser || isStorageInFallbackCooldown()) {
+    if (file.size > MAX_FALLBACK_ATTACHMENT_BYTES) {
+      throw new Error(
+        `Datoteka "${file.name}" presega 2,5 MB za varnostno shranjevanje brez Firebase Storage. Za nalaganje večjih datotek preverite Firebase Storage pravila (storage.rules) v Firebase Console.`
+      );
+    }
+    const dataUrl = await blobToDataUrl(file);
+    onPercent?.(100);
+    return {
+      name: file.name,
+      url: dataUrl,
+      size: file.size,
+      contentType,
+    };
+  }
+
   try {
     const url = await uploadBlobToFirebaseStorage(file, storagePath, contentType, onPercent);
     return {
@@ -531,6 +569,7 @@ export async function uploadAttachmentFileToStorage(
     if (!isStorageFallbackEligibleError(err)) {
       throw err;
     }
+    tripStorageFallbackCooldown();
     if (file.size > MAX_FALLBACK_ATTACHMENT_BYTES) {
       throw new Error(
         `Datoteka "${file.name}" presega 2,5 MB za varnostno shranjevanje brez Firebase Storage. Za nalaganje večjih datotek preverite Firebase Storage pravila (storage.rules) v Firebase Console.`
@@ -572,12 +611,24 @@ export async function uploadDataUrlIfPresent(
   const uniqueId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const storagePath = `${safeFolder}/${safeAuthor}/media/${uniqueId}.${extension}`;
 
+  if (!auth.currentUser || isStorageInFallbackCooldown()) {
+    if (contentType.startsWith('image/') && blob.size > MAX_FALLBACK_IMAGE_BYTES) {
+      const compactBlob = await compressImageBlobForFallback(blob, MAX_FALLBACK_IMAGE_BYTES);
+      const compactDataUrl = await blobToDataUrl(compactBlob);
+      onPercent?.(100);
+      return compactDataUrl;
+    }
+    onPercent?.(100);
+    return trimmed;
+  }
+
   try {
     return await uploadBlobToFirebaseStorage(blob, storagePath, contentType, onPercent);
   } catch (err) {
     if (!isStorageFallbackEligibleError(err)) {
       throw err;
     }
+    tripStorageFallbackCooldown();
     logStorageFallbackOnce(err);
     if (contentType.startsWith('image/') && blob.size > MAX_FALLBACK_IMAGE_BYTES) {
       const compactBlob = await compressImageBlobForFallback(blob, MAX_FALLBACK_IMAGE_BYTES);
