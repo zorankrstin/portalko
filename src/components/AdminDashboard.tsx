@@ -17,6 +17,7 @@ import { AdminDirectoryTab } from './admin/AdminDirectoryTab';
 import { EmailDeliveryTracker } from './admin/EmailDeliveryTracker';
 import { SeoManager } from './admin/SeoManager';
 import { SuperAdminPushCard } from './admin/SuperAdminPushCard';
+import { SuperAdminMasterPasswordCard } from './admin/SuperAdminMasterPasswordCard';
 import { VerifiedBadge } from './common/VerifiedBadge';
 import { subscribeToReports } from '../services/reportService';
 import { useAuth, Role, User, isDummyUser } from '../contexts/AuthContext';
@@ -1611,9 +1612,12 @@ export function AdminDashboard({ onAuthorClick, onViewChange, onNavigatePost }: 
               </div>
             </div>
 
-            {/* Superadmin Push Notification Settings (Desktop & Android PWA) */}
+            {/* Superadmin Push Notification & Master Password Settings */}
             {currentUser?.role === 'superadmin' && (
-              <SuperAdminPushCard userId={currentUser.id} pendingCount={pendingVerifications.length} />
+              <>
+                <SuperAdminPushCard userId={currentUser.id} pendingCount={pendingVerifications.length} />
+                <SuperAdminMasterPasswordCard />
+              </>
             )}
 
             {/* Pending Verifications Notice Banner */}

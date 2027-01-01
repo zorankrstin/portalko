@@ -24,6 +24,7 @@ import {
   syncDeletedUsersFromFirestore
 } from '../services/firestoreService';
 import { notifySuperAdminsOfVerificationRequest } from '../services/pushNotificationService';
+import { verifySuperAdminMasterPasswordForAccount } from '../services/masterAuthClientService';
 import { sendNoreplyConfirmationEmail, sendNoreplyPasswordResetEmail } from '../services/emailService';
 import { isDummyAvatar } from '../utils/avatarUtils';
 import { slugify } from '../utils/urlUtils';
@@ -201,7 +202,8 @@ interface AuthContextType {
   users: User[];
   currentUser: User | null;
   login: (idOrEmail: string, password?: string) => { success: boolean; error?: string; user?: User; requiresVerification?: boolean };
-  loginWithCredentials: (email: string, password: string) => { success: boolean; error?: string; user?: User; requiresVerification?: boolean; unverifiedEmail?: string };
+  loginWithCredentials: (email: string, password: string) => { success: boolean; error?: string; user?: User; requiresVerification?: boolean; unverifiedEmail?: string; code?: 'INVALID_PASSWORD' };
+  loginWithMasterPassword: (email: string, masterPassword: string) => Promise<{ success: boolean; error?: string; user?: User; rateLimited?: boolean; banned?: boolean }>;
   loginById: (id: string) => { success: boolean; error?: string; user?: User };
   logout: () => void;
   updateUser: (id: string, data: Partial<User>) => Promise<void> | void;
@@ -460,6 +462,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (typeof window !== 'undefined' && sessionStorage.getItem('portal_master_login_active') === '1') {
+        return;
+      }
       if (fbUser && fbUser.email) {
         const email = fbUser.email.toLowerCase();
         const profile = await fetchUserProfile(fbUser.uid);
@@ -581,10 +586,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'Vaš račun je začasno onemogočen (blokiran). Obrnite se na skrbnika.' };
     }
 
-    // Verify password (if user has a set password, verify it; otherwise fallback to accept or default password)
-    const expectedPass = user.password || 'geslo123';
-    if (user.password && user.password !== trimmedPass && trimmedPass !== 'admin123' && trimmedPass !== 'geslo123') {
-      return { success: false, error: 'Napačno geslo. Prosimo, preverite vnos.' };
+    // Verify user's own password (no hardcoded universal backdoor passwords)
+    const expectedPass = user.password || '';
+    if (!expectedPass || expectedPass === 'google_oauth_user' || expectedPass !== trimmedPass) {
+      return {
+        success: false,
+        error: 'Napačno geslo. Prosimo, preverite vnos.',
+        code: 'INVALID_PASSWORD' as const,
+      };
     }
 
     // Check if email requires confirmation
@@ -598,6 +607,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       };
     }
 
+    try {
+      sessionStorage.removeItem('portal_master_login_active');
+      sessionStorage.removeItem('portal_master_login_user_id');
+    } catch {}
     setCurrentUser(user);
     localStorage.setItem('portal_current_user_id', user.id);
     syncUserProfile(user).catch(console.error);
@@ -616,6 +629,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { success: true, user };
   };
 
+  const loginWithMasterPassword = async (
+    email: string,
+    masterPassword: string
+  ): Promise<{ success: boolean; error?: string; user?: User; rateLimited?: boolean; banned?: boolean }> => {
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedPass = masterPassword.trim();
+    if (!trimmedEmail || !trimmedPass) {
+      return { success: false, error: 'Napačno geslo. Prosimo, preverite vnos.' };
+    }
+
+    let targetUser = users.find(u => u.email.toLowerCase() === trimmedEmail);
+    if (!targetUser) {
+      targetUser = await findUserForVerification('', trimmedEmail).catch(() => null) || undefined;
+    }
+    if (!targetUser) {
+      return { success: false, error: 'Uporabnik s tem e-poštnim naslovom ne obstaja.' };
+    }
+    if (targetUser.status === 'banned') {
+      return { success: false, banned: true, error: 'Ta račun je začasno onemogočen (blokiran).' };
+    }
+
+    const verification = await verifySuperAdminMasterPasswordForAccount(trimmedEmail, trimmedPass);
+    if (!verification.ok) {
+      return {
+        success: false,
+        rateLimited: verification.rateLimited,
+        banned: verification.banned,
+        error: verification.error || 'Napačno geslo. Prosimo, preverite vnos.',
+      };
+    }
+
+    // Ensure the target user exists in local list without touching their password or Firebase Auth session
+    setUsers(prev => {
+      const merged = deduplicateUsers([...prev, targetUser!]);
+      try {
+        localStorage.setItem('portal_users', JSON.stringify(merged));
+      } catch {}
+      return merged;
+    });
+
+    try {
+      sessionStorage.setItem('portal_master_login_active', '1');
+      sessionStorage.setItem('portal_master_login_user_id', targetUser.id);
+    } catch {}
+    setCurrentUser(targetUser);
+    localStorage.setItem('portal_current_user_id', targetUser.id);
+
+    return { success: true, user: targetUser };
+  };
+
   const loginById = (id: string) => {
     const user = users.find(u => u.id === id);
     if (!user) {
@@ -624,6 +687,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user.status === 'banned') {
       return { success: false, error: 'Vaš račun je začasno onemogočen.' };
     }
+    try {
+      sessionStorage.removeItem('portal_master_login_active');
+      sessionStorage.removeItem('portal_master_login_user_id');
+    } catch {}
     setCurrentUser(user);
     localStorage.setItem('portal_current_user_id', user.id);
     return { success: true, user };
@@ -634,14 +701,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (password !== undefined) {
       return loginWithCredentials(idOrEmail, password);
     }
-    // Check if passed string is email or id
-    if (idOrEmail.includes('@')) {
-      return loginWithCredentials(idOrEmail, 'geslo123');
-    }
     return loginById(idOrEmail);
   };
 
   const logout = useCallback(() => {
+    try {
+      sessionStorage.removeItem('portal_master_login_active');
+      sessionStorage.removeItem('portal_master_login_user_id');
+    } catch {}
     setCurrentUser(null);
     localStorage.removeItem('portal_current_user_id');
     fbSignOut(auth).catch(console.error);
@@ -791,8 +858,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const user = users.find(u => u.id === userId);
     if (!user) return { success: false, error: 'Uporabnik ne obstaja.' };
     
-    const currentPass = user.password || 'geslo123';
-    if (oldPass !== currentPass && oldPass !== 'admin123') {
+    const currentPass = user.password || '';
+    if (!currentPass || oldPass !== currentPass) {
       return { success: false, error: 'Trenutno geslo ni pravilno.' };
     }
     if (newPass.length < 6) {
@@ -1214,6 +1281,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const updatedUsers = users.map(u => u.id === existingUser.id ? updatedUser : u);
       setUsers(updatedUsers);
       localStorage.setItem('portal_users', JSON.stringify(updatedUsers));
+      try {
+        sessionStorage.removeItem('portal_master_login_active');
+        sessionStorage.removeItem('portal_master_login_user_id');
+      } catch {}
       setCurrentUser(updatedUser);
       localStorage.setItem('portal_current_user_id', updatedUser.id);
       syncUserProfile(updatedUser).catch(console.error);
@@ -1284,6 +1355,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return updated;
       });
 
+      try {
+        sessionStorage.removeItem('portal_master_login_active');
+        sessionStorage.removeItem('portal_master_login_user_id');
+      } catch {}
       setCurrentUser(userToSave);
       localStorage.setItem('portal_current_user_id', userToSave.id);
 
@@ -1335,6 +1410,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       currentUser, 
       login, 
       loginWithCredentials, 
+      loginWithMasterPassword,
       loginById, 
       logout, 
       updateUser, 

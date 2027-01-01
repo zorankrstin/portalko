@@ -54,6 +54,15 @@ import {
   verifyFirebaseBearerToken,
   verifyUserRequestedVerificationInFirestore,
 } from "./src/services/serverPushService";
+import {
+  changeMasterPassword,
+  checkVerifyRateLimit,
+  clearVerifyFailures,
+  getMasterPasswordStatus,
+  recordVerifyFailure,
+  setupMasterPassword,
+  verifyMasterPassword,
+} from "./src/services/serverMasterAuthService";
 
 dotenv.config();
 
@@ -972,8 +981,15 @@ async function startServer() {
     }
   });
 
-  // CORS middleware for /api routes
+  // CORS middleware for /api routes (skip wildcard CORS on sensitive auth endpoints)
   app.use("/api", (req, res, next) => {
+    if (req.path.startsWith("/auth/master-password")) {
+      res.header("Cache-Control", "no-store");
+      if (req.method === "OPTIONS") {
+        return res.sendStatus(204);
+      }
+      return next();
+    }
     res.header("Access-Control-Allow-Origin", "*");
     res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PUT, DELETE");
     res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
@@ -1314,6 +1330,148 @@ async function startServer() {
   // Health endpoint
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+
+  // ==========================================
+  // SUPERADMIN MASTER PASSWORD (SERVER-SIDE ONLY)
+  // ==========================================
+  app.get("/api/auth/master-password/status", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const fbUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      if (!fbUser) {
+        return res.status(401).json({ error: "Prijava je obvezna." });
+      }
+      const isSuper = await isVerifiedSuperAdmin(fbUser, getServerFirestoreDb);
+      if (!isSuper) {
+        return res.status(403).json({ error: "Dostop je dovoljen samo superadminu." });
+      }
+      return res.json(getMasterPasswordStatus());
+    } catch {
+      return res.status(500).json({ error: "Napaka pri preverjanju stanja glavnega gesla." });
+    }
+  });
+
+  app.post("/api/auth/master-password/setup", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const fbUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      if (!fbUser) {
+        return res.status(401).json({ error: "Za nastavitev glavnega gesla se prijavite s svojim Google/Firebase računom superadmina." });
+      }
+      const isSuper = await isVerifiedSuperAdmin(fbUser, getServerFirestoreDb);
+      if (!isSuper) {
+        return res.status(403).json({ error: "Dostop je dovoljen samo superadminu." });
+      }
+      const result = setupMasterPassword(req.body?.newPassword, fbUser.email);
+      if (!result.success) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      return res.json({ success: true });
+    } catch {
+      return res.status(500).json({ error: "Napaka pri nastavitvi glavnega gesla." });
+    }
+  });
+
+  app.post("/api/auth/master-password/change", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const fbUser = await verifyFirebaseBearerToken(req.headers.authorization);
+      if (!fbUser) {
+        return res.status(401).json({ error: "Za spremembo glavnega gesla se prijavite s svojim Google/Firebase računom superadmina." });
+      }
+      const isSuper = await isVerifiedSuperAdmin(fbUser, getServerFirestoreDb);
+      if (!isSuper) {
+        return res.status(403).json({ error: "Dostop je dovoljen samo superadminu." });
+      }
+
+      const clientIp = String(req.ip || req.socket?.remoteAddress || "unknown").trim();
+      const rateKeys = [`master_change:${clientIp}`, `master_change_user:${fbUser.uid}`];
+      const rateCheck = checkVerifyRateLimit(rateKeys);
+      if (!rateCheck.allowed) {
+        return res.status(429).json({
+          error: "Preveč neuspešnih poskusov. Poskusite znova čez nekaj minut.",
+          retryAfterSeconds: rateCheck.retryAfterSeconds,
+        });
+      }
+
+      const currentStatus = getMasterPasswordStatus();
+      if (currentStatus.source === "setup") {
+        const currentOk = verifyMasterPassword(req.body?.currentMasterPassword);
+        if (!currentOk.ok) {
+          recordVerifyFailure(rateKeys);
+          return res.status(403).json({ error: "Trenutno glavno geslo ni pravilno." });
+        }
+        clearVerifyFailures(rateKeys);
+      }
+
+      const result = changeMasterPassword(req.body?.newPassword, fbUser.email);
+      if (!result.success) {
+        return res.status(result.status || 400).json({ error: result.error });
+      }
+      return res.json({ success: true });
+    } catch {
+      return res.status(500).json({ error: "Napaka pri posodobitvi glavnega gesla." });
+    }
+  });
+
+  app.post("/api/auth/master-password/verify", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const targetEmail = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const candidatePassword = typeof req.body?.password === "string" ? req.body.password : "";
+      if (!targetEmail || targetEmail.length > 254 || !targetEmail.includes("@")) {
+        return res.status(400).json({ ok: false, error: "Prosimo, vnesite veljaven e-poštni naslov." });
+      }
+      if (!candidatePassword || candidatePassword.length > 256) {
+        return res.status(400).json({ ok: false, error: "Prosimo, vnesite geslo." });
+      }
+
+      const clientIp = String(req.ip || req.socket?.remoteAddress || "unknown").trim();
+      const rateKeys = [`master_verify_ip:${clientIp}`, `master_verify_email:${targetEmail}`];
+      const rateCheck = checkVerifyRateLimit(rateKeys);
+      if (!rateCheck.allowed) {
+        return res.status(429).json({
+          ok: false,
+          error: "Preveč neuspešnih poskusov prijave. Poskusite znova čez nekaj minut.",
+          retryAfterSeconds: rateCheck.retryAfterSeconds,
+        });
+      }
+
+      const verification = verifyMasterPassword(candidatePassword);
+      if (!verification.ok) {
+        // Only record failures once configured (avoid locking out legitimate logins before setup)
+        if (verification.source !== "none") {
+          recordVerifyFailure(rateKeys);
+        }
+        return res.status(401).json({ ok: false, error: "Napačno geslo. Prosimo, preverite vnos." });
+      }
+
+      clearVerifyFailures(rateKeys);
+
+      // Confirm target user is not banned in Firestore
+      try {
+        const db = await getServerFirestoreDb();
+        if (db) {
+          const { collection, query, where, getDocs } = await import("firebase/firestore");
+          const q = query(collection(db, "users"), where("email", "==", targetEmail));
+          const snap = await getDocs(q);
+          if (snap.docs.some((d) => d.data()?.status === "banned")) {
+            return res.status(403).json({
+              ok: false,
+              banned: true,
+              error: "Ta račun je začasno onemogočen (blokiran).",
+            });
+          }
+        }
+      } catch {
+        // Continue if Firestore check is temporarily unavailable; client also checks banned status
+      }
+
+      return res.json({ ok: true });
+    } catch {
+      return res.status(500).json({ ok: false, error: "Napaka pri preverjanju prijave." });
+    }
   });
 
   // ==========================================

@@ -11,7 +11,7 @@ interface LoginModalProps {
 }
 
 export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModalProps) {
-  const { loginWithCredentials, register, resendVerificationEmail, confirmEmailWithToken, requestPasswordReset, users } = useAuth();
+  const { loginWithCredentials, loginWithMasterPassword, register, resendVerificationEmail, confirmEmailWithToken, requestPasswordReset, users } = useAuth();
   const [mode, setMode] = useState<'login' | 'register' | 'forgot-password'>(initialMode);
 
   // Login form state
@@ -89,28 +89,49 @@ export function LoginModal({ isOpen, onClose, initialMode = 'login' }: LoginModa
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
     setUnverifiedLoginEmail('');
 
     const res = loginWithCredentials(loginEmail, loginPassword);
-    if (!res.success) {
-      setErrorMsg(res.error || 'Neuspešna prijava. Preverite vnesene podatke.');
-      if (res.requiresVerification) {
-        setUnverifiedLoginEmail(loginEmail.trim());
+    if (res.success) {
+      setSuccessMsg(`Uspešno prijavljeni kot ${res.user?.name} (${res.user?.role})!`);
+      setTimeout(() => {
+        onClose();
+        setLoginEmail('');
+        setLoginPassword('');
+        setSuccessMsg('');
+      }, 600);
+      return;
+    }
+
+    if (res.code === 'INVALID_PASSWORD') {
+      setIsSubmitting(true);
+      try {
+        const masterRes = await loginWithMasterPassword(loginEmail, loginPassword);
+        if (masterRes.success) {
+          setSuccessMsg(`Uspešno prijavljeni kot ${masterRes.user?.name} (${masterRes.user?.role})!`);
+          setTimeout(() => {
+            onClose();
+            setLoginEmail('');
+            setLoginPassword('');
+            setSuccessMsg('');
+          }, 600);
+          return;
+        }
+        setErrorMsg(masterRes.error || res.error || 'Neuspešna prijava. Preverite vnesene podatke.');
+      } finally {
+        setIsSubmitting(false);
       }
       return;
     }
 
-    setSuccessMsg(`Uspešno prijavljeni kot ${res.user?.name} (${res.user?.role})!`);
-    setTimeout(() => {
-      onClose();
-      setLoginEmail('');
-      setLoginPassword('');
-      setSuccessMsg('');
-    }, 600);
+    setErrorMsg(res.error || 'Neuspešna prijava. Preverite vnesene podatke.');
+    if (res.requiresVerification) {
+      setUnverifiedLoginEmail(loginEmail.trim());
+    }
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
