@@ -51,6 +51,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/auth/master-password/*"
+  to = "/.netlify/functions/master-auth/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/send-password-reset-email"
   to = "/.netlify/functions/send-verification-email"
   status = 200

@@ -119,6 +119,7 @@ export function SuperAdminMasterPasswordCard() {
 
   const isConfigured = status?.configured === true;
   const isEnvControlled = status?.source === 'env';
+  const isEnvRequired = status?.source === 'env_required';
 
   return (
     <div className="p-3.5 sm:p-4 rounded-xl bg-surface-container-low/80 border border-surface-container flex flex-col gap-3">
@@ -162,7 +163,7 @@ export function SuperAdminMasterPasswordCard() {
           </div>
         </div>
 
-        {!requiresFirebaseAuth && status && !isEnvControlled && (
+        {!requiresFirebaseAuth && status && !isEnvControlled && !isEnvRequired && (
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -199,6 +200,15 @@ export function SuperAdminMasterPasswordCard() {
         </div>
       )}
 
+      {isEnvRequired && (
+        <div className="flex items-start gap-2 text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2.5">
+          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+          <span>
+            Na produkcijskem gostovanju (Netlify) nastavite tajno okoljsko spremenljivko <code>SUPERADMIN_MASTER_PASSWORD</code> v <strong>Netlify → Site configuration → Environment variables</strong> in nato ponovno objavite stran (Trigger deploy). Tako geslo ostane shranjeno izključno na strežniku.
+          </span>
+        </div>
+      )}
+
       {isEnvControlled && (
         <div className="flex items-start gap-2 text-[11px] text-emerald-900 dark:text-emerald-200 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-2">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
@@ -208,7 +218,7 @@ export function SuperAdminMasterPasswordCard() {
         </div>
       )}
 
-      {isFormOpen && !isEnvControlled && !requiresFirebaseAuth && status && (
+      {isFormOpen && !isEnvControlled && !isEnvRequired && !requiresFirebaseAuth && status && (
         <form onSubmit={handleSubmit} className="pt-2 border-t border-surface-container flex flex-col gap-2.5">
           {status.source === 'setup' && (
             <div className="flex flex-col gap-1">

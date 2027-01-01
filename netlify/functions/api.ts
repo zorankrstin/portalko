@@ -2,6 +2,7 @@ import type { Handler, HandlerEvent } from "@netlify/functions";
 import { handler as sendEmailHandler } from "./send-verification-email";
 import { handler as fetchEmbedHandler } from "./fetch-embed";
 import { handler as embedImageProxyHandler } from "./embed-image-proxy";
+import { handler as masterAuthHandler } from "./master-auth";
 import { isMaliciousSecurityPath, verifyIncomingRequestSecurity } from "../../src/utils/securityGuard";
 
 interface ServerRssFeedConfig {
@@ -161,6 +162,12 @@ export const handler: Handler = async (event: HandlerEvent, context: any) => {
   }
 
   const path = event.path.replace(/\/\.netlify\/functions\/api\/?/, "");
+
+  // Superadmin master password endpoints (/api/auth/master-password/*)
+  if (path.includes("auth/master-password")) {
+    const res = await masterAuthHandler(event, context);
+    return res || { statusCode: 500, body: JSON.stringify({ ok: false, error: "Napaka pri preverjanju prijave." }) };
+  }
 
   // Verification and password reset email handling
   if (path.includes("send-verification-email") || path.includes("send-password-reset-email")) {

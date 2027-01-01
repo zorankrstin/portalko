@@ -3,7 +3,7 @@ import { auth } from '../lib/firebase';
 
 export interface MasterPasswordStatusResponse {
   configured: boolean;
-  source: 'env' | 'setup' | 'none';
+  source: 'env' | 'setup' | 'none' | 'env_required';
   updatedAt?: string;
   minLength: number;
 }
@@ -87,7 +87,10 @@ export async function fetchMasterPasswordStatus(): Promise<{
       ok: true,
       status: {
         configured: Boolean(data?.configured),
-        source: data?.source === 'env' || data?.source === 'setup' ? data.source : 'none',
+        source:
+          data?.source === 'env' || data?.source === 'setup' || data?.source === 'env_required'
+            ? data.source
+            : 'none',
         updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : undefined,
         minLength: typeof data?.minLength === 'number' ? data.minLength : 10,
       },
