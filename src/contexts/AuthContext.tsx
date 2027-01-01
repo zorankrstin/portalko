@@ -1368,6 +1368,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
         return { success: false, error: 'Prijavno okno je bilo zaprto.' };
       }
+      if (err?.code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        return {
+          success: false,
+          error: `Domena ${host || 'te aplikacije'} še ni dovoljena v Firebase Authentication. Dodajte jo v Firebase Console → Authentication → Settings → Authorized domains.`,
+        };
+      }
       return { success: false, error: err?.message || 'Prijava z Google ni uspela.' };
     }
   };
