@@ -47,10 +47,11 @@ export function SectionCategoriesStickyBar({
     if (!targetEl || !barEl || typeof window === 'undefined') return;
 
     const performScroll = () => {
+      if (window.getComputedStyle(barEl).position !== 'sticky') return;
       const stickyBottom = barEl.getBoundingClientRect().bottom;
       const targetRect = targetEl.getBoundingClientRect();
       // Only scroll up to the start of the feed when scrolled down past it,
-      // keeping Header, CategoryTabsBar, categories bar, and filters bar sticky.
+      // keeping Header, CategoryTabsBar, categories bar, and filters bar sticky on desktop.
       if (targetRect.top < stickyBottom - 1) {
         const desiredTop = Math.max(0, window.scrollY + targetRect.top - stickyBottom);
         try {
@@ -75,7 +76,7 @@ export function SectionCategoriesStickyBar({
   return (
     <div
       ref={barRef}
-      className="sticky top-[100px] sm:top-[104px] z-[15] h-[45px] bg-white border-b border-outline-variant/80 px-3 sm:px-4 flex items-center"
+      className="relative lg:sticky lg:top-[104px] z-[15] h-[45px] bg-white border-b border-outline-variant/80 px-3 sm:px-4 flex items-center"
     >
       <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar w-full">
         <button

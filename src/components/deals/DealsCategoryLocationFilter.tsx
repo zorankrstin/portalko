@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   MapPin, Tag, Layers, RotateCcw, SlidersHorizontal, 
   X, ChevronDown, Store, Percent, ShoppingCart, 
@@ -12,6 +12,7 @@ import {
   getTertiaryCategories 
 } from '../../services/categoryService';
 import { parseSearchQuery } from '../../utils/searchUtils';
+import { MobileFilterBarToggle, MobileFilterDoneButton } from '../common/MobileFilterBarToggle';
 
 export interface DealsCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -164,15 +165,20 @@ export function DealsCategoryLocationFilter({
     return parseSearchQuery(searchQuery).text.trim();
   }, [searchQuery]);
 
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+
   // Check if any filter is active
-  const hasActiveFilters = 
-    selectedCategory !== 'all' || 
-    selectedSubcategory !== 'all' || 
-    selectedTertiaryCategory !== 'all' ||
-    selectedRegion !== 'all' || 
-    selectedType !== 'all' ||
-    (sortOption !== 'newest' && sortOption !== 'featured') ||
-    Boolean(activeSearchText);
+  const activeFiltersCount = [
+    selectedCategory !== 'all',
+    selectedSubcategory !== 'all',
+    selectedTertiaryCategory !== 'all',
+    selectedRegion !== 'all',
+    selectedType !== 'all',
+    sortOption !== 'newest' && sortOption !== 'featured',
+    Boolean(activeSearchText),
+  ].filter(Boolean).length;
+
+  const hasActiveFilters = activeFiltersCount > 0;
 
   // Location filter is not applicable for all deal types (e.g. online discount codes)
   const isLocationApplicable = selectedType !== 'code';
@@ -194,7 +200,7 @@ export function DealsCategoryLocationFilter({
       ref={containerRef}
       className={`${
         sticky
-          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          ? 'relative lg:sticky lg:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
           : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
       } flex flex-col gap-2`}
     >
@@ -244,8 +250,18 @@ export function DealsCategoryLocationFilter({
       )}
 
       {/* 2. Secondary & Tertiary Filters as Compact True Dropdowns Grid */}
-      <div className={hideCategoriesBar ? '' : 'pt-2 border-t border-surface-container-low'}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+      <div className={hideCategoriesBar ? 'flex flex-col gap-2' : 'pt-2 border-t border-surface-container-low flex flex-col gap-2'}>
+        <MobileFilterBarToggle
+          isOpen={isMobileFiltersOpen}
+          onToggle={() => setIsMobileFiltersOpen((prev) => !prev)}
+          activeCount={activeFiltersCount}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={onResetFilters}
+          accent="secondary"
+          totalResultsCount={totalResultsCount}
+          resultsLabel="akcij"
+        />
+        <div className={`${isMobileFiltersOpen ? 'grid' : 'hidden lg:grid'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2`}>
           
           {/* Dropdown 1: Podkategorija */}
           <div className="relative flex items-center bg-surface-container-low/90 rounded-xl border border-surface-container focus-within:border-secondary focus-within:bg-surface-container-lowest transition-all">
@@ -357,20 +373,28 @@ export function DealsCategoryLocationFilter({
 
         {/* Informative notice when location filter is not applicable or active */}
         {!isLocationApplicable ? (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container/60 text-xs text-outline font-medium mt-2 border border-surface-container">
+          <div className={`${isMobileFiltersOpen ? 'flex' : 'hidden lg:flex'} items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container/60 text-xs text-outline font-medium mt-1 border border-surface-container`}>
             <span className="text-secondary font-bold shrink-0">ℹ️ Opomba:</span>
             <span>Lokacijski filter ni na voljo za spletne kode za popust, saj so unovčljive kjerkoli na spletu za celotno Slovenijo.</span>
           </div>
         ) : selectedRegion !== 'all' ? (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container/60 text-[11px] text-outline font-medium mt-2 border border-surface-container">
+          <div className={`${isMobileFiltersOpen ? 'flex' : 'hidden lg:flex'} items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container/60 text-[11px] text-outline font-medium mt-1 border border-surface-container`}>
             <span className="text-secondary font-bold shrink-0">📍 Lokalni filter:</span>
             <span>Prikaz poslovalnic v izbrani regiji/mestu. Spletne kode in ugodnosti brez lokacijskih omejitev ostajajo na voljo.</span>
           </div>
         ) : null}
 
+        {isMobileFiltersOpen && (
+          <MobileFilterDoneButton
+            onClose={() => setIsMobileFiltersOpen(false)}
+            accent="secondary"
+            totalResultsCount={totalResultsCount}
+          />
+        )}
+
         {/* Active Filters Inline Summary */}
         {hasActiveFilters && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar lg:flex-wrap items-center gap-1.5 pt-2 mt-0.5 lg:mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
             <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
 
             {activeSearchText && (

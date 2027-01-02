@@ -103,7 +103,16 @@ export interface PromotionConfig {
 }
 
 // ---------------- PROMOTION BANNER TYPES ----------------
-export type BannerPosition = 'left_sidebar' | 'right_sidebar' | 'main_container';
+export type BannerPosition =
+  | 'left_sidebar'
+  | 'right_sidebar'
+  | 'main_container'
+  | 'top_leaderboard'
+  | 'below_content'
+  | 'footer_banner'
+  | 'video_ad'
+  | 'floating_desktop'
+  | 'floating_mobile';
 export type BannerType = 'image' | 'code';
 
 export interface PromotionBanner {

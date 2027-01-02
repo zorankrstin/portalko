@@ -972,6 +972,12 @@ export default function App() {
         </div>
       )}
       
+      {currentView !== 'admin' && (
+        <div className="max-w-[1340px] w-full mx-auto px-3 sm:px-4 lg:px-5 pt-3 empty:hidden">
+          <PromotionBannerZone position="top_leaderboard" />
+        </div>
+      )}
+
       <div className="flex-1 max-w-[1340px] w-full mx-auto px-0 sm:px-3 lg:px-5" id="main-content-container">
         <div 
           className={`grid grid-cols-1 ${
@@ -1246,9 +1252,15 @@ export default function App() {
             )}
             </Suspense>
 
-            {/* Spodnja pasica desne stranske vrstice (3rd party banner) pod feedi in objavami na mobilnih in tabličnih zaslonih */}
+            {/* Video oglas in oglasna cona pod vsebino glavnega stolpca */}
             {currentView !== 'admin' && (
               <>
+                <div className="px-3 sm:px-4 pt-4 empty:hidden">
+                  <PromotionBannerZone position="video_ad" />
+                </div>
+                <div className="px-3 sm:px-4 py-4 empty:hidden">
+                  <PromotionBannerZone position="below_content" />
+                </div>
                 <PromotionBannerZone
                   position="right_sidebar"
                   viewportVisibility="mobile-only"
@@ -1319,7 +1331,12 @@ export default function App() {
       </div>
 
       <footer aria-label="Noga strani" className="w-full border-t border-outline-variant/80 bg-white mt-0">
-        <div className="max-w-[1340px] w-full mx-auto px-4 lg:px-5 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {currentView !== 'admin' && (
+          <div className="max-w-[1340px] w-full mx-auto px-3 sm:px-4 lg:px-5 pt-5 pb-1 empty:hidden">
+            <PromotionBannerZone position="footer_banner" />
+          </div>
+        )}
+        <div className="max-w-[1340px] w-full mx-auto px-4 lg:px-5 pt-5 pb-20 lg:pb-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex flex-col items-center sm:items-start gap-1.5 text-center sm:text-left">
             <div className="text-outline font-label-md text-xs flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1">
               <a className="hover:text-primary transition-colors" href="/pogoji-uporabe">Pogoji uporabe</a>
@@ -1364,6 +1381,12 @@ export default function App() {
         </div>
       </footer>
 
+      {currentView !== 'admin' && (
+        <>
+          <PromotionBannerZone position="floating_desktop" />
+          <PromotionBannerZone position="floating_mobile" />
+        </>
+      )}
       <BottomNav currentView={activeNavView} onViewChange={handleViewChange} />
       <BackToTopButton />
       <Suspense fallback={null}>

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   MapPin, Tag, Layers, RotateCcw, SlidersHorizontal, 
   X, ChevronDown, BookOpen, Sparkles, Mountain, Utensils, 
@@ -12,6 +12,7 @@ import {
   getTertiaryCategories 
 } from '../../services/categoryService';
 import { parseSearchQuery } from '../../utils/searchUtils';
+import { MobileFilterBarToggle, MobileFilterDoneButton } from '../common/MobileFilterBarToggle';
 
 export interface BlogCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -166,19 +167,25 @@ export function BlogCategoryLocationFilter({
     return parseSearchQuery(searchQuery).text.trim();
   }, [searchQuery]);
 
-  const hasActiveFilters = selectedCategory !== 'all' || 
-                           selectedSubcategory !== 'all' || 
-                           selectedTertiaryCategory !== 'all' || 
-                           selectedRegion !== 'all' || 
-                           sortOption !== 'newest' || 
-                           Boolean(activeSearchText);
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+
+  const activeFiltersCount = [
+    selectedCategory !== 'all',
+    selectedSubcategory !== 'all',
+    selectedTertiaryCategory !== 'all',
+    selectedRegion !== 'all',
+    sortOption !== 'newest',
+    Boolean(activeSearchText),
+  ].filter(Boolean).length;
+
+  const hasActiveFilters = activeFiltersCount > 0;
 
   return (
     <div
       ref={containerRef}
       className={`${
         sticky
-          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          ? 'relative lg:sticky lg:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
           : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
       } flex flex-col gap-2`}
     >
@@ -221,7 +228,17 @@ export function BlogCategoryLocationFilter({
       )}
 
       {/* 2. LEVEL: COMPACT DROPDOWN FILTERS GRID (Subcategory, 3rd Level, Location, Sort) */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 ${hideCategoriesBar ? '' : 'pt-1 border-t border-surface-container-low/70'}`}>
+      <MobileFilterBarToggle
+        isOpen={isMobileFiltersOpen}
+        onToggle={() => setIsMobileFiltersOpen((prev) => !prev)}
+        activeCount={activeFiltersCount}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={onResetFilters}
+        accent="primary"
+        totalResultsCount={totalResultsCount}
+        resultsLabel="člankov"
+      />
+      <div className={`${isMobileFiltersOpen ? 'grid' : 'hidden lg:grid'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 ${hideCategoriesBar ? '' : 'pt-1 border-t border-surface-container-low/70'}`}>
         
         {/* Dropdown 1: Podkategorija / Podtema */}
         <div className="relative flex-1">
@@ -329,9 +346,17 @@ export function BlogCategoryLocationFilter({
         </div>
       </div>
 
+      {isMobileFiltersOpen && (
+        <MobileFilterDoneButton
+          onClose={() => setIsMobileFiltersOpen(false)}
+          accent="primary"
+          totalResultsCount={totalResultsCount}
+        />
+      )}
+
       {/* 3. LEVEL: ACTIVE FILTER SUMMARY BAR */}
       {hasActiveFilters && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar lg:flex-wrap items-center gap-1.5 pt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
           <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
 
           {/* Search Query Chip */}

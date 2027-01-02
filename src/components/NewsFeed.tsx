@@ -277,7 +277,7 @@ export function NewsFeed({
       <div
         role="navigation"
         aria-label="Viri novic"
-        className="sticky top-[100px] sm:top-[104px] z-10 bg-white/95 backdrop-blur-md border-b border-outline-variant/80 px-3 sm:px-4 py-2"
+        className="relative lg:sticky lg:top-[104px] z-10 bg-white lg:bg-white/95 lg:backdrop-blur-md border-b border-outline-variant/80 px-3 sm:px-4 py-2"
       >
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap text-xs text-outline">
           {activeFeeds.length === 0 ? (

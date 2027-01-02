@@ -20,6 +20,12 @@ import {
   Layout,
   PanelLeft,
   PanelRight,
+  PanelTop,
+  PanelBottom,
+  LayoutTemplate,
+  Video,
+  Monitor,
+  Smartphone,
   Maximize2
 } from 'lucide-react';
 import { PromotionBanner, BannerPosition, BannerType } from '../../types';
@@ -276,7 +282,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
   };
 
   // Helper sample insertions
-  const insertSampleTemplate = (preset: 'card' | 'adsense' | 'iframe') => {
+  const insertSampleTemplate = (preset: 'card' | 'adsense' | 'iframe' | 'video' | 'mobile_anchor') => {
     if (preset === 'card') {
       setFormData((prev) => ({
         ...prev,
@@ -308,6 +314,27 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
   <iframe src="https://example.com" width="100%" height="200" style="border:none; border-radius:12px;" title="Partnerska vsebina"></iframe>
 </div>`
       }));
+    } else if (preset === 'video') {
+      setFormData((prev) => ({
+        ...prev,
+        customCode: `<!-- HTML5 video oglas (ali prilepite outstream / VAST / YouTube iframe skripto) -->
+<video controls muted playsinline preload="metadata" style="width:100%; border-radius:12px; background:#0f172a;">
+  <source src="https://example.com/oglas.mp4" type="video/mp4" />
+  Vaš brskalnik ne podpira predvajanja videa.
+</video>`
+      }));
+    } else if (preset === 'mobile_anchor') {
+      setFormData((prev) => ({
+        ...prev,
+        customCode: `<!-- Kompaktna mobilna sidrna pasica (320×50 / 320×80) -->
+<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:8px 12px; border-radius:10px; background:#0f172a; color:#fff; font-family:inherit;">
+  <div style="min-width:0;">
+    <div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Partnerska ponudba</div>
+    <div style="font-size:10px; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Omejena spletna akcija za bralce</div>
+  </div>
+  <a href="https://portalko.si" target="_blank" rel="noopener noreferrer" style="flex-shrink:0; background:#10b981; color:#fff; font-size:11px; font-weight:700; padding:6px 10px; border-radius:8px; text-decoration:none;">Odpri</a>
+</div>`
+      }));
     }
   };
 
@@ -327,31 +354,124 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
     return true;
   });
 
-  // Position stats
+  // Position stats & metadata
   const totalCount = banners.length;
   const activeCount = banners.filter((b) => b.isActive).length;
-  const leftCount = banners.filter((b) => b.position === 'left_sidebar').length;
-  const rightCount = banners.filter((b) => b.position === 'right_sidebar').length;
-  const mainCount = banners.filter((b) => b.position === 'main_container').length;
 
-  const positionLabels: Record<BannerPosition, { title: string; color: string; icon: any; hint: string }> = {
+  const positionOrder: BannerPosition[] = [
+    'top_leaderboard',
+    'main_container',
+    'left_sidebar',
+    'right_sidebar',
+    'video_ad',
+    'below_content',
+    'footer_banner',
+    'floating_desktop',
+    'floating_mobile'
+  ];
+
+  const positionLabels: Record<
+    BannerPosition,
+    {
+      title: string;
+      shortTitle: string;
+      color: string;
+      textColor: string;
+      activeBorder: string;
+      icon: any;
+      hint: string;
+      sizeHint: string;
+    }
+  > = {
+    top_leaderboard: {
+      title: 'Nad vsebino (Leaderboard)',
+      shortTitle: 'Leaderboard',
+      color: 'bg-sky-500/10 text-sky-700 border-sky-200',
+      textColor: 'text-sky-700',
+      activeBorder: 'border-sky-500 ring-2 ring-sky-500/20',
+      icon: PanelTop,
+      hint: 'Celotna širina nad 3-stolpčno postavitvijo (se pomika s stranjo)',
+      sizeHint: '970×90 / 728×90'
+    },
+    main_container: {
+      title: 'Glavni vsebnik (zgoraj)',
+      shortTitle: 'Glavni vsebnik',
+      color: 'bg-emerald-500/10 text-emerald-700 border-emerald-200',
+      textColor: 'text-emerald-700',
+      activeBorder: 'border-emerald-500 ring-2 ring-emerald-500/20',
+      icon: Layout,
+      hint: 'Nad osrednjim feedom in zavihki kategorij',
+      sizeHint: '728×90 / odzivna'
+    },
     left_sidebar: {
       title: 'Leva stranska vrstica',
-      color: 'bg-blue-500/10 text-blue-600 border-blue-200',
+      shortTitle: 'Leva',
+      color: 'bg-blue-500/10 text-blue-700 border-blue-200',
+      textColor: 'text-blue-700',
+      activeBorder: 'border-blue-500 ring-2 ring-blue-500/20',
       icon: PanelLeft,
-      hint: 'Prikaz v levem stolpcu pod glavno navigacijo'
+      hint: 'V levem stolpcu pod glavno navigacijo',
+      sizeHint: '200×200 / 208×130'
     },
     right_sidebar: {
       title: 'Desna stranska vrstica',
-      color: 'bg-purple-500/10 text-purple-600 border-purple-200',
+      shortTitle: 'Desna',
+      color: 'bg-purple-500/10 text-purple-700 border-purple-200',
+      textColor: 'text-purple-700',
+      activeBorder: 'border-purple-500 ring-2 ring-purple-500/20',
       icon: PanelRight,
-      hint: 'Prikaz v desnem stolpcu poleg vremena in novic'
+      hint: 'V desnem stolpcu poleg vremena in novic (na mobilnih pod feedom)',
+      sizeHint: '300×250 / 336×280'
     },
-    main_container: {
-      title: 'Glavni vsebnik',
-      color: 'bg-emerald-500/10 text-emerald-600 border-emerald-200',
-      icon: Layout,
-      hint: 'Prikaz med vsebinami v osrednjem delu portala'
+    video_ad: {
+      title: 'Video oglas (16:9)',
+      shortTitle: 'Video',
+      color: 'bg-rose-500/10 text-rose-700 border-rose-200',
+      textColor: 'text-rose-700',
+      activeBorder: 'border-rose-500 ring-2 ring-rose-500/20',
+      icon: Video,
+      hint: 'Namenski 16:9 blok pod glavnim feedom za MP4, outstream, VAST ali iframe',
+      sizeHint: '16:9 / outstream'
+    },
+    below_content: {
+      title: 'Pod vsebino',
+      shortTitle: 'Pod vsebino',
+      color: 'bg-teal-500/10 text-teal-700 border-teal-200',
+      textColor: 'text-teal-700',
+      activeBorder: 'border-teal-500 ring-2 ring-teal-500/20',
+      icon: LayoutTemplate,
+      hint: 'Na dnu osrednjega stolpca pred nogo (priporočila, native ali pasice)',
+      sizeHint: 'Odzivna / native'
+    },
+    footer_banner: {
+      title: 'Noga strani (Footer)',
+      shortTitle: 'Footer',
+      color: 'bg-slate-500/10 text-slate-700 border-slate-300',
+      textColor: 'text-slate-700',
+      activeBorder: 'border-slate-500 ring-2 ring-slate-500/20',
+      icon: PanelBottom,
+      hint: 'Celotna širina v nogi strani nad povezavami in avtorskimi pravicami',
+      sizeHint: '970×90 / 728×90'
+    },
+    floating_desktop: {
+      title: 'Plavajoči namizni oglas',
+      shortTitle: 'Plav. namizni',
+      color: 'bg-indigo-500/10 text-indigo-700 border-indigo-200',
+      textColor: 'text-indigo-700',
+      activeBorder: 'border-indigo-500 ring-2 ring-indigo-500/20',
+      icon: Monitor,
+      hint: 'Spodaj levo (≥1024px) z gumbom za zapiranje; ne prekriva vsebine niti gumba Na vrh',
+      sizeHint: '300×150 / 300×250'
+    },
+    floating_mobile: {
+      title: 'Plavajoči mobilni oglas',
+      shortTitle: 'Plav. mobilni',
+      color: 'bg-amber-500/10 text-amber-800 border-amber-200',
+      textColor: 'text-amber-800',
+      activeBorder: 'border-amber-500 ring-2 ring-amber-500/20',
+      icon: Smartphone,
+      hint: 'Kompaktna sidrna pasica nad BottomNav (<1024px) z gumbom za zapiranje',
+      sizeHint: '320×50 / 320×80'
     }
   };
 
@@ -373,7 +493,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
             <span>Upravljanje promocijskih pasic</span>
           </h2>
           <p className="font-body-md text-xs sm:text-sm text-outline mt-1">
-            Ustvarjanje, urejanje in pozicioniranje slikovnih oglasov ter skriptnih kod tretjih oseb (AdSense, iFrame, HTML) v desni, levi ali glavni stolpec.
+            Ustvarjanje, urejanje in pozicioniranje slikovnih oglasov, video oglasov ter skriptnih kod tretjih oseb (AdSense, outstream, iFrame, HTML) brez prekrivanja vsebine portala.
           </p>
         </div>
 
@@ -387,104 +507,67 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-surface-container-lowest border border-surface-container/60 rounded-xl p-3.5 flex flex-col gap-1">
-          <span className="text-[11px] font-semibold text-outline uppercase tracking-wider">Skupaj pasic</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-on-surface">{totalCount}</span>
-            <span className="text-xs text-outline">vseh</span>
-          </div>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-surface-container/60 rounded-xl p-3.5 flex flex-col gap-1">
-          <span className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">Aktivne</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-600">{activeCount}</span>
-            <span className="text-xs text-outline">v obtoku</span>
-          </div>
-        </div>
-
-        <div 
-          onClick={() => setFilterPosition(filterPosition === 'left_sidebar' ? 'all' : 'left_sidebar')}
-          className={`bg-surface-container-lowest border rounded-xl p-3.5 flex flex-col gap-1 cursor-pointer transition-colors ${
-            filterPosition === 'left_sidebar' ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-surface-container/60 hover:border-blue-300'
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 xl:grid-cols-11 gap-2.5">
+        <div
+          onClick={() => setFilterPosition('all')}
+          className={`bg-surface-container-lowest border rounded-xl p-3 flex flex-col gap-0.5 cursor-pointer transition-colors ${
+            filterPosition === 'all' ? 'border-primary ring-2 ring-primary/20' : 'border-surface-container/60 hover:border-primary/40'
           }`}
         >
-          <span className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider flex items-center gap-1">
-            <PanelLeft className="w-3 h-3" />
-            <span>Leva vrstica</span>
-          </span>
-          <span className="text-2xl font-black text-on-surface">{leftCount}</span>
+          <span className="text-[10px] font-semibold text-outline uppercase tracking-wider truncate">Skupaj</span>
+          <span className="text-xl font-black text-on-surface">{totalCount}</span>
         </div>
 
-        <div 
-          onClick={() => setFilterPosition(filterPosition === 'right_sidebar' ? 'all' : 'right_sidebar')}
-          className={`bg-surface-container-lowest border rounded-xl p-3.5 flex flex-col gap-1 cursor-pointer transition-colors ${
-            filterPosition === 'right_sidebar' ? 'border-purple-500 ring-2 ring-purple-500/20' : 'border-surface-container/60 hover:border-purple-300'
-          }`}
-        >
-          <span className="text-[11px] font-semibold text-purple-600 uppercase tracking-wider flex items-center gap-1">
-            <PanelRight className="w-3 h-3" />
-            <span>Desna vrstica</span>
-          </span>
-          <span className="text-2xl font-black text-on-surface">{rightCount}</span>
+        <div className="bg-surface-container-lowest border border-surface-container/60 rounded-xl p-3 flex flex-col gap-0.5">
+          <span className="text-[10px] font-semibold text-emerald-600 uppercase tracking-wider truncate">Aktivne</span>
+          <span className="text-xl font-black text-emerald-600">{activeCount}</span>
         </div>
 
-        <div 
-          onClick={() => setFilterPosition(filterPosition === 'main_container' ? 'all' : 'main_container')}
-          className={`bg-surface-container-lowest border rounded-xl p-3.5 flex flex-col gap-1 cursor-pointer transition-colors ${
-            filterPosition === 'main_container' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-surface-container/60 hover:border-emerald-300'
-          }`}
-        >
-          <span className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
-            <Layout className="w-3 h-3" />
-            <span>Glavni vsebnik</span>
-          </span>
-          <span className="text-2xl font-black text-on-surface">{mainCount}</span>
-        </div>
+        {positionOrder.map((pos) => {
+          const cfg = positionLabels[pos];
+          const Icon = cfg.icon;
+          const count = banners.filter((b) => b.position === pos).length;
+          const isSelected = filterPosition === pos;
+          return (
+            <button
+              key={pos}
+              type="button"
+              onClick={() => setFilterPosition(isSelected ? 'all' : pos)}
+              title={`${cfg.title} (${cfg.sizeHint})`}
+              className={`bg-surface-container-lowest border rounded-xl p-3 flex flex-col items-start gap-0.5 cursor-pointer transition-colors text-left min-w-0 ${
+                isSelected ? cfg.activeBorder : 'border-surface-container/60 hover:border-outline-variant'
+              }`}
+            >
+              <span className={`text-[10px] font-semibold uppercase tracking-wider flex items-center gap-1 max-w-full ${cfg.textColor}`}>
+                <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{cfg.shortTitle}</span>
+              </span>
+              <span className="text-xl font-black text-on-surface">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-surface-container-lowest border border-surface-container/60 rounded-2xl p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="flex flex-wrap items-center gap-2">
           {/* Position Filter */}
-          <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl text-xs font-semibold">
-            <button
-              onClick={() => setFilterPosition('all')}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                filterPosition === 'all' ? 'bg-surface-container-lowest text-primary shadow-2xs font-bold' : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              Vse pozicije
-            </button>
-            <button
-              onClick={() => setFilterPosition('left_sidebar')}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
-                filterPosition === 'left_sidebar' ? 'bg-surface-container-lowest text-blue-600 shadow-2xs font-bold' : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <PanelLeft className="w-3 h-3" />
-              <span>Leva</span>
-            </button>
-            <button
-              onClick={() => setFilterPosition('right_sidebar')}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
-                filterPosition === 'right_sidebar' ? 'bg-surface-container-lowest text-purple-600 shadow-2xs font-bold' : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <PanelRight className="w-3 h-3" />
-              <span>Desna</span>
-            </button>
-            <button
-              onClick={() => setFilterPosition('main_container')}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
-                filterPosition === 'main_container' ? 'bg-surface-container-lowest text-emerald-600 shadow-2xs font-bold' : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <Layout className="w-3 h-3" />
-              <span>Glavni vsebnik</span>
-            </button>
-          </div>
+          <select
+            aria-label="Filtriraj po poziciji pasice"
+            value={filterPosition}
+            onChange={(e) => setFilterPosition(e.target.value)}
+            className="px-3 py-1.5 bg-surface-container-low border border-surface-container/60 rounded-xl text-xs font-semibold text-on-surface outline-none cursor-pointer"
+          >
+            <option value="all">Vse pozicije ({totalCount})</option>
+            {positionOrder.map((pos) => {
+              const count = banners.filter((b) => b.position === pos).length;
+              return (
+                <option key={pos} value={pos}>
+                  {positionLabels[pos].title} ({count})
+                </option>
+              );
+            })}
+          </select>
 
           {/* Type Filter */}
           <select
@@ -839,7 +922,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
       {/* Add / Edit Banner Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div tabIndex={0} className="bg-surface-container-lowest rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-surface-container flex flex-col gap-5 max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary">
+          <div tabIndex={0} className="bg-surface-container-lowest rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-surface-container flex flex-col gap-5 max-h-[90vh] overflow-y-auto focus-visible:outline-2 focus-visible:outline-primary">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
               <div className="flex items-center gap-2.5">
@@ -935,55 +1018,39 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                 <label className="block text-xs font-bold text-on-surface mb-1.5">
                   Pozicija prikaza na portalu <span className="text-error">*</span>
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, position: 'left_sidebar' })}
-                    className={`p-2.5 rounded-xl border flex flex-col items-start gap-1 text-xs cursor-pointer transition-all ${
-                      formData.position === 'left_sidebar'
-                        ? 'border-blue-500 bg-blue-500/10 text-blue-800 ring-2 ring-blue-500/20 font-bold'
-                        : 'border-surface-container/80 text-on-surface-variant hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <PanelLeft className="w-4 h-4 text-blue-600" />
-                      <span>Leva vrstica</span>
-                    </div>
-                    <span className="text-[10px] font-normal text-outline">Stolpec z menijem</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, position: 'right_sidebar' })}
-                    className={`p-2.5 rounded-xl border flex flex-col items-start gap-1 text-xs cursor-pointer transition-all ${
-                      formData.position === 'right_sidebar'
-                        ? 'border-purple-500 bg-purple-500/10 text-purple-800 ring-2 ring-purple-500/20 font-bold'
-                        : 'border-surface-container/80 text-on-surface-variant hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <PanelRight className="w-4 h-4 text-purple-600" />
-                      <span>Desna vrstica</span>
-                    </div>
-                    <span className="text-[10px] font-normal text-outline">Poleg vremena in novic</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, position: 'main_container' })}
-                    className={`p-2.5 rounded-xl border flex flex-col items-start gap-1 text-xs cursor-pointer transition-all ${
-                      formData.position === 'main_container'
-                        ? 'border-emerald-500 bg-emerald-500/10 text-emerald-800 ring-2 ring-emerald-500/20 font-bold'
-                        : 'border-surface-container/80 text-on-surface-variant hover:bg-surface-container-low'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <Layout className="w-4 h-4 text-emerald-600" />
-                      <span>Glavni vsebnik</span>
-                    </div>
-                    <span className="text-[10px] font-normal text-outline">Med objavami / feedom</span>
-                  </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {positionOrder.map((pos) => {
+                    const cfg = positionLabels[pos];
+                    const Icon = cfg.icon;
+                    const isSelected = formData.position === pos;
+                    return (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, position: pos })}
+                        className={`p-2.5 rounded-xl border flex flex-col items-start gap-1 text-xs cursor-pointer transition-all text-left ${
+                          isSelected
+                            ? `${cfg.color} ${cfg.activeBorder} font-bold`
+                            : 'border-surface-container/80 text-on-surface-variant hover:bg-surface-container-low'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 max-w-full">
+                          <Icon className={`w-4 h-4 shrink-0 ${cfg.textColor}`} aria-hidden="true" />
+                          <span className="leading-tight">{cfg.title}</span>
+                        </div>
+                        <span className="text-[10px] font-normal text-outline leading-snug">{cfg.hint}</span>
+                        <span className="text-[9px] font-semibold text-on-surface-variant/80 uppercase tracking-wide">
+                          {cfg.sizeHint}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
+                {(formData.position === 'floating_desktop' || formData.position === 'floating_mobile') && (
+                  <p className="text-[11px] text-outline mt-2">
+                    Plavajoči oglas ima vgrajen gumb za zapiranje (seja) in se samodejno skrije na zaslonih, za katere ni namenjen, ter v Admin plošči.
+                  </p>
+                )}
               </div>
 
               {/* Conditional Content based on type */}
@@ -1119,7 +1186,7 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                       <label className="text-xs font-bold text-on-surface">
                         HTML / Skriptna koda tretjih oseb <span className="text-error">*</span>
                       </label>
-                      <div className="flex items-center gap-1.5 text-[10px] text-primary">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-primary">
                         <span>Vstavi predlogo:</span>
                         <button
                           type="button"
@@ -1143,6 +1210,22 @@ export function BannerManager({ currentUserId }: BannerManagerProps) {
                           className="hover:underline cursor-pointer font-semibold"
                         >
                           iFrame
+                        </button>
+                        <span>•</span>
+                        <button
+                          type="button"
+                          onClick={() => insertSampleTemplate('video')}
+                          className="hover:underline cursor-pointer font-semibold"
+                        >
+                          Video oglas
+                        </button>
+                        <span>•</span>
+                        <button
+                          type="button"
+                          onClick={() => insertSampleTemplate('mobile_anchor')}
+                          className="hover:underline cursor-pointer font-semibold"
+                        >
+                          Mobilna pasica
                         </button>
                       </div>
                     </div>

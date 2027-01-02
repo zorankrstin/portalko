@@ -1,4 +1,4 @@
-import { Search, ChevronDown, Bookmark, X, Filter, LogOut, User as UserIcon, Shield, Settings, Crown, UserCheck, Bell, FolderTree, Globe } from 'lucide-react';
+import { Search, ChevronDown, Bookmark, X, Filter, LogOut, User as UserIcon, Shield, Settings, Crown, UserCheck, Bell, FolderTree, Globe, Plus, Tag, CalendarPlus, FileText, PiggyBank } from 'lucide-react';
 import { useBookmarks } from '../contexts/BookmarkContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotifications } from '../contexts/NotificationContext';
@@ -6,9 +6,11 @@ import { UserAvatar } from './common/UserAvatar';
 import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
 import { parseSearchQuery, buildSearchQuery, SearchCategory } from '../utils/searchUtils';
 import { subscribeToPosts, FirestorePost } from '../services/firestoreService';
+import { canUserPostContentType } from '../utils/permissionUtils';
 
 const NotificationCenter = lazy(() => import('./NotificationCenter').then(m => ({ default: m.NotificationCenter })));
 const LoginModal = lazy(() => import('./LoginModal').then(m => ({ default: m.LoginModal })));
+const ComposeModal = lazy(() => import('./ComposeModal').then(m => ({ default: m.ComposeModal })));
 import {
   DirectoryCategory,
   DirectoryEntry,
@@ -43,10 +45,14 @@ export function Header({
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [isComposeMenuOpen, setIsComposeMenuOpen] = useState(false);
+  const [isComposeOpen, setIsComposeOpen] = useState(false);
+  const [composeType, setComposeType] = useState<'post' | 'ad' | 'event' | 'deal'>('ad');
   const [userCategoryOverride, setUserCategoryOverride] = useState<SearchCategory | null>(null);
   const [userDirectoryCategoryOverride, setUserDirectoryCategoryOverride] = useState<string | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const composeMenuRef = useRef<HTMLDivElement>(null);
 
   const [allPosts, setAllPosts] = useState<FirestorePost[]>([]);
   const [directoryCategories, setDirectoryCategories] = useState<DirectoryCategory[]>([]);
@@ -61,9 +67,18 @@ export function Header({
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
 
   const { currentUser, logout } = useAuth();
+  const role = currentUser?.role || 'guest';
+  const canPostBlog = canUserPostContentType(role, 'post', currentUser);
+  const canPostDeal = canUserPostContentType(role, 'deal', currentUser);
   const { savedIds } = useBookmarks();
   const { notifications, unreadCount, markAllAsRead } = useNotifications();
   const savedCount = savedIds.length;
+
+  const openCompose = (type: 'post' | 'ad' | 'event' | 'deal') => {
+    setIsComposeMenuOpen(false);
+    setComposeType(type);
+    setIsComposeOpen(true);
+  };
 
   const unreadNotifications = useMemo(
     () => notifications.filter(n => !n.read),
@@ -236,6 +251,9 @@ export function Header({
       if (desktopSearchRef.current && !desktopSearchRef.current.contains(event.target as Node)) {
         setIsSuggestionsOpen(false);
       }
+      if (composeMenuRef.current && !composeMenuRef.current.contains(event.target as Node)) {
+        setIsComposeMenuOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -317,8 +335,8 @@ export function Header({
           />
           <span className="sr-only">Portalko.net - Domov</span>
         </a>
-        <div ref={desktopSearchRef} className="hidden md:flex items-center flex-1 max-w-xl mx-2">
-          <div className="relative w-full flex items-center bg-surface-container rounded-full border border-transparent focus-within:border-primary/40 focus-within:bg-white transition-all">
+        <div className="hidden md:flex items-center flex-1 max-w-2xl mx-2 gap-2.5 lg:gap-3 min-w-0">
+          <div ref={desktopSearchRef} className="relative flex-1 min-w-0 flex items-center bg-surface-container rounded-full border border-transparent focus-within:border-primary/40 focus-within:bg-white transition-all">
             {/* Category filter selector */}
             <div className="relative flex items-center border-r border-surface-container pr-1 pl-2.5 max-w-[175px]">
               <select
@@ -457,6 +475,76 @@ export function Header({
                 </button>
               )}
             </div>
+          </div>
+
+          {/* Objavi button after search bar */}
+          <div ref={composeMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsComposeMenuOpen(!isComposeMenuOpen)}
+              aria-expanded={isComposeMenuOpen}
+              aria-haspopup="menu"
+              className="flex items-center justify-center gap-1.5 py-2 px-3.5 lg:px-4 rounded-full bg-primary hover:bg-primary-container text-on-primary text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5] shrink-0" aria-hidden="true" />
+              <span>Objavi</span>
+              <ChevronDown className={`w-3.5 h-3.5 opacity-85 transition-transform shrink-0 ${isComposeMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+
+            {isComposeMenuOpen && (
+              <div role="menu" aria-label="Vrsta nove objave" className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-lg p-1.5 z-50 flex flex-col gap-0.5 border border-outline-variant">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => openCompose('ad')}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Tag className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                    <span className="text-[13px] font-semibold truncate">Mali oglas</span>
+                  </span>
+                  <span className="text-[10px] font-medium text-outline shrink-0">Reg+</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => openCompose('event')}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <CalendarPlus className="w-4 h-4 text-tertiary-container shrink-0" aria-hidden="true" />
+                    <span className="text-[13px] font-semibold truncate">Dogodek</span>
+                  </span>
+                  <span className="text-[10px] font-medium text-outline shrink-0">Reg+</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canPostBlog && role !== 'guest'}
+                  onClick={() => openCompose('post')}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <FileText className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                    <span className="text-[13px] font-semibold truncate">Blog objava</span>
+                  </span>
+                  <span className="text-[10px] font-semibold text-secondary shrink-0">Prev+</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canPostDeal && role !== 'guest'}
+                  onClick={() => openCompose('deal')}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <PiggyBank className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
+                    <span className="text-[13px] font-semibold truncate">Akcija / kupon</span>
+                  </span>
+                  <span className="text-[10px] font-semibold text-secondary shrink-0">Prev+</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1 xs:gap-1.5 sm:gap-space-sm md:gap-space-md flex-shrink-0">
@@ -743,6 +831,15 @@ export function Header({
       {isLoginModalOpen && (
         <Suspense fallback={null}>
           <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} initialMode={authModalMode} />
+        </Suspense>
+      )}
+      {isComposeOpen && (
+        <Suspense fallback={null}>
+          <ComposeModal
+            isOpen={isComposeOpen}
+            onClose={() => setIsComposeOpen(false)}
+            initialType={composeType}
+          />
         </Suspense>
       )}
     </header>

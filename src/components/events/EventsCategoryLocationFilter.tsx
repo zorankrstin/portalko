@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   MapPin, Tag, Layers, RotateCcw, SlidersHorizontal, 
   X, ChevronDown, Calendar, Music, Theater, Trophy, 
@@ -12,6 +12,7 @@ import {
   getTertiaryCategories 
 } from '../../services/categoryService';
 import { parseSearchQuery } from '../../utils/searchUtils';
+import { MobileFilterBarToggle, MobileFilterDoneButton } from '../common/MobileFilterBarToggle';
 
 export interface EventsCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -164,16 +165,21 @@ export function EventsCategoryLocationFilter({
     return parseSearchQuery(searchQuery).text.trim();
   }, [searchQuery]);
 
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+
   // Check if any filter is active
-  const hasActiveFilters = 
-    selectedCategory !== 'all' || 
-    selectedSubcategory !== 'all' || 
-    selectedTertiaryCategory !== 'all' ||
-    selectedRegion !== 'all' || 
-    sortOption !== 'newest' ||
-    selectedDates.length > 0 ||
-    onlyWithReminders ||
-    Boolean(activeSearchText);
+  const activeFiltersCount = [
+    selectedCategory !== 'all',
+    selectedSubcategory !== 'all',
+    selectedTertiaryCategory !== 'all',
+    selectedRegion !== 'all',
+    sortOption !== 'newest',
+    selectedDates.length > 0,
+    onlyWithReminders,
+    Boolean(activeSearchText),
+  ].filter(Boolean).length;
+
+  const hasActiveFilters = activeFiltersCount > 0;
 
   // Get active location display name
   const activeLocationName = useMemo(() => {
@@ -192,7 +198,7 @@ export function EventsCategoryLocationFilter({
       ref={containerRef}
       className={`${
         sticky
-          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          ? 'relative lg:sticky lg:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
           : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
       } flex flex-col gap-2`}
     >
@@ -242,8 +248,18 @@ export function EventsCategoryLocationFilter({
       )}
 
       {/* 2. Secondary & Tertiary Filters as Compact True Dropdowns Grid */}
-      <div className={hideCategoriesBar ? '' : 'pt-2 border-t border-surface-container-low'}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+      <div className={hideCategoriesBar ? 'flex flex-col gap-2' : 'pt-2 border-t border-surface-container-low flex flex-col gap-2'}>
+        <MobileFilterBarToggle
+          isOpen={isMobileFiltersOpen}
+          onToggle={() => setIsMobileFiltersOpen((prev) => !prev)}
+          activeCount={activeFiltersCount}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={onResetFilters}
+          accent="tertiary"
+          totalResultsCount={totalResultsCount}
+          resultsLabel="dogodkov"
+        />
+        <div className={`${isMobileFiltersOpen ? 'grid' : 'hidden lg:grid'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2`}>
           
           {/* Dropdown 1: Zvrst / Podkategorija */}
           <div className="relative flex items-center bg-surface-container-low/90 rounded-xl border border-surface-container focus-within:border-tertiary-container focus-within:bg-surface-container-lowest transition-all">
@@ -336,9 +352,17 @@ export function EventsCategoryLocationFilter({
           </div>
         </div>
 
+        {isMobileFiltersOpen && (
+          <MobileFilterDoneButton
+            onClose={() => setIsMobileFiltersOpen(false)}
+            accent="tertiary"
+            totalResultsCount={totalResultsCount}
+          />
+        )}
+
         {/* Active Filters Inline Summary */}
         {hasActiveFilters && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar lg:flex-wrap items-center gap-1.5 pt-2 mt-0.5 lg:mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
             <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
 
             {activeSearchText && (

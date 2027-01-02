@@ -1,13 +1,9 @@
-import { useState, lazy, Suspense } from 'react';
-import { Settings, LayoutList, Store, Percent, Calendar, FileText, Rss, Network, Plus, ChevronDown, Tag, CalendarPlus, PiggyBank, Bookmark, CloudSun } from 'lucide-react';
+import { Settings, LayoutList, Store, Percent, Calendar, FileText, Rss, Network, Bookmark, CloudSun } from 'lucide-react';
 import type { ViewMode } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { PromotionBannerZone } from './common/PromotionBannerZone';
 import { openCookieSettingsModal } from '../services/cookieConsentService';
 import { SidebarSocialLinks } from './common/SocialMediaIcons';
-import { canUserPostContentType } from '../utils/permissionUtils';
-
-const ComposeModal = lazy(() => import('./ComposeModal').then(m => ({ default: m.ComposeModal })));
 
 interface LeftSidebarProps {
   currentView: ViewMode;
@@ -17,18 +13,6 @@ interface LeftSidebarProps {
 export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
   const { currentUser } = useAuth();
   const role = currentUser?.role || 'guest';
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isComposeOpen, setIsComposeOpen] = useState(false);
-  const [composeType, setComposeType] = useState<'post' | 'ad' | 'event' | 'deal'>('ad');
-
-  const canPostBlog = canUserPostContentType(role, 'post', currentUser);
-  const canPostDeal = canUserPostContentType(role, 'deal', currentUser);
-
-  const openCompose = (type: 'post' | 'ad' | 'event' | 'deal') => {
-    setIsMenuOpen(false);
-    setComposeType(type);
-    setIsComposeOpen(true);
-  };
 
   const navItemClass = (isActive: boolean) =>
     `flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[15px] leading-5 transition-colors cursor-pointer whitespace-nowrap ${
@@ -142,76 +126,6 @@ export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
           )}
         </nav>
 
-        {/* Glavni gumb Nova objava */}
-        <div className="relative pt-1">
-          <button 
-            type="button"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-expanded={isMenuOpen}
-            aria-haspopup="menu"
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-primary hover:bg-primary-container text-on-primary text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5] shrink-0" aria-hidden="true" />
-            <span>Nova objava</span>
-            <ChevronDown className={`w-4 h-4 ml-auto opacity-85 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-          </button>
-
-          {isMenuOpen && (
-            <div role="menu" aria-label="Vrsta nove objave" className="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-lg p-1.5 z-30 flex flex-col gap-0.5 border border-outline-variant">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => openCompose('ad')}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Tag className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                  <span className="text-[13px] font-semibold truncate">Mali oglas</span>
-                </span>
-                <span className="text-[10px] font-medium text-outline shrink-0">Reg+</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => openCompose('event')}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <CalendarPlus className="w-4 h-4 text-tertiary-container shrink-0" aria-hidden="true" />
-                  <span className="text-[13px] font-semibold truncate">Dogodek</span>
-                </span>
-                <span className="text-[10px] font-medium text-outline shrink-0">Reg+</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!canPostBlog && role !== 'guest'}
-                onClick={() => openCompose('post')}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <FileText className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                  <span className="text-[13px] font-semibold truncate">Blog objava</span>
-                </span>
-                <span className="text-[10px] font-semibold text-secondary shrink-0">Prev+</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!canPostDeal && role !== 'guest'}
-                onClick={() => openCompose('deal')}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-surface-container-low text-on-surface transition-colors text-left cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <PiggyBank className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
-                  <span className="text-[13px] font-semibold truncate">Akcija / kupon</span>
-                </span>
-                <span className="text-[10px] font-semibold text-secondary shrink-0">Prev+</span>
-              </button>
-            </div>
-          )}
-        </div>
-
         {/* Promocijske pasice v levem stolpcu */}
         <PromotionBannerZone position="left_sidebar" />
 
@@ -250,15 +164,6 @@ export function LeftSidebar({ currentView, onViewChange }: LeftSidebarProps) {
         </div>
       </div>
 
-      {isComposeOpen && (
-        <Suspense fallback={null}>
-          <ComposeModal
-            isOpen={isComposeOpen}
-            onClose={() => setIsComposeOpen(false)}
-            initialType={composeType}
-          />
-        </Suspense>
-      )}
     </aside>
   );
 }
