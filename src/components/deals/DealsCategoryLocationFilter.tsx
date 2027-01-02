@@ -11,6 +11,7 @@ import {
   SubCategory, 
   getTertiaryCategories 
 } from '../../services/categoryService';
+import { parseSearchQuery } from '../../utils/searchUtils';
 
 export interface DealsCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -30,6 +31,9 @@ export interface DealsCategoryLocationFilterProps {
   totalResultsCount: number;
   onResetFilters: () => void;
   searchQuery?: string;
+  hideCategoriesBar?: boolean;
+  sticky?: boolean;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export function DealsCategoryLocationFilter({
@@ -50,6 +54,9 @@ export function DealsCategoryLocationFilter({
   totalResultsCount,
   onResetFilters,
   searchQuery = '',
+  hideCategoriesBar = false,
+  sticky = false,
+  containerRef,
 }: DealsCategoryLocationFilterProps) {
   // Deduplicated list of Slovenian towns for the location dropdown
   const popularTownsList = useMemo(() => {
@@ -151,7 +158,13 @@ export function DealsCategoryLocationFilter({
     };
   }, [activeCategoryObj, selectedCategory, selectedSubcategory]);
 
-  // Check if any non-category filter is active
+  // Clean search query text for display in AKTIVNO line
+  const activeSearchText = useMemo(() => {
+    if (!searchQuery) return '';
+    return parseSearchQuery(searchQuery).text.trim();
+  }, [searchQuery]);
+
+  // Check if any filter is active
   const hasActiveFilters = 
     selectedCategory !== 'all' || 
     selectedSubcategory !== 'all' || 
@@ -159,7 +172,7 @@ export function DealsCategoryLocationFilter({
     selectedRegion !== 'all' || 
     selectedType !== 'all' ||
     (sortOption !== 'newest' && sortOption !== 'featured') ||
-    Boolean(searchQuery);
+    Boolean(activeSearchText);
 
   // Location filter is not applicable for all deal types (e.g. online discount codes)
   const isLocationApplicable = selectedType !== 'code';
@@ -177,20 +190,17 @@ export function DealsCategoryLocationFilter({
   const TertiaryIcon = tertiaryConfig.icon;
 
   return (
-    <div className="bg-surface-container-lowest rounded-2xl border border-surface-container/60 shadow-xs p-3.5 sm:p-4 flex flex-col gap-3">
-      {/* 1. Main Categories as Prominent Badges */}
+    <div
+      ref={containerRef}
+      className={`${
+        sticky
+          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
+      } flex flex-col gap-2`}
+    >
+      {/* 1. Main Categories as Prominent Badges (when not rendered separately as sticky bar) */}
+      {!hideCategoriesBar && (
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-outline uppercase tracking-wider">
-            <Percent className="w-3.5 h-3.5 text-secondary" />
-            <span>Kategorije akcij & ugodnosti</span>
-          </div>
-          <span className="text-xs text-outline font-medium">
-            Zadetkov: <strong className="text-secondary font-bold">{totalResultsCount}</strong>
-          </span>
-        </div>
-
-        {/* Categories Badges Row */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
@@ -199,23 +209,17 @@ export function DealsCategoryLocationFilter({
               onSelectSubcategory('all');
               onSelectTertiaryCategory('all');
             }}
-            className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-secondary text-on-secondary font-bold shadow-xs scale-102 ring-2 ring-secondary/30'
+                ? 'bg-secondary text-on-secondary font-bold shadow-xs ring-1 ring-secondary/30'
                 : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
             }`}
           >
             <span>Vse ugodnosti</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              selectedCategory === 'all' ? 'bg-white/25 text-white' : 'bg-surface-container-high text-outline'
-            }`}>
-              {categoryCounts.all || 0}
-            </span>
           </button>
 
           {categories.map(cat => {
             const isSelected = selectedCategory === cat.id;
-            const count = categoryCounts[cat.id] || 0;
             return (
               <button
                 key={cat.id}
@@ -225,59 +229,22 @@ export function DealsCategoryLocationFilter({
                   onSelectSubcategory('all');
                   onSelectTertiaryCategory('all');
                 }}
-                className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center cursor-pointer ${
                   isSelected
-                    ? 'bg-secondary text-on-secondary font-bold shadow-xs scale-102 ring-2 ring-secondary/30'
+                    ? 'bg-secondary text-on-secondary font-bold shadow-xs ring-1 ring-secondary/30'
                     : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
                 }`}
               >
-                <span>{cat.icon || '🏷️'}</span>
                 <span>{cat.name}</span>
-                {count > 0 && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isSelected ? 'bg-white/25 text-white' : 'bg-surface-container-high text-outline'
-                  }`}>
-                    {count}
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
-
-        {/* Vrste ponudb / Deal Types selector */}
-        {onSelectType && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-surface-container-low/70">
-            <span className="text-[10px] font-bold text-outline uppercase tracking-wider mr-0.5">Vrsta ponudbe:</span>
-            {[
-              { id: 'all', label: 'Vse ugodnosti' },
-              { id: 'code', label: '🌐 Kode za popust (splet)' },
-              { id: 'flyer', label: '🏬 Letaki & poslovalnice' },
-              { id: 'coupon', label: '🎟️ Kuponi & bone' },
-              { id: 'bogo', label: '🎁 1+1 Gratis' },
-            ].map(type => {
-              const isSelected = selectedType === type.id;
-              return (
-                <button
-                  key={type.id}
-                  type="button"
-                  onClick={() => onSelectType(type.id)}
-                  className={`px-2.5 py-1 rounded-lg font-label-md text-xs whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
-                    isSelected
-                      ? 'bg-secondary text-on-secondary font-bold shadow-2xs'
-                      : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  <span>{type.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
+      )}
 
       {/* 2. Secondary & Tertiary Filters as Compact True Dropdowns Grid */}
-      <div className="pt-2 border-t border-surface-container-low">
+      <div className={hideCategoriesBar ? '' : 'pt-2 border-t border-surface-container-low'}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           
           {/* Dropdown 1: Podkategorija */}
@@ -404,7 +371,13 @@ export function DealsCategoryLocationFilter({
         {/* Active Filters Inline Summary */}
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
-            <span className="text-[11px] font-bold text-outline uppercase tracking-wider">Aktivno:</span>
+            <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
+
+            {activeSearchText && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-semibold">
+                <span>Iskanje: &ldquo;{activeSearchText}&rdquo;</span>
+              </span>
+            )}
             
             {selectedCategory !== 'all' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-secondary/15 text-secondary text-[11px] font-semibold">

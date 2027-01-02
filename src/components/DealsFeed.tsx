@@ -86,6 +86,7 @@ import { AdPost } from './posts/AdPost';
 import { EventPost } from './posts/EventPost';
 import { resolveEventDisplayDate, formatSlovenianDate } from '../utils/dateUtils';
 import { DealsCategoryLocationFilter } from './deals/DealsCategoryLocationFilter';
+import { SectionCategoriesStickyBar } from './common/SectionCategoriesStickyBar';
 import { canUserPostContentType } from '../utils/permissionUtils';
 import { usePageSeo } from '../services/seoSettingsService';
 import { ExternalEmbedFetcherBox } from './common/ExternalEmbedFetcherBox';
@@ -107,21 +108,37 @@ interface DealsFeedProps {
   searchQuery?: string;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
+  selectedCategory?: string;
+  onSelectCategory?: (categoryId: string) => void;
 }
 
-export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTagClick }: DealsFeedProps) {
+export function DealsFeed({
+  onViewChange,
+  searchQuery = '',
+  onNavigatePost,
+  onTagClick,
+  selectedCategory: controlledSelectedCategory,
+  onSelectCategory: controlledOnSelectCategory,
+}: DealsFeedProps) {
   const { currentUser } = useAuth();
   const { currentSeo } = usePageSeo('deals');
   
   // State
   const [localSearch, setLocalSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [internalSelectedCategory, setInternalSelectedCategory] = useState<string>('all');
+  const selectedCategory = controlledSelectedCategory ?? internalSelectedCategory;
+  const setSelectedCategory = (catId: string) => {
+    setInternalSelectedCategory(catId);
+    controlledOnSelectCategory?.(catId);
+  };
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
   const [selectedTertiaryCategory, setSelectedTertiaryCategory] = useState<string>('all');
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [sortOption, setSortOption] = useState<string>('newest');
+  const dealsListRef = useRef<HTMLDivElement>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
@@ -1159,15 +1176,29 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
         />
       )}
 
-      {/* 2. DEDICATED CATEGORY BADGES AND DROPDOWN FILTER MODULE */}
+      {/* Sticky Categories Bar directly below CategoryTabsBar */}
+      <SectionCategoriesStickyBar
+        section="deals"
+        allLabel="Vse ugodnosti"
+        categories={categories}
+        selectedCategory={selectedCategory}
+        onSelectCategory={(catId) => {
+          setSelectedCategory(catId);
+          setSelectedSubcategory('all');
+          setSelectedTertiaryCategory('all');
+          setPage(1);
+        }}
+        scrollTargetRef={dealsListRef}
+        bottomStickyRef={filterBarRef}
+      />
+
+      {/* 2. STICKY DROPDOWN FILTERS MODULE */}
       <DealsCategoryLocationFilter
         categories={categories}
         categoryCounts={categoryCounts}
         selectedCategory={selectedCategory}
         onSelectCategory={(catId) => {
           setSelectedCategory(catId);
-          setSelectedSubcategory('all');
-          setSelectedTertiaryCategory('all');
           setPage(1);
         }}
         selectedSubcategory={selectedSubcategory}
@@ -1199,6 +1230,9 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
         totalResultsCount={filteredDeals.length}
         onResetFilters={handleResetFilters}
         searchQuery={searchQuery || localSearch}
+        hideCategoriesBar={true}
+        sticky={true}
+        containerRef={filterBarRef}
       />
 
       {/* 3. FEED OF DEALS WITH PHOTOS */}
@@ -1222,7 +1256,10 @@ export function DealsFeed({ onViewChange, searchQuery = '', onNavigatePost, onTa
         </div>
 
         {/* List of Deals with Full Uncropped Photos (+ Cross-feed promoted posts on top) */}
-        <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
+        <div
+          ref={dealsListRef}
+          className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75"
+        >
         {visibleFeedItems.length === 0 ? (
           <div className="py-10 px-4 text-center text-outline flex flex-col items-center gap-2">
             <Percent className="w-8 h-8 text-outline/50" />

@@ -10,6 +10,7 @@ import type { PostDetailTarget } from '../types';
 import { useCategories } from '../hooks/useCategories';
 import { isItemPromotedInSection, comparePromotedItems } from '../services/promotionService';
 import { BlogCategoryLocationFilter } from './blog/BlogCategoryLocationFilter';
+import { SectionCategoriesStickyBar } from './common/SectionCategoriesStickyBar';
 import { AdPost } from './posts/AdPost';
 import { EventPost } from './posts/EventPost';
 import { resolveEventDisplayDate, formatSlovenianDate } from '../utils/dateUtils';
@@ -23,13 +24,27 @@ interface BlogFeedProps {
   searchQuery?: string;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
+  selectedCategory?: string;
+  onSelectCategory?: (categoryId: string) => void;
 }
 
-export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTagClick }: BlogFeedProps) {
+export function BlogFeed({
+  onViewChange,
+  searchQuery = '',
+  onNavigatePost,
+  onTagClick,
+  selectedCategory: controlledSelectedCategory,
+  onSelectCategory: controlledOnSelectCategory,
+}: BlogFeedProps) {
   const { currentSeo } = usePageSeo('blog');
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [internalSelectedCategory, setInternalSelectedCategory] = useState<string>('all');
+  const selectedCategory = controlledSelectedCategory ?? internalSelectedCategory;
+  const setSelectedCategory = (catId: string) => {
+    setInternalSelectedCategory(catId);
+    controlledOnSelectCategory?.(catId);
+  };
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
   const [selectedTertiaryCategory, setSelectedTertiaryCategory] = useState<string>('all');
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
@@ -39,13 +54,8 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
   const [firestoreAds, setFirestoreAds] = useState<FirestoreAd[]>([]);
   const [firestoreEvents, setFirestoreEvents] = useState<FirestoreEvent[]>([]);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
-  const pillsScrollRef = useRef<HTMLDivElement>(null);
-
-  const scrollCategoryPills = (direction: 'left' | 'right') => {
-    const el = pillsScrollRef.current;
-    if (!el) return;
-    el.scrollBy({ left: direction === 'left' ? -240 : 240, behavior: 'smooth' });
-  };
+  const blogListRef = useRef<HTMLDivElement>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
 
   // Dynamic categories for blog
   const { categories } = useCategories('blog');
@@ -356,7 +366,7 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
   };
 
   return (
-    <div className="flex flex-col animate-feed-item">
+    <div className="flex flex-col">
       {/* Header section */}
       <div className="px-3 sm:px-4 py-3.5 bg-white border-b border-outline-variant/80 flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5 flex-1 min-w-[220px]">
@@ -380,7 +390,18 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
       {/* X-style 3-mode quick composer for Blog */}
       <QuickComposeBar defaultType="post" placeholder="Napišite blog, prilepite URL članka ali video…" />
 
-      {/* DEDICATED CATEGORY BADGES AND COMPACT DROPDOWN FILTERS MODULE */}
+      {/* Sticky Categories Bar directly below CategoryTabsBar */}
+      <SectionCategoriesStickyBar
+        section="blog"
+        allLabel="Vsi članki"
+        categories={categories}
+        selectedCategory={selectedCategory}
+        onSelectCategory={handleCategorySelect}
+        scrollTargetRef={blogListRef}
+        bottomStickyRef={filterBarRef}
+      />
+
+      {/* Sticky Dropdown Filters Module */}
       <BlogCategoryLocationFilter
         categories={categories}
         categoryCounts={categoryCounts}
@@ -410,140 +431,16 @@ export function BlogFeed({ onViewChange, searchQuery = '', onNavigatePost, onTag
         totalResultsCount={filteredFirestore.length}
         onResetFilters={handleResetFilters}
         searchQuery={searchQuery}
+        hideCategoriesBar={true}
+        sticky={true}
+        containerRef={filterBarRef}
       />
 
-      {/* Horizontal Scrollable Category Filter Pills above Blog Post Cards */}
-      <div
-        role="region"
-        aria-label="Hitri filter po temah bloga"
-        className="flex flex-col gap-2"
-      >
-        <div className="relative flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => scrollCategoryPills('left')}
-            className="hidden sm:flex shrink-0 w-8 h-8 items-center justify-center rounded-full bg-surface-container-lowest hover:bg-surface-container-low border border-surface-container text-on-surface-variant hover:text-primary shadow-2xs transition-colors cursor-pointer"
-            aria-label="Pomakni kategorije levo"
-            title="Pomakni levo"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div
-            ref={pillsScrollRef}
-            className="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth py-1 px-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => handleCategorySelect('all')}
-              aria-pressed={selectedCategory === 'all'}
-              className={`px-3.5 py-1.5 rounded-full font-label-md text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 cursor-pointer ${
-                selectedCategory === 'all'
-                  ? 'bg-primary text-on-primary shadow-sm'
-                  : 'bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-surface-container'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Vse teme</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-none ${
-                  selectedCategory === 'all'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-surface-container text-outline'
-                }`}
-              >
-                {categoryCounts.all ?? filteredFirestore.length}
-              </span>
-            </button>
-
-            {categories.map((cat) => {
-              const isSelected = selectedCategory === cat.id;
-              const count = categoryCounts[cat.id] ?? 0;
-              return (
-                <button
-                  key={`pill-${cat.id}`}
-                  type="button"
-                  onClick={() => handleCategorySelect(isSelected ? 'all' : cat.id)}
-                  aria-pressed={isSelected}
-                  className={`px-3.5 py-1.5 rounded-full font-label-md text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 cursor-pointer ${
-                    isSelected
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-surface-container'
-                  }`}
-                >
-                  {cat.icon && <span aria-hidden="true">{cat.icon}</span>}
-                  <span>{cat.name}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold leading-none ${
-                      isSelected
-                        ? 'bg-white/20 text-white'
-                        : 'bg-surface-container text-outline'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => scrollCategoryPills('right')}
-            className="hidden sm:flex shrink-0 w-8 h-8 items-center justify-center rounded-full bg-surface-container-lowest hover:bg-surface-container-low border border-surface-container text-on-surface-variant hover:text-primary shadow-2xs transition-colors cursor-pointer"
-            aria-label="Pomakni kategorije desno"
-            title="Pomakni desno"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {activeCategoryObj && activeCategoryObj.subcategories && activeCategoryObj.subcategories.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth pb-0.5 pl-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedSubcategory('all');
-                setSelectedTertiaryCategory('all');
-                setPage(1);
-              }}
-              aria-pressed={selectedSubcategory === 'all'}
-              className={`px-3 py-1 rounded-full font-label-md text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                selectedSubcategory === 'all'
-                  ? 'bg-secondary text-on-secondary shadow-2xs'
-                  : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-surface-container/70'
-              }`}
-            >
-              Vse podteme
-            </button>
-            {activeCategoryObj.subcategories.map((sub) => {
-              const isSubSelected = selectedSubcategory === sub.id;
-              return (
-                <button
-                  key={`subpill-${sub.id}`}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSubcategory(isSubSelected ? 'all' : sub.id);
-                    setSelectedTertiaryCategory('all');
-                    setPage(1);
-                  }}
-                  aria-pressed={isSubSelected}
-                  className={`px-3 py-1 rounded-full font-label-md text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                    isSubSelected
-                      ? 'bg-secondary text-on-secondary shadow-2xs'
-                      : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-surface-container/70'
-                  }`}
-                >
-                  {sub.name}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
       {/* Cards List: 10 cards initially, 10 more on each load */}
-      <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
+      <div
+        ref={blogListRef}
+        className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75"
+      >
         {visibleItems.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50 animate-feed-item">
             Ni najdenih blog člankov za izbrane kriterije.

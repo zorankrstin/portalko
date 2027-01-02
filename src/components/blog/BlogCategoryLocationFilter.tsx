@@ -11,6 +11,7 @@ import {
   SubCategory, 
   getTertiaryCategories 
 } from '../../services/categoryService';
+import { parseSearchQuery } from '../../utils/searchUtils';
 
 export interface BlogCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -28,6 +29,9 @@ export interface BlogCategoryLocationFilterProps {
   totalResultsCount: number;
   onResetFilters: () => void;
   searchQuery?: string;
+  hideCategoriesBar?: boolean;
+  sticky?: boolean;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export function BlogCategoryLocationFilter({
@@ -46,6 +50,9 @@ export function BlogCategoryLocationFilter({
   totalResultsCount,
   onResetFilters,
   searchQuery = '',
+  hideCategoriesBar = false,
+  sticky = false,
+  containerRef,
 }: BlogCategoryLocationFilterProps) {
   // Deduplicated list of Slovenian towns for the location dropdown
   const popularTownsList = useMemo(() => {
@@ -154,80 +161,67 @@ export function BlogCategoryLocationFilter({
     return selectedRegion;
   }, [selectedRegion]);
 
+  const activeSearchText = useMemo(() => {
+    if (!searchQuery) return '';
+    return parseSearchQuery(searchQuery).text.trim();
+  }, [searchQuery]);
+
   const hasActiveFilters = selectedCategory !== 'all' || 
                            selectedSubcategory !== 'all' || 
                            selectedTertiaryCategory !== 'all' || 
                            selectedRegion !== 'all' || 
                            sortOption !== 'newest' || 
-                           Boolean(searchQuery.trim());
+                           Boolean(activeSearchText);
 
   return (
-    <div className="flex flex-col gap-2.5 bg-surface-container-lowest p-3 sm:p-4 rounded-2xl shadow-xs border border-surface-container/60 transition-all">
+    <div
+      ref={containerRef}
+      className={`${
+        sticky
+          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
+      } flex flex-col gap-2`}
+    >
       
-      {/* 1. LEVEL: MAIN CATEGORY BADGES */}
+      {/* 1. LEVEL: MAIN CATEGORY BADGES (when not rendered separately as sticky bar) */}
+      {!hideCategoriesBar && (
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold text-outline uppercase tracking-wider flex items-center gap-1.5">
-            <Layers className="w-3 h-3 text-primary" />
-            <span>Kategorije bloga:</span>
-          </span>
-          <span className="text-[11px] text-outline">
-            {totalResultsCount} {totalResultsCount === 1 ? 'članek' : totalResultsCount === 2 ? 'članka' : totalResultsCount === 3 || totalResultsCount === 4 ? 'članki' : 'člankov'}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 pt-0.5 scrollbar-thin no-scrollbar">
-          {/* All topics badge */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           <button
             type="button"
             onClick={() => onSelectCategory('all')}
-            className={`px-3 py-1.5 rounded-xl font-label-md text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center shrink-0 cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-primary text-on-primary shadow-xs'
-                : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-surface-container/50'
+                ? 'bg-primary text-on-primary font-bold shadow-xs ring-1 ring-primary/30'
+                : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-surface-container'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
             <span>Vsi članki</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-surface-container-high text-outline'
-            }`}>
-              {categoryCounts.all ?? totalResultsCount}
-            </span>
           </button>
 
-          {/* Individual Category Badges */}
           {categories.map(cat => {
             const isSelected = selectedCategory === cat.id;
-            const count = categoryCounts[cat.id];
             return (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => onSelectCategory(cat.id)}
-                className={`px-3 py-1.5 rounded-xl font-label-md text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center shrink-0 cursor-pointer ${
                   isSelected
-                    ? 'bg-primary text-on-primary shadow-xs'
-                    : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-surface-container/50'
+                    ? 'bg-primary text-on-primary font-bold shadow-xs ring-1 ring-primary/30'
+                    : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container border border-surface-container'
                 }`}
               >
-                <span>{cat.icon || '📝'}</span>
                 <span>{cat.name}</span>
-                {count !== undefined && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-surface-container-high text-outline'
-                  }`}>
-                    {count}
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
       </div>
+      )}
 
       {/* 2. LEVEL: COMPACT DROPDOWN FILTERS GRID (Subcategory, 3rd Level, Location, Sort) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 border-t border-surface-container-low/70">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 ${hideCategoriesBar ? '' : 'pt-1 border-t border-surface-container-low/70'}`}>
         
         {/* Dropdown 1: Podkategorija / Podtema */}
         <div className="relative flex-1">
@@ -337,89 +331,100 @@ export function BlogCategoryLocationFilter({
 
       {/* 3. LEVEL: ACTIVE FILTER SUMMARY BAR */}
       {hasActiveFilters && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-container-low/70 animate-in fade-in duration-150">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[11px] font-semibold text-outline mr-0.5">Aktivni filtri:</span>
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
+          <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
 
-            {/* Category Chip */}
-            {selectedCategory !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-bold border border-primary/20">
-                <span>{activeCategoryObj?.name || selectedCategory}</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectCategory('all')}
-                  className="hover:text-primary-container p-0.5 cursor-pointer"
-                  aria-label="Odstrani filter kategorije"
-                  title="Odstrani kategorijo"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </button>
-              </span>
-            )}
+          {/* Search Query Chip */}
+          {activeSearchText && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-semibold">
+              <span>Iskanje: &ldquo;{activeSearchText}&rdquo;</span>
+            </span>
+          )}
 
-            {/* Subcategory Chip */}
-            {selectedSubcategory !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-bold border border-primary/20">
-                <Tag className="w-2.5 h-2.5" />
-                <span>{activeSubcategoryName}</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectSubcategory('all')}
-                  className="hover:text-primary-container p-0.5 cursor-pointer"
-                  aria-label="Odstrani filter podkategorije"
-                  title="Odstrani podkategorijo"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </button>
-              </span>
-            )}
+          {/* Category Chip */}
+          {selectedCategory !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-semibold">
+              <span>{activeCategoryObj?.name || selectedCategory}</span>
+              <button
+                type="button"
+                onClick={() => onSelectCategory('all')}
+                className="hover:text-error cursor-pointer"
+                aria-label="Odstrani filter kategorije"
+                title="Odstrani kategorijo"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
 
-            {/* Tertiary / 3rd level Chip */}
-            {selectedTertiaryCategory !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-bold border border-primary/20">
-                <SlidersHorizontal className="w-2.5 h-2.5" />
-                <span>{selectedTertiaryCategory}</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectTertiaryCategory('all')}
-                  className="hover:text-primary-container p-0.5 cursor-pointer"
-                  aria-label="Odstrani filter 3. nivoja"
-                  title="Odstrani filter 3. nivoja"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </button>
-              </span>
-            )}
+          {/* Subcategory Chip */}
+          {selectedSubcategory !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-semibold">
+              <span>{activeSubcategoryName}</span>
+              <button
+                type="button"
+                onClick={() => onSelectSubcategory('all')}
+                className="hover:text-error cursor-pointer"
+                aria-label="Odstrani filter podkategorije"
+                title="Odstrani podkategorijo"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
 
-            {/* Region Chip */}
-            {selectedRegion !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-bold border border-primary/20">
-                <MapPin className="w-2.5 h-2.5" />
-                <span>{activeRegionName}</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectRegion('all')}
-                  className="hover:text-primary-container p-0.5 cursor-pointer"
-                  aria-label="Odstrani filter lokacije"
-                  title="Odstrani lokacijo"
-                >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </button>
-              </span>
-            )}
+          {/* Tertiary / 3rd level Chip */}
+          {selectedTertiaryCategory !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary text-on-primary font-bold text-[11px] shadow-2xs">
+              <span>{selectedTertiaryCategory}</span>
+              <button
+                type="button"
+                onClick={() => onSelectTertiaryCategory('all')}
+                className="hover:text-amber-200 cursor-pointer"
+                aria-label="Odstrani filter 3. nivoja"
+                title="Odstrani filter 3. nivoja"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
 
-            {/* Search Query Chip */}
-            {searchQuery.trim() && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-medium">
-                <span>Iskanje: &quot;{searchQuery}&quot;</span>
-              </span>
-            )}
-          </div>
+          {/* Region Chip */}
+          {selectedRegion !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-secondary/15 text-secondary text-[11px] font-semibold">
+              <span>{activeRegionName}</span>
+              <button
+                type="button"
+                onClick={() => onSelectRegion('all')}
+                className="hover:text-error cursor-pointer"
+                aria-label="Odstrani filter lokacije"
+                title="Odstrani lokacijo"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+
+          {/* Sort Chip */}
+          {sortOption !== 'newest' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-semibold">
+              <span>{sortOption === 'popular' ? 'Najbolj brani' : sortOption === 'comments' ? 'Največ komentarjev' : sortOption}</span>
+              <button
+                type="button"
+                onClick={() => onSelectSortOption('newest')}
+                className="hover:text-error cursor-pointer"
+                aria-label="Ponastavi razvrščanje"
+                title="Ponastavi razvrščanje"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </span>
+          )}
 
           <button
             type="button"
             onClick={onResetFilters}
-            className="text-[11px] font-bold text-outline hover:text-primary flex items-center gap-1 py-0.5 px-1.5 rounded-md hover:bg-surface-container transition-colors cursor-pointer shrink-0 ml-auto"
+            className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-error hover:underline cursor-pointer px-1 py-0.5"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Ponastavi vse</span>

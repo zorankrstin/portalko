@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { BookmarkButton } from "./BookmarkButton";
 import { ShareMenu } from "./ShareMenu";
 import { ReportButton } from "./ReportButton";
@@ -21,6 +21,7 @@ import { useEventReminders } from '../contexts/EventReminderContext';
 import { extractEventDateStrings } from '../utils/eventFilterUtils';
 import { InteractiveEventsCalendar } from './events/InteractiveEventsCalendar';
 import { EventsCategoryLocationFilter } from './events/EventsCategoryLocationFilter';
+import { SectionCategoriesStickyBar } from './common/SectionCategoriesStickyBar';
 import { useAuth } from '../contexts/AuthContext';
 import { slugify } from '../utils/urlUtils';
 import { resolveUserUploadedAvatar } from '../utils/avatarUtils';
@@ -48,6 +49,8 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
   const [isCalendarExpanded, setIsCalendarExpanded] = useState(false);
   const [selectedTertiaryCategory, setSelectedTertiaryCategory] = useState<string>('all');
   const [sortOption, setSortOption] = useState<string>('newest');
+  const eventsListRef = useRef<HTMLDivElement>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
 
   const { hasReminder } = useEventReminders();
 
@@ -422,15 +425,29 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
         onToggleExpand={() => setIsCalendarExpanded(prev => !prev)}
       />
 
-      {/* Dedicated Category Badges and Dropdown Filter Component */}
+      {/* Sticky Categories Bar directly below CategoryTabsBar */}
+      <SectionCategoriesStickyBar
+        section="events"
+        allLabel="Vsi dogodki"
+        categories={categories}
+        selectedCategory={selectedCategory}
+        onSelectCategory={(catId) => {
+          setSelectedCategory(catId);
+          setSelectedSubcategory('all');
+          setSelectedTertiaryCategory('all');
+          setPage(1);
+        }}
+        scrollTargetRef={eventsListRef}
+        bottomStickyRef={filterBarRef}
+      />
+
+      {/* Sticky Dropdown Filter Component */}
       <EventsCategoryLocationFilter
         categories={categories}
         categoryCounts={categoryCounts}
         selectedCategory={selectedCategory}
         onSelectCategory={(catId) => {
           setSelectedCategory(catId);
-          setSelectedSubcategory('all');
-          setSelectedTertiaryCategory('all');
           setPage(1);
         }}
         selectedSubcategory={selectedSubcategory}
@@ -462,10 +479,16 @@ export function DogodkiFeed({ onViewChange, searchQuery = '', onNavigatePost, on
         onClearDates={clearDates}
         onlyWithReminders={onlyWithReminders}
         onClearReminders={() => setOnlyWithReminders(false)}
+        hideCategoriesBar={true}
+        sticky={true}
+        containerRef={filterBarRef}
       />
 
       {/* Events List */}
-      <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
+      <div
+        ref={eventsListRef}
+        className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75"
+      >
         {visibleEvents.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center border border-surface-container/50 flex flex-col items-center justify-center gap-3">
             <Calendar className="w-10 h-10 text-outline/50" />

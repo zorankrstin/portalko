@@ -20,6 +20,7 @@ const RightSidebarNews = lazy(() => import('./components/RightSidebarNews').then
 
 const MaliOglasiFeed = lazy(() => import('./components/MaliOglasiFeed').then(m => ({ default: m.MaliOglasiFeed })));
 const SingleAdCategoriesStickyBar = lazy(() => import('./components/ads/AdsCategoryLocationFilter').then(m => ({ default: m.SingleAdCategoriesStickyBar })));
+const SingleSectionCategoriesStickyBar = lazy(() => import('./components/common/SectionCategoriesStickyBar').then(m => ({ default: m.SingleSectionCategoriesStickyBar })));
 const DogodkiFeed = lazy(() => import('./components/DogodkiFeed').then(m => ({ default: m.DogodkiFeed })));
 const NewsFeed = lazy(() => import('./components/NewsFeed').then(m => ({ default: m.NewsFeed })));
 const BlogFeed = lazy(() => import('./components/BlogFeed').then(m => ({ default: m.BlogFeed })));
@@ -37,6 +38,7 @@ const ResetPasswordModal = lazy(() => import('./components/ResetPasswordModal').
 const CookieConsentBanner = lazy(() => import('./components/common/CookieConsentBanner').then(m => ({ default: m.CookieConsentBanner })));
 import type { ViewMode, PostDetailTarget, PostDetailType, AuthorProfileTarget } from './types';
 import { useAuth } from './contexts/AuthContext';
+import { useEventFilter } from './contexts/EventFilterContext';
 import { scrollToPageTop, scrollToSidebarsTop } from './utils/scrollUtils';
 import { parseSearchQuery, SearchCategory } from './utils/searchUtils';
 import { updatePageSeo } from './utils/seoUtils';
@@ -52,6 +54,7 @@ export { VIEW_HASH_MAP };
 
 export default function App() {
   const { currentUser, confirmEmailWithToken, users } = useAuth();
+  const { setSelectedCategory: setSelectedEventCategory, setSelectedSubcategory: setSelectedEventSubcategory } = useEventFilter();
   const { seoMap } = usePageSeo();
   const { tagSeoMap } = useTagSeo();
   const role = currentUser?.role || 'guest';
@@ -60,6 +63,8 @@ export default function App() {
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<AuthorProfileTarget | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('');
   const [selectedAdCategory, setSelectedAdCategory] = useState<string>('all');
+  const [selectedDealCategory, setSelectedDealCategory] = useState<string>('all');
+  const [selectedBlogCategory, setSelectedBlogCategory] = useState<string>('all');
   const [portalFreshness, setPortalFreshness] = useState<{ iso: string; display: string }>(() => {
     const latestPub = getCachedRssNews()[0]?.pubDate;
     return formatDailyUpdatedLabel(latestPub);
@@ -1040,7 +1045,7 @@ export default function App() {
               />
             )}
 
-            {/* Plavajoča (sticky) vrstica kategorij za posamezne objave v Mali oglasi */}
+            {/* Plavajoča (sticky) vrstica kategorij za posamezne objave v Mali oglasi, Akcije, Dogodki in Blog */}
             {currentView === 'post-detail' && selectedPostTarget?.type === 'ad' && (
               <Suspense fallback={null}>
                 <SingleAdCategoriesStickyBar
@@ -1048,6 +1053,46 @@ export default function App() {
                   onSelectCategory={(catId) => {
                     setSelectedAdCategory(catId);
                     handleViewChange('ads');
+                  }}
+                />
+              </Suspense>
+            )}
+            {currentView === 'post-detail' && selectedPostTarget?.type === 'deal' && (
+              <Suspense fallback={null}>
+                <SingleSectionCategoriesStickyBar
+                  section="deals"
+                  allLabel="Vse ugodnosti"
+                  activeCategoryName={postDetailMeta.categoryName}
+                  onSelectCategory={(catId) => {
+                    setSelectedDealCategory(catId);
+                    handleViewChange('deals');
+                  }}
+                />
+              </Suspense>
+            )}
+            {currentView === 'post-detail' && selectedPostTarget?.type === 'event' && (
+              <Suspense fallback={null}>
+                <SingleSectionCategoriesStickyBar
+                  section="events"
+                  allLabel="Vsi dogodki"
+                  activeCategoryName={postDetailMeta.categoryName}
+                  onSelectCategory={(catId) => {
+                    setSelectedEventCategory(catId);
+                    setSelectedEventSubcategory('all');
+                    handleViewChange('events');
+                  }}
+                />
+              </Suspense>
+            )}
+            {currentView === 'post-detail' && (selectedPostTarget?.type === 'blog' || selectedPostTarget?.type === 'post') && (
+              <Suspense fallback={null}>
+                <SingleSectionCategoriesStickyBar
+                  section="blog"
+                  allLabel="Vsi članki"
+                  activeCategoryName={postDetailMeta.categoryName}
+                  onSelectCategory={(catId) => {
+                    setSelectedBlogCategory(catId);
+                    handleViewChange('blog');
                   }}
                 />
               </Suspense>
@@ -1108,6 +1153,8 @@ export default function App() {
                 searchQuery={searchQuery} 
                 onNavigatePost={handleNavigatePost} 
                 onTagClick={handleTagClick}
+                selectedCategory={selectedBlogCategory}
+                onSelectCategory={setSelectedBlogCategory}
               />
             )}
             {currentView === 'ads' && (
@@ -1135,6 +1182,8 @@ export default function App() {
                 searchQuery={searchQuery} 
                 onNavigatePost={handleNavigatePost} 
                 onTagClick={handleTagClick}
+                selectedCategory={selectedDealCategory}
+                onSelectCategory={setSelectedDealCategory}
               />
             )}
             {currentView === 'tag' && (

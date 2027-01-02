@@ -11,6 +11,7 @@ import {
   SubCategory, 
   getTertiaryCategories 
 } from '../../services/categoryService';
+import { parseSearchQuery } from '../../utils/searchUtils';
 
 export interface EventsCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -33,6 +34,9 @@ export interface EventsCategoryLocationFilterProps {
   onClearDates?: () => void;
   onlyWithReminders?: boolean;
   onClearReminders?: () => void;
+  hideCategoriesBar?: boolean;
+  sticky?: boolean;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export function EventsCategoryLocationFilter({
@@ -56,6 +60,9 @@ export function EventsCategoryLocationFilter({
   onClearDates,
   onlyWithReminders = false,
   onClearReminders,
+  hideCategoriesBar = false,
+  sticky = false,
+  containerRef,
 }: EventsCategoryLocationFilterProps) {
   // Deduplicated list of Slovenian towns for the location dropdown
   const popularTownsList = useMemo(() => {
@@ -151,6 +158,12 @@ export function EventsCategoryLocationFilter({
     };
   }, [activeCategoryObj, selectedCategory, selectedSubcategory]);
 
+  // Clean search query text for display in AKTIVNO line
+  const activeSearchText = useMemo(() => {
+    if (!searchQuery) return '';
+    return parseSearchQuery(searchQuery).text.trim();
+  }, [searchQuery]);
+
   // Check if any filter is active
   const hasActiveFilters = 
     selectedCategory !== 'all' || 
@@ -160,7 +173,7 @@ export function EventsCategoryLocationFilter({
     sortOption !== 'newest' ||
     selectedDates.length > 0 ||
     onlyWithReminders ||
-    Boolean(searchQuery);
+    Boolean(activeSearchText);
 
   // Get active location display name
   const activeLocationName = useMemo(() => {
@@ -175,20 +188,17 @@ export function EventsCategoryLocationFilter({
   const TertiaryIcon = tertiaryConfig.icon;
 
   return (
-    <div className="bg-surface-container-lowest rounded-2xl border border-surface-container/60 shadow-xs p-3.5 sm:p-4 flex flex-col gap-3">
-      {/* 1. Main Categories as Prominent Badges */}
+    <div
+      ref={containerRef}
+      className={`${
+        sticky
+          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
+      } flex flex-col gap-2`}
+    >
+      {/* 1. Main Categories as Prominent Badges (when not rendered separately as sticky bar) */}
+      {!hideCategoriesBar && (
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-outline uppercase tracking-wider">
-            <Calendar className="w-3.5 h-3.5 text-tertiary-container" />
-            <span>Kategorije prireditev</span>
-          </div>
-          <span className="text-xs text-outline font-medium">
-            Zadetkov: <strong className="text-tertiary-container font-bold">{totalResultsCount}</strong>
-          </span>
-        </div>
-
-        {/* Categories Badges Row */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
@@ -197,23 +207,17 @@ export function EventsCategoryLocationFilter({
               onSelectSubcategory('all');
               onSelectTertiaryCategory('all');
             }}
-            className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-tertiary-container text-on-tertiary-container font-bold shadow-xs scale-102 ring-2 ring-tertiary-container/30'
+                ? 'bg-tertiary-container text-on-tertiary-container font-bold shadow-xs ring-1 ring-tertiary-container/30'
                 : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
             }`}
           >
             <span>Vsi dogodki</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              selectedCategory === 'all' ? 'bg-white/25 text-white' : 'bg-surface-container-high text-outline'
-            }`}>
-              {categoryCounts.all || 0}
-            </span>
           </button>
 
           {categories.map(cat => {
             const isSelected = selectedCategory === cat.id;
-            const count = categoryCounts[cat.id] || 0;
             return (
               <button
                 key={cat.id}
@@ -223,29 +227,22 @@ export function EventsCategoryLocationFilter({
                   onSelectSubcategory('all');
                   onSelectTertiaryCategory('all');
                 }}
-                className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center cursor-pointer ${
                   isSelected
-                    ? 'bg-tertiary-container text-on-tertiary-container font-bold shadow-xs scale-102 ring-2 ring-tertiary-container/30'
+                    ? 'bg-tertiary-container text-on-tertiary-container font-bold shadow-xs ring-1 ring-tertiary-container/30'
                     : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
                 }`}
               >
-                <span>{cat.icon || '📅'}</span>
                 <span>{cat.name}</span>
-                {count > 0 && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isSelected ? 'bg-white/25 text-white' : 'bg-surface-container-high text-outline'
-                  }`}>
-                    {count}
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
       </div>
+      )}
 
       {/* 2. Secondary & Tertiary Filters as Compact True Dropdowns Grid */}
-      <div className="pt-2 border-t border-surface-container-low">
+      <div className={hideCategoriesBar ? '' : 'pt-2 border-t border-surface-container-low'}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           
           {/* Dropdown 1: Zvrst / Podkategorija */}
@@ -342,7 +339,13 @@ export function EventsCategoryLocationFilter({
         {/* Active Filters Inline Summary */}
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
-            <span className="text-[11px] font-bold text-outline uppercase tracking-wider">Aktivno:</span>
+            <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
+
+            {activeSearchText && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-semibold">
+                <span>Iskanje: &ldquo;{activeSearchText}&rdquo;</span>
+              </span>
+            )}
             
             {/* Selected dates summary pill */}
             {selectedDates.length > 0 && (
