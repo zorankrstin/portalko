@@ -1001,18 +1001,20 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1 min-w-0">
-                          <a
-                            href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
-                            onClick={(e) => {
-                              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                                e.preventDefault();
-                                handleOpenDetail(entry);
-                              }
-                            }}
-                            className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate text-left cursor-pointer hover:underline"
-                          >
-                            {entry.name}
-                          </a>
+                          <h3 className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate text-left">
+                            <a
+                              href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                              onClick={(e) => {
+                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                  e.preventDefault();
+                                  handleOpenDetail(entry);
+                                }
+                              }}
+                              className="cursor-pointer hover:underline"
+                            >
+                              {entry.name}
+                            </a>
+                          </h3>
                           {entry.isVerified && (
                             <BadgeCheck
                               className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
@@ -1123,18 +1125,20 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
 
                 <div className="min-w-0 flex-1 flex flex-col gap-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <a
-                      href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
-                      onClick={(e) => {
-                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                          e.preventDefault();
-                          handleOpenDetail(entry);
-                        }
-                      }}
-                      className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors text-left cursor-pointer hover:underline truncate"
-                    >
-                      {entry.name}
-                    </a>
+                    <h3 className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors text-left truncate">
+                      <a
+                        href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                            e.preventDefault();
+                            handleOpenDetail(entry);
+                          }
+                        }}
+                        className="cursor-pointer hover:underline"
+                      >
+                        {entry.name}
+                      </a>
+                    </h3>
                     {entry.isVerified && (
                       <span
                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold shrink-0"
@@ -1284,18 +1288,20 @@ export function DirectoryFeed({ onOpenAdminDirectory, searchQuery: externalSearc
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <a
-                          href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
-                          onClick={(e) => {
-                            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                              e.preventDefault();
-                              handleOpenDetail(entry);
-                            }
-                          }}
-                          className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors truncate text-left cursor-pointer hover:underline"
-                        >
-                          {entry.name}
-                        </a>
+                        <h3 className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors truncate text-left">
+                          <a
+                            href={`/imenik/${encodeURIComponent(getDirectoryEntrySlug(entry))}`}
+                            onClick={(e) => {
+                              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                e.preventDefault();
+                                handleOpenDetail(entry);
+                              }
+                            }}
+                            className="cursor-pointer hover:underline"
+                          >
+                            {entry.name}
+                          </a>
+                        </h3>
                         {entry.isVerified && (
                           <span
                             className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold shrink-0"

@@ -47,9 +47,7 @@ export function CategoryTabsBar({ activeView, onViewChange, heading }: CategoryT
   const navBar = (
     <nav
       aria-label="Kategorije vsebine"
-      className={`${
-        heading ? '' : 'sticky top-14 sm:top-[60px] z-20 bg-white/95 backdrop-blur-md '
-      }border-b border-outline-variant/80 px-1 sm:px-2`}
+      className="sticky top-14 sm:top-[60px] z-20 bg-white border-b border-outline-variant/80 px-1 sm:px-2"
     >
       <div
         ref={scrollContainerRef}
@@ -87,10 +85,10 @@ export function CategoryTabsBar({ activeView, onViewChange, heading }: CategoryT
 
   if (heading) {
     return (
-      <div className="sticky top-14 sm:top-[60px] z-20 bg-white/95 backdrop-blur-md">
-        {heading}
+      <>
+        <div className="bg-white">{heading}</div>
         {navBar}
-      </div>
+      </>
     );
   }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ShareMenu } from "./ShareMenu";
 import { BookmarkButton } from "./BookmarkButton";
 import { ReportButton } from "./ReportButton";
@@ -19,7 +19,7 @@ import { isItemPromotedInSection, comparePromotedItems } from '../services/promo
 import { FirestorePostCard } from './posts/FirestorePostCard';
 import { EventPost } from './posts/EventPost';
 import { resolveEventDisplayDate } from '../utils/dateUtils';
-import { AdsCategoryLocationFilter } from './ads/AdsCategoryLocationFilter';
+import { AdsCategoryLocationFilter, AdsCategoriesStickyBar } from './ads/AdsCategoryLocationFilter';
 import { slugify, buildTagUrl, navigateApp } from '../utils/urlUtils';
 import { parseTags } from '../utils/tagUtils';
 import { getPlainTextSnippet } from '../utils/textUtils';
@@ -431,9 +431,18 @@ interface MaliOglasiFeedProps {
   searchQuery?: string;
   onNavigatePost?: (target: PostDetailTarget) => void;
   onTagClick?: (tag: string) => void;
+  selectedCategory?: string;
+  onSelectCategory?: (categoryId: string) => void;
 }
 
-export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost, onTagClick }: MaliOglasiFeedProps) {
+export function MaliOglasiFeed({
+  onViewChange,
+  searchQuery = '',
+  onNavigatePost,
+  onTagClick,
+  selectedCategory: controlledSelectedCategory,
+  onSelectCategory: controlledOnSelectCategory,
+}: MaliOglasiFeedProps) {
   const { users } = useAuth();
   const { currentSeo } = usePageSeo('ads');
   const [page, setPage] = useState(1);
@@ -442,9 +451,16 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
   const [firestorePosts, setFirestorePosts] = useState<FirestorePost[]>([]);
   const [firestoreEvents, setFirestoreEvents] = useState<FirestoreEvent[]>([]);
   const [isComposeOpen, setIsComposeOpen] = useState(false);
+  const adsListRef = useRef<HTMLDivElement>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
   
   // Filtering states
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [internalSelectedCategory, setInternalSelectedCategory] = useState<string>('all');
+  const selectedCategory = controlledSelectedCategory ?? internalSelectedCategory;
+  const setSelectedCategory = (catId: string) => {
+    setInternalSelectedCategory(catId);
+    controlledOnSelectCategory?.(catId);
+  };
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
   const [selectedTertiaryCategory, setSelectedTertiaryCategory] = useState<string>('all');
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
@@ -784,7 +800,23 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
       {/* X-style 3-mode quick composer for Mali oglasi */}
       <QuickComposeBar defaultType="ad" placeholder="Objavite mali oglas, prilepite povezavo oglasa ali video…" />
 
-      {/* Dedicated Category Badges and Dropdown Filter Component */}
+      {/* Sticky Categories Bar directly below CategoryTabsBar */}
+      <AdsCategoriesStickyBar
+        categories={categories}
+        categoryCounts={categoryCounts}
+        selectedCategory={selectedCategory}
+        onSelectCategory={(catId) => {
+          setSelectedCategory(catId);
+          setSelectedSubcategory('all');
+          setSelectedTertiaryCategory('all');
+          setPage(1);
+        }}
+        totalResultsCount={filteredFirestore.length}
+        scrollTargetRef={adsListRef}
+        bottomStickyRef={filterBarRef}
+      />
+
+      {/* Secondary & Tertiary Dropdown Filters Component */}
       <AdsCategoryLocationFilter
         categories={categories}
         categoryCounts={categoryCounts}
@@ -817,10 +849,16 @@ export function MaliOglasiFeed({ onViewChange, searchQuery = '', onNavigatePost,
         totalResultsCount={filteredFirestore.length}
         onResetFilters={handleResetFilters}
         searchQuery={searchQuery}
+        hideCategoriesBar={true}
+        sticky={true}
+        containerRef={filterBarRef}
       />
 
       {/* Ads List */}
-      <div className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75">
+      <div
+        ref={adsListRef}
+        className="flex flex-col divide-y divide-outline-variant/75 border-y border-outline-variant/75"
+      >
         {visibleAds.length === 0 ? (
           <div className="bg-surface-container-lowest rounded-2xl p-8 text-center text-outline border border-surface-container/50">
             Ni najdenih oglasov za izbrane kriterije (kategorija, podkategorija ali regija).

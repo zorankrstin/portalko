@@ -111,10 +111,7 @@ export function Header({
     (category === 'directory' ? userDirectoryCategoryOverride : null) ??
     '';
 
-  const selectValue =
-    category === 'directory' && directoryCategoryId
-      ? `directory:${directoryCategoryId}`
-      : category;
+  const selectValue = category;
 
   const text = parsedSearch.text;
   const inputText = parsedSearch.inputText;
@@ -295,7 +292,7 @@ export function Header({
   const roleInfo = getRoleBadge(currentUser?.role);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-outline-variant/80 w-full max-w-full overflow-x-clip">
+    <header className="sticky top-0 z-40 bg-white border-b border-outline-variant/80 w-full max-w-full overflow-x-clip">
       <div className="h-14 sm:h-[60px] w-full max-w-[1340px] mx-auto px-3 sm:px-4 lg:px-5 flex items-center justify-between gap-2 sm:gap-4">
         <a
           href="/"
@@ -336,16 +333,7 @@ export function Header({
                 <option value="deals">Akcije</option>
                 <option value="events">Dogodki</option>
                 <option value="blog">Blog</option>
-                <option value="directory">Imenik (vse)</option>
-                {directoryCategories.length > 0 && (
-                  <optgroup label="Imenik – po kategorijah">
-                    {directoryCategories.map((cat) => (
-                      <option key={cat.id} value={`directory:${cat.id}`}>
-                        Imenik: {cat.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
+                <option value="directory">Imenik</option>
               </select>
               <ChevronDown className="w-3 h-3 text-outline absolute right-2 pointer-events-none" />
             </div>
@@ -702,16 +690,7 @@ export function Header({
                 <option value="deals">Akcije</option>
                 <option value="events">Dogodki</option>
                 <option value="blog">Blog</option>
-                <option value="directory">Imenik (vse)</option>
-                {directoryCategories.length > 0 && (
-                  <optgroup label="Imenik – kategorije">
-                    {directoryCategories.map((cat) => (
-                      <option key={cat.id} value={`directory:${cat.id}`}>
-                        Imenik: {cat.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
+                <option value="directory">Imenik</option>
               </select>
               <ChevronDown className="w-3 h-3 text-outline absolute right-2 pointer-events-none" />
             </div>

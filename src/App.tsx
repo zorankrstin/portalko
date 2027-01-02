@@ -19,6 +19,7 @@ const RightSidebarBlog = lazy(() => import('./components/RightSidebarBlog').then
 const RightSidebarNews = lazy(() => import('./components/RightSidebarNews').then(m => ({ default: m.RightSidebarNews })));
 
 const MaliOglasiFeed = lazy(() => import('./components/MaliOglasiFeed').then(m => ({ default: m.MaliOglasiFeed })));
+const SingleAdCategoriesStickyBar = lazy(() => import('./components/ads/AdsCategoryLocationFilter').then(m => ({ default: m.SingleAdCategoriesStickyBar })));
 const DogodkiFeed = lazy(() => import('./components/DogodkiFeed').then(m => ({ default: m.DogodkiFeed })));
 const NewsFeed = lazy(() => import('./components/NewsFeed').then(m => ({ default: m.NewsFeed })));
 const BlogFeed = lazy(() => import('./components/BlogFeed').then(m => ({ default: m.BlogFeed })));
@@ -58,6 +59,7 @@ export default function App() {
   const [selectedPostTarget, setSelectedPostTarget] = useState<PostDetailTarget | null>(null);
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<AuthorProfileTarget | null>(null);
   const [selectedTag, setSelectedTag] = useState<string>('');
+  const [selectedAdCategory, setSelectedAdCategory] = useState<string>('all');
   const [portalFreshness, setPortalFreshness] = useState<{ iso: string; display: string }>(() => {
     const latestPub = getCachedRssNews()[0]?.pubDate;
     return formatDailyUpdatedLabel(latestPub);
@@ -1020,16 +1022,35 @@ export default function App() {
                 onViewChange={handleViewChange}
                 heading={
                   currentView === 'main' ? (
-                    <div className="px-3 sm:px-4 pt-2.5 pb-1.5 border-b border-outline-variant/40 flex items-center justify-center">
-                      <h1 className="text-[20px] sm:text-[22px] font-bold text-on-surface tracking-tight leading-tight text-center truncate max-w-full">
+                    <header className="px-3 sm:px-4 pt-2.5 pb-1.5 border-b border-outline-variant/40 flex flex-wrap items-baseline justify-start gap-x-2.5 gap-y-0.5 text-left">
+                      <h1 className="text-[20px] sm:text-[22px] font-bold text-on-surface tracking-tight leading-tight">
                         {searchQuery
                           ? `Rezultati iskanja: "${searchQuery}"`
                           : (seoMap?.main?.h1 || DEFAULT_PAGE_SEO.main?.h1 || 'Portalko')}
                       </h1>
-                    </div>
+                      <span className="hidden sm:inline text-outline-variant select-none" aria-hidden="true">·</span>
+                      <h2 className="text-[13px] font-normal text-on-surface-variant leading-tight">
+                        {searchQuery
+                          ? 'Iskanje po vseh vsebinah portala: novice, mali oglasi, dogodki in ugodnosti'
+                          : (seoMap?.main?.h2 || DEFAULT_PAGE_SEO.main?.h2 || 'Novice, mali oglasi, dogodki, akcije in blog na enem mestu')}
+                      </h2>
+                    </header>
                   ) : undefined
                 }
               />
+            )}
+
+            {/* Plavajoča (sticky) vrstica kategorij za posamezne objave v Mali oglasi */}
+            {currentView === 'post-detail' && selectedPostTarget?.type === 'ad' && (
+              <Suspense fallback={null}>
+                <SingleAdCategoriesStickyBar
+                  activeCategoryName={postDetailMeta.categoryName}
+                  onSelectCategory={(catId) => {
+                    setSelectedAdCategory(catId);
+                    handleViewChange('ads');
+                  }}
+                />
+              </Suspense>
             )}
 
             {currentView === 'main' && (
@@ -1095,6 +1116,8 @@ export default function App() {
                 searchQuery={searchQuery} 
                 onNavigatePost={handleNavigatePost} 
                 onTagClick={handleTagClick}
+                selectedCategory={selectedAdCategory}
+                onSelectCategory={setSelectedAdCategory}
               />
             )}
             {currentView === 'events' && (

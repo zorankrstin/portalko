@@ -690,18 +690,20 @@ export function TagFeed({
                         </div>
                         <div className="min-w-0 flex-1 flex flex-col gap-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <a
-                              href={dirHref}
-                              onClick={(e) => {
-                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                                  e.preventDefault();
-                                  navigateApp(dirHref);
-                                }
-                              }}
-                              className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors hover:underline truncate"
-                            >
-                              {dir.name}
-                            </a>
+                            <h3 className="text-sm font-bold text-on-surface group-hover:text-primary transition-colors truncate">
+                              <a
+                                href={dirHref}
+                                onClick={(e) => {
+                                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                                    e.preventDefault();
+                                    navigateApp(dirHref);
+                                  }
+                                }}
+                                className="hover:underline"
+                              >
+                                {dir.name}
+                              </a>
+                            </h3>
                             {dir.isVerified && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold shrink-0">
                                 <BadgeCheck className="w-3 h-3 shrink-0" />

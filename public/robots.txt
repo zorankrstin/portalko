@@ -46,6 +46,7 @@ Disallow: /
 # Dedicated Google Search crawlers (independent from other named bots)
 User-agent: Googlebot
 User-agent: Googlebot-Image
+User-agent: Google Favicon
 User-agent: Googlebot-News
 User-agent: Googlebot-Video
 User-agent: GoogleOther

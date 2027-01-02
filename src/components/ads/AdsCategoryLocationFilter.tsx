@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { 
   MapPin, Tag, Layers, RotateCcw, SlidersHorizontal, 
   X, ChevronDown, Sparkles, Car, Building2, Smartphone, Bike, Wrench
@@ -8,8 +8,151 @@ import {
   POPULAR_SLOVENIA_TOWNS, 
   CategoryItem, 
   SubCategory, 
-  getTertiaryCategories 
+  getTertiaryCategories
 } from '../../services/categoryService';
+import { useCategories } from '../../hooks/useCategories';
+import { parseSearchQuery } from '../../utils/searchUtils';
+
+export interface AdsCategoriesStickyBarProps {
+  categories: CategoryItem[];
+  categoryCounts?: Record<string, number>;
+  selectedCategory: string;
+  onSelectCategory: (categoryId: string) => void;
+  onResetSubfilters?: () => void;
+  totalResultsCount?: number;
+  scrollTargetRef?: React.RefObject<HTMLElement | null>;
+  bottomStickyRef?: React.RefObject<HTMLElement | null>;
+}
+
+/**
+ * Sticky horizontal categories strip rendered directly below CategoryTabsBar
+ * in both Mali oglasi feed and single Mali oglasi posts.
+ */
+export function AdsCategoriesStickyBar({
+  categories,
+  categoryCounts,
+  selectedCategory,
+  onSelectCategory,
+  onResetSubfilters,
+  totalResultsCount,
+  scrollTargetRef,
+  bottomStickyRef,
+}: AdsCategoriesStickyBarProps) {
+  const barRef = useRef<HTMLDivElement>(null);
+
+  const scrollFeedBelowStickyBar = () => {
+    const targetEl = scrollTargetRef?.current;
+    const barEl = bottomStickyRef?.current ?? barRef.current;
+    if (!targetEl || !barEl || typeof window === 'undefined') return;
+
+    const performScroll = () => {
+      const stickyBottom = barEl.getBoundingClientRect().bottom;
+      const targetRect = targetEl.getBoundingClientRect();
+      // Only scroll up to the start of the feed when scrolled down past it,
+      // keeping the Header, CategoryTabsBar, categories bar, and filters bar sticky.
+      if (targetRect.top < stickyBottom - 1) {
+        const desiredTop = Math.max(0, window.scrollY + targetRect.top - stickyBottom);
+        try {
+          window.scrollTo({ top: desiredTop, behavior: 'instant' });
+        } catch {
+          window.scrollTo(0, desiredTop);
+        }
+      }
+    };
+
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active.tagName === 'BUTTON') {
+      active.blur();
+    }
+
+    performScroll();
+    requestAnimationFrame(() => {
+      performScroll();
+    });
+  };
+
+  return (
+    <div
+      ref={barRef}
+      className="sticky top-[100px] sm:top-[104px] z-[15] h-[45px] bg-white border-b border-outline-variant/80 px-3 sm:px-4 flex items-center"
+    >
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar w-full">
+        <button
+          type="button"
+          onClick={() => {
+            onSelectCategory('all');
+            onResetSubfilters?.();
+            scrollFeedBelowStickyBar();
+          }}
+          className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            selectedCategory === 'all'
+              ? 'bg-primary text-on-primary font-bold shadow-xs ring-1 ring-primary/30'
+              : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
+          }`}
+        >
+          <span>Vsi oglasi</span>
+        </button>
+
+        {categories.map(cat => {
+          const isSelected = selectedCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                onSelectCategory(cat.id);
+                onResetSubfilters?.();
+                scrollFeedBelowStickyBar();
+              }}
+              className={`px-3 py-1.5 rounded-xl font-label-md text-xs whitespace-nowrap transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                isSelected
+                  ? 'bg-primary text-on-primary font-bold shadow-xs ring-1 ring-primary/30'
+                  : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
+              }`}
+            >
+              <span>{cat.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export interface SingleAdCategoriesStickyBarProps {
+  activeCategoryName?: string;
+  onSelectCategory: (categoryId: string) => void;
+}
+
+/**
+ * Self-contained sticky Mali oglasi categories bar for single ad detail pages.
+ */
+export function SingleAdCategoriesStickyBar({
+  activeCategoryName,
+  onSelectCategory,
+}: SingleAdCategoriesStickyBarProps) {
+  const { categories } = useCategories('ads');
+
+  const resolvedSelectedCategory = useMemo(() => {
+    if (!activeCategoryName) return 'all';
+    const targetLower = activeCategoryName.toLowerCase().trim();
+    const matched = categories.find(cat => {
+      const cLower = cat.name.toLowerCase().trim();
+      return cat.id.toLowerCase() === targetLower || cLower === targetLower || targetLower.includes(cLower) || cLower.includes(targetLower);
+    });
+    return matched ? matched.id : 'all';
+  }, [activeCategoryName, categories]);
+
+  if (categories.length === 0) return null;
+
+  return (
+    <AdsCategoriesStickyBar
+      categories={categories}
+      selectedCategory={resolvedSelectedCategory}
+      onSelectCategory={onSelectCategory}
+    />
+  );
+}
 
 export interface AdsCategoryLocationFilterProps {
   categories: CategoryItem[];
@@ -27,6 +170,9 @@ export interface AdsCategoryLocationFilterProps {
   totalResultsCount: number;
   onResetFilters: () => void;
   searchQuery?: string;
+  hideCategoriesBar?: boolean;
+  sticky?: boolean;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 export function AdsCategoryLocationFilter({
@@ -45,6 +191,9 @@ export function AdsCategoryLocationFilter({
   totalResultsCount,
   onResetFilters,
   searchQuery = '',
+  hideCategoriesBar = false,
+  sticky = false,
+  containerRef,
 }: AdsCategoryLocationFilterProps) {
   // Deduplicated list of Slovenian towns for the location dropdown
   const popularTownsList = useMemo(() => {
@@ -133,14 +282,20 @@ export function AdsCategoryLocationFilter({
     };
   }, [activeCategoryObj, selectedCategory, selectedSubcategory]);
 
-  // Check if any non-category filter is active
+  // Clean search query text for display in AKTIVNO line
+  const activeSearchText = useMemo(() => {
+    if (!searchQuery) return '';
+    return parseSearchQuery(searchQuery).text.trim();
+  }, [searchQuery]);
+
+  // Check if any filter is active
   const hasActiveFilters = 
     selectedCategory !== 'all' || 
     selectedSubcategory !== 'all' || 
     selectedTertiaryCategory !== 'all' ||
     selectedRegion !== 'all' || 
     sortOption !== 'newest' ||
-    Boolean(searchQuery);
+    Boolean(activeSearchText);
 
   // Get active location display name
   const activeLocationName = useMemo(() => {
@@ -155,8 +310,16 @@ export function AdsCategoryLocationFilter({
   const TertiaryIcon = tertiaryConfig.icon;
 
   return (
-    <div className="bg-surface-container-lowest rounded-2xl border border-surface-container/60 shadow-xs p-3.5 sm:p-4 flex flex-col gap-3">
-      {/* 1. Main Categories as Prominent Badges */}
+    <div
+      ref={containerRef}
+      className={`${
+        sticky
+          ? 'sticky top-[145px] sm:top-[149px] z-[14] bg-white border-b border-outline-variant/80 px-3 sm:px-4 py-2'
+          : 'bg-surface-container-lowest border-b border-outline-variant/60 px-3 sm:px-4 py-3'
+      } flex flex-col gap-2`}
+    >
+      {/* 1. Main Categories as Prominent Badges (when not rendered separately as sticky bar) */}
+      {!hideCategoriesBar && (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-bold text-outline uppercase tracking-wider">
@@ -184,16 +347,10 @@ export function AdsCategoryLocationFilter({
             }`}
           >
             <span>Vsi oglasi</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              selectedCategory === 'all' ? 'bg-white/25 text-white' : 'bg-surface-container-high text-outline'
-            }`}>
-              {categoryCounts.all || 0}
-            </span>
           </button>
 
           {categories.map(cat => {
             const isSelected = selectedCategory === cat.id;
-            const count = categoryCounts[cat.id] || 0;
             return (
               <button
                 key={cat.id}
@@ -209,23 +366,16 @@ export function AdsCategoryLocationFilter({
                     : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-surface-container'
                 }`}
               >
-                <span>{cat.icon || '📦'}</span>
                 <span>{cat.name}</span>
-                {count > 0 && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isSelected ? 'bg-white/25 text-white' : 'bg-surface-container-high text-outline'
-                  }`}>
-                    {count}
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
       </div>
+      )}
 
       {/* 2. Secondary & Tertiary Filters as Compact True Dropdowns Grid */}
-      <div className="pt-2 border-t border-surface-container-low">
+      <div className={hideCategoriesBar ? '' : 'pt-2 border-t border-surface-container-low'}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           
           {/* Dropdown 1: Podkategorija */}
@@ -323,7 +473,13 @@ export function AdsCategoryLocationFilter({
         {/* Active Filters Inline Summary */}
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-surface-container-low text-xs animate-in fade-in duration-150">
-            <span className="text-[11px] font-bold text-outline uppercase tracking-wider">Aktivno:</span>
+            <span className="text-[11px] font-bold text-outline uppercase tracking-wider shrink-0">Aktivno:</span>
+
+            {activeSearchText && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface text-[11px] font-semibold">
+                <span>Iskanje: &ldquo;{activeSearchText}&rdquo;</span>
+              </span>
+            )}
             
             {selectedCategory !== 'all' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-[11px] font-semibold">

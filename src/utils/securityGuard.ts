@@ -175,6 +175,7 @@ const ALLOWED_CRAWLER_UA_PATTERNS: (string | RegExp)[] = [
   /embedly/i,
   /vkshare/i,
   /googlebot/i,
+  /google\s+favicon/i,
   /google-amphtml/i,
   /adsbot-google/i,
   /mediapartners-google/i,

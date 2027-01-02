@@ -231,15 +231,6 @@ export function MainFeed({ searchQuery = '', onNavigatePost, onTagClick, onAutho
 
   return (
     <div className="flex flex-col">
-      {/* Podnaslov portala */}
-      <header className="px-3 sm:px-4 py-2.5 bg-white border-b border-outline-variant/60">
-        <p className="text-[13px] text-on-surface-variant">
-          {searchQuery
-            ? 'Iskanje po vseh vsebinah portala: novice, mali oglasi, dogodki in ugodnosti'
-            : (currentSeo?.h2 || 'Novice, mali oglasi, dogodki, akcije in blog na enem mestu')}
-        </p>
-      </header>
-
       {/* X-style Quick Composer with 3 entry modes (Original, URL, Embed) */}
       <QuickComposeBar
         defaultType={currentUser?.role === 'registered' ? 'ad' : 'post'}
